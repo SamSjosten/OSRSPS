@@ -13,6 +13,8 @@ import osrsps.game.ObjTypes
 import osrsps.game.Player
 import osrsps.game.PlayerVars
 import osrsps.game.Skill
+import osrsps.game.content.BountyHunter
+import osrsps.game.content.BountyHunterLines
 import osrsps.game.dialogue.DialogueText
 import osrsps.game.dialogue.Line
 
@@ -190,6 +192,14 @@ class Prayers(
         sound(player, DEACTIVATE_SOUND)
     }
 
+    /** The protection prayers off, as a player goes into Bounty Hunter's arena (step N6). */
+    fun deactivateProtection(player: Player) {
+        val bits = all.filter { it.protects != null }.fold(0) { mask, it -> mask or it.mask }
+        if (active(player) and bits == 0) return
+        set(player, active(player) and bits.inv())
+        sound(player, DEACTIVATE_SOUND)
+    }
+
     /** Every prayer off, with no sound: dying, logging in. */
     fun deactivateAll(player: Player) {
         set(player, 0)
@@ -201,6 +211,7 @@ class Prayers(
     private fun refusal(player: Player, prayer: Prayer): String? = when {
         player.dead -> ""
         player.skills.currentLevel(Skill.PRAYER) <= 0 -> ""
+        prayer.protects != null && BountyHunter.inArena(player) -> words(player)[BountyHunterLines.NO_PROTECT]
         else -> barred(player)?.let { words(player)[it] } ?: levelRefusal(player, prayer)
     }
 
@@ -238,7 +249,9 @@ class Prayers(
             sound(player, DEACTIVATE_SOUND)
             return
         }
-        val chosen = all.filter { quickSelected(player) and it.mask != 0 && levelRefusal(player, it) == null }
+        // Bounty Hunter's arena leaves the protection prayers out (step N6).
+        val arena = BountyHunter.inArena(player)
+        val chosen = all.filter { quickSelected(player) and it.mask != 0 && levelRefusal(player, it) == null && !(arena && it.protects != null) }
         val reason = when {
             player.dead -> ""
             // A fight's rules that bar prayer bar the orb too (Codex review on #948), the client's orb put back.
