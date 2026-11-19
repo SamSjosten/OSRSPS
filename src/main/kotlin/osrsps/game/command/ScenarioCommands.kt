@@ -145,6 +145,7 @@ private fun start(world: World, player: Player, scenario: Scenario) {
     // Loot keys' loot too: it is in the snapshot, and a key the scenario hands out must not open a real one's.
     for (key in player.lootKeys) key.clear()
     player.lootKeysTaken.clear()
+    player.bounty.clear()
     // The lobby's Loot Wheelbarrow reads its varbit, which goes with the chest (Codex review on #783).
     world.archiveChestWindow.showClaimable(player)
     // Nor a grave from an earlier scenario whose script died before its ::reset: the scenario's death would merge into it.

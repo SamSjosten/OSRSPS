@@ -246,7 +246,7 @@ object DialogueLines {
         CorporealBeastLines,
         RevenantCavesLines,
         EmblemTraderLines,
-        SkullyLines, LootKeyLines, LootChestLines, WildernessStatisticsLines, BountyHunterLines,
+        SkullyLines, LootKeyLines, LootChestLines, WildernessStatisticsLines, BountyHunterLines, BountyHunterTargetLines,
         MaledictusLines,
         PeeveLines,
         WildernessGodWarsLines,

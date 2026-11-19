@@ -1,0 +1,15 @@
+{
+  "name": "Bounty Hunter step N7, two players (run with bounty-hunter-target-test2.json at the same time): test and test2, both combat level 3, meet in Daimon's Crater's arena and are given each other as targets; test then leaves, which ends the pair (::keys on)",
+  "account": "test",
+  "steps": [
+    {"step": "waitForLogin"},
+    {"step": "command", "text": "::keys on", "expectMessage": "Dialogue shows keys"},
+    {"step": "command", "text": "::scenario lumbridge-bare", "expectMessage": "Started scenario lumbridge-bare.", "comment": "combat level 3; ::reset at the end puts the account back"},
+    {"step": "command", "text": "::tele 3420 4092 0", "expectMessage": "Teleported to 3420, 4092, 0", "comment": "the arena, north of the fort"},
+    {"step": "assertMessage", "contains": "[bounty_hunter_target.assigned name=", "timeoutMs": 60000, "comment": "test2 comes in too"},
+    {"step": "waitTicks", "ticks": 10, "comment": "time for test2 to see its own"},
+    {"step": "command", "text": "::tele 3222 3218 0", "expectMessage": "Teleported to 3222, 3218, 0", "comment": "out of the arena: the pair ends"},
+    {"step": "command", "text": "::reset", "expectMessage": "Back to how you were"},
+    {"step": "command", "text": "::keys off", "expectMessage": "Dialogue shows words"}
+  ]
+}

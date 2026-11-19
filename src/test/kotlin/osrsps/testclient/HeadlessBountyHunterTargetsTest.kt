@@ -1,0 +1,118 @@
+package osrsps.testclient
+
+import java.nio.file.Path
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import org.junit.jupiter.api.io.TempDir
+import osrsps.game.World
+import osrsps.game.combat.PvpRules
+import osrsps.game.content.BountyHunterTargetLines
+import osrsps.game.content.BountyHunterTargets
+import osrsps.map.CollisionMap
+
+/**
+ * Bounty Hunter, step N7, through headless clients: two players in the arena become each other's targets and may fight
+ * from any levels apart; leaving the arena ends the pair; out of range nobody is paired; skipping drops the target,
+ * and the third skulled skip in 30 minutes blocks targets for 30 minutes.
+ */
+class HeadlessBountyHunterTargetsTest {
+    private fun server(dir: Path) = TestServer(dir, cycleMillis = 30) { crcs, millis ->
+        World(
+            crcs,
+            CollisionMap().apply {
+                markLoaded(3222 shr 6, 3218 shr 6)
+                for (sx in (3328 shr 6)..(3519 shr 6)) for (sz in (3968 shr 6)..(4159 shr 6)) markLoaded(sx, sz)
+            },
+            cycleMillis = millis,
+        )
+    }
+
+    private fun HeadlessClient.into(x: Int, z: Int, levels: Int) {
+        await("the login rebuild") { position }
+        commandReply("keys on") { it == "Dialogue shows keys" }
+        if (levels > 1) commandReply("setlevel all $levels") { true }
+        command("tele $x $z 0")
+        await("at $x, $z") { position?.takeIf { it == Coord(x, z, 0) } }
+    }
+
+    private fun HeadlessClient.saw(key: String, times: Int = 1) =
+        await("$key x$times") { Unit.takeIf { messages().count { it.text.startsWith("[$key") } >= times } }
+
+    @Test
+    fun `two in the arena are paired, may fight from any levels apart, and leaving ends it`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("ann").use { a ->
+                server.login("ben").use { b ->
+                    val world = server.world
+                    a.into(3420, 4092, 1)
+                    val ann = world.playerNamed("ann")!!
+                    BountyHunterTargets.setRange(world, ann, 15)
+                    b.into(3421, 4092, 10)
+                    val ben = world.playerNamed("ben")!!
+                    val apart = ben.skills.combatLevel - ann.skills.combatLevel
+                    assertTrue(apart in 6..15, "$apart levels apart: past the arena's 5, inside ann's 15")
+
+                    a.saw(BountyHunterTargetLines.ASSIGNED.key)
+                    b.saw(BountyHunterTargetLines.ASSIGNED.key)
+                    assertEquals(ben, BountyHunterTargets.target(world, ann))
+                    assertEquals(ann, BountyHunterTargets.target(world, ben))
+                    assertTrue(a.messages().any { it.text == "[${BountyHunterTargetLines.ASSIGNED.key} name=ben]" })
+                    assertEquals(emptyList(), PvpRules.refusal(ann, ben), "a target, so the levels don't matter")
+
+                    b.command("tele 3222 3218 0")
+                    a.saw(BountyHunterTargetLines.LOST.key)
+                    assertNull(BountyHunterTargets.target(world, ann))
+                    assertNull(BountyHunterTargets.target(world, ben))
+                    assertTrue(PvpRules.refusal(ann, ben).isNotEmpty())
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `out of range nobody is paired`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("cat").use { a ->
+                server.login("dan").use { b ->
+                    a.into(3420, 4092, 1)
+                    b.into(3421, 4092, 40)
+                    a.awaitTicks(3 * BountyHunterTargets.MATCH_EVERY)
+                    assertNull(BountyHunterTargets.target(server.world, server.world.playerNamed("cat")!!))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `skipping drops the target, and the third skulled skip in 30 minutes blocks targets`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("eve").use { a ->
+                server.login("fay").use { b ->
+                    val world = server.world
+                    a.into(3420, 4092, 1)
+                    b.into(3421, 4092, 1)
+                    val eve = world.playerNamed("eve")!!
+                    val fay = world.playerNamed("fay")!!
+                    for (skip in 1..3) {
+                        a.saw(BountyHunterTargetLines.ASSIGNED.key, skip)
+                        fay.skullTicks = 500
+                        eve.bounty.skippedUntil = 0
+                        a.ifButton(BountyHunterTargets.OVERLAY, BountyHunterTargets.TARGET_SKIP, 1)
+                        b.saw(BountyHunterTargetLines.LOST.key, skip)
+                        if (skip < 3) {
+                            a.saw(BountyHunterTargetLines.SKIPPED.key, skip)
+                            a.await("free to pair again") { Unit.takeIf { eve.bounty.skipped == "fay" } }
+                            eve.bounty.skippedUntil = 0
+                        }
+                    }
+                    a.saw(BountyHunterTargetLines.PENALTY.key)
+                    assertTrue(eve.bounty.penaltyUntil - world.tick in 2_900..BountyHunterTargets.PENALTY)
+                    a.awaitTicks(3 * BountyHunterTargets.MATCH_EVERY)
+                    assertNull(BountyHunterTargets.target(world, eve), "blocked from targets")
+                }
+            }
+        }
+    }
+}

@@ -185,6 +185,7 @@ fun registerBountyHunter(world: World) {
             val spawn = SPAWNS[world.random.nextInt(SPAWNS.size)]
             world.teleport(player, spawn.x, spawn.z, 0)
             world.prayers.deactivateProtection(player)
+            BountyHunterTargets.enter(world, player)
         }
         world.handlers.onLoc(EXIT, LEAVE) { op ->
             val loc = op.loc ?: return@onLoc
