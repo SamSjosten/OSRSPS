@@ -167,6 +167,9 @@ class Quests(val all: List<Quest>) {
             // interdimensional rift to the Killerwatt plane (1 shows draynor_killerwatt_portal; the Wiki's Portal machine,
             // read 2026-11-19; [osrsps.game.content.KillerwattPlane]).
             1766 to 1,
+            // atjun_med_reward: the Medium Karamja Diary counts as done, as diary-gated places are open here, so the
+            // Shilo Village mine's ladder hole shows ([osrsps.game.content.ShiloGemMine]).
+            3598 to 1,
         )
 
         val NONE = Quests(emptyList())
