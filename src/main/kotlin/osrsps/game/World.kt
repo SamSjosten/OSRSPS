@@ -209,6 +209,7 @@ import osrsps.game.content.registerRevenantCaves
 import osrsps.game.content.registerRevenants
 import osrsps.game.content.registerEmblemTrader
 import osrsps.game.content.LootChest
+import osrsps.game.content.WildernessStatistics
 import osrsps.game.content.LootKeys
 import osrsps.game.content.registerSkully
 import osrsps.game.content.registerMaledictus
@@ -1468,6 +1469,7 @@ class World(
         registerEmblemTrader(this)
         registerSkully(this)
         LootChest.register(this)
+        WildernessStatistics.register(this)
         registerMaledictus(this)
         registerDeepWildernessDungeon(this)
         registerWildernessSlayerCave(this)
@@ -2055,6 +2057,8 @@ class World(
         escapeCaves.tick(this, player)
         interfaces.showWildernessOverlay(player, inside)
         player.vars.setVarbitIfKnown(VARBIT_INSIDE_WILDERNESS, if (inside) 1 else 0)
+        // The overlay's K/D text (the Wilderness Statistics board's Toggle K/D) reads these.
+        WildernessStatistics.sync(this, player)
         // Ferox Enclave: the overlay's level reads "Level: --" (client script pvp_icons_wildernesslevel).
         player.vars.setVarbitIfKnown(VARBIT_WILDY_HUB_BUFFER, if (inside && player.level == 0 && Wilderness.inFerox(player.x, player.z)) 1 else 0)
         // A house's fighting ring offers Attack too (Construction CON6c).
