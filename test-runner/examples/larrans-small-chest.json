@@ -1,0 +1,21 @@
+{
+  "name": "Larran's keys step N10: Larran's small chest north-east of the Chaos Temple refuses Unlock without a key, then takes one Larran's key for a roll of its table (::keys on)",
+  "account": "test",
+  "steps": [
+    {"step": "waitForLogin"},
+    {"step": "command", "text": "::keys on", "expectMessage": "Dialogue shows keys"},
+    {"step": "command", "text": "::scenario lumbridge-bare", "expectMessage": "Started scenario lumbridge-bare.", "comment": "an empty backpack; ::reset puts the account back"},
+    {"step": "command", "text": "::tele 3280 3659 0", "expectMessage": "Teleported to 3280, 3659, 0", "comment": "beside the chest at 3281,3659 (level 18 Wilderness)"},
+    {"step": "waitTicks", "ticks": 3},
+    {"step": "locOption", "loc": "Larran's small chest", "option": "Unlock", "x": 3281, "y": 3659, "timeoutMs": 20000},
+    {"step": "assertMessage", "contains": "[larrans_key.no_key]", "timeoutMs": 10000},
+    {"step": "command", "text": "::item 23490", "expectMessage": "Larran's key"},
+    {"step": "assertInventory", "itemId": 23490, "count": 1, "timeoutMs": 5000},
+    {"step": "locOption", "loc": "Larran's small chest", "option": "Unlock", "x": 3281, "y": 3659, "timeoutMs": 20000},
+    {"step": "assertMessage", "contains": "[larrans_key.opened]", "timeoutMs": 10000},
+    {"step": "assertInventory", "itemId": 23490, "count": 0, "timeoutMs": 5000, "comment": "the key used up"},
+    {"step": "command", "text": "::tele 3222 3218 0", "expectMessage": "Teleported to 3222, 3218, 0"},
+    {"step": "command", "text": "::reset", "expectMessage": "Back to how you were"},
+    {"step": "command", "text": "::keys off", "expectMessage": "Dialogue shows words"}
+  ]
+}

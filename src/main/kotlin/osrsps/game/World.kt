@@ -224,6 +224,7 @@ import osrsps.game.content.MemberGates
 import osrsps.game.content.BountyHunter
 import osrsps.game.content.BountyHunterTargets
 import osrsps.game.content.BountyHunterTrader
+import osrsps.game.content.LarransKeys
 import osrsps.game.content.registerBountyHunter
 import osrsps.game.content.registerFeroxEnclave
 import osrsps.game.content.registerKaramjaShips
@@ -943,6 +944,7 @@ class World(
         },
         forfeit = { WildernessLairFee.forfeit(it) + RevenantCaves.forfeit(it) },
         diedUnkilled = RevenantCaves::lose,
+        alwaysLost = setOf(LarransKeys.KEY),
         diedLosing = {
             BountyHunterTargets.died(this, it, it.deathKiller)
             BountyHunter.payDeathFee(this, it)
@@ -1495,6 +1497,7 @@ class World(
         registerBountyHunter(this)
         BountyHunterTargets.register(this)
         BountyHunterTrader.register(this)
+        LarransKeys.register(this)
         registerWildernessObelisks(this)
         registerWildernessLevers(this)
         registerStrongholdOfSecurity(this)
@@ -3578,7 +3581,7 @@ class World(
         } else {
             npcDrops[npc.type]?.roll(random).orEmpty() + slayer.superiors.extraDrops(npc, random).orEmpty() +
                 osrsps.game.content.EvilChicken.extraDrops(this, npc, killer)
-        } + extraDrops(npc, killer)
+        } + extraDrops(npc, killer) + LarransKeys.drops(this, npc, killer)
         // A champion's scroll for a champion the killer has beaten doesn't drop.
         val drops = championsChallenge.filterDrops(killer, rolled)
         // A solo boss's drop stays its top damager's even if they log out as the body falls (exploit review round 40,
