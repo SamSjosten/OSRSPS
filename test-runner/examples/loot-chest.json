@@ -1,0 +1,29 @@
+{
+ "name": "Loot keys step N3: the Loot Chest in the Ferox Enclave with no keys (Skully asks for the enchantment first, then says there are none), a loot key's Check, Loot opening the chest's window (wildy_loot_chest, 742) on it, and the key's Destroy outside the Wilderness (::keys on)",
+ "account": "test",
+ "steps": [
+  {"step": "waitForLogin"},
+  {"step": "command", "text": "::keys on", "expectMessage": "Dialogue shows keys"},
+  {"step": "command", "text": "::empty", "expectMessage": "Inventory emptied.", "comment": "no loot keys from an earlier run"},
+  {"step": "command", "text": "::varp loot_keys 0", "expectMessage": "Varp loot_keys", "comment": "not bought"},
+  {"step": "command", "text": "::tele 3138 3625 0", "expectMessage": "Teleported to 3138, 3625, 0", "comment": "in front of the chest at 3138,3626, beside Skully"},
+  {"step": "waitTicks", "ticks": 3},
+  {"step": "locOption", "loc": "Loot Chest", "option": "Loot", "timeoutMs": 20000},
+  {"step": "assertDialogue", "contains": "[skully.not_bought]", "timeoutMs": 10000, "comment": "Skully asks for the enchantment first (OSRS Wiki, Loot Chest)"},
+  {"step": "continueDialogue"},
+  {"step": "command", "text": "::varp loot_keys 1", "expectMessage": "Varp loot_keys", "comment": "bought"},
+  {"step": "locOption", "loc": "Loot Chest", "option": "Loot", "timeoutMs": 20000},
+  {"step": "assertDialogue", "contains": "[loot_chest.skully_no_keys]", "timeoutMs": 10000},
+  {"step": "continueDialogue"},
+  {"step": "command", "text": "::item 26651", "expectMessage": "Loot key"},
+  {"step": "itemOption", "item": "Loot key", "option": "Check"},
+  {"step": "assertMessage", "contains": "[loot_chest.check value=0]", "timeoutMs": 10000, "comment": "a key with nothing in it"},
+  {"step": "locOption", "loc": "Loot Chest", "option": "Loot", "timeoutMs": 20000},
+  {"step": "assertInterface", "interfaceId": 742, "timeoutMs": 10000, "comment": "the chest's window, on the key's tab"},
+  {"step": "itemOption", "item": "Loot key", "option": "Destroy", "comment": "clicking the backpack closes the window"},
+  {"step": "chooseOption", "text": "[loot_chest.destroy_yes]", "timeoutMs": 10000},
+  {"step": "assertInventory", "item": "Loot key", "count": 0, "timeoutMs": 10000},
+  {"step": "command", "text": "::varp loot_keys 0", "expectMessage": "Varp loot_keys", "comment": "back to not bought, for the next run"},
+  {"step": "command", "text": "::keys off", "expectMessage": "Dialogue shows words"}
+ ]
+}
