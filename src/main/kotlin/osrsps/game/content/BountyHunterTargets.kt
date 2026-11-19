@@ -116,7 +116,8 @@ object BountyHunterTargets {
         val players = world.onlinePlayers
         for (player in players) {
             val target = target(world, player)
-            if (player.bounty.target != null && (target == null || !live(player) || !live(target) || target.bounty.target != player.saveKey)) {
+            // A dead target is kept until the respawn takes them out, so the kill counts as a target kill (died).
+            if (player.bounty.target != null && (target == null || !BountyHunter.inArena(player) || !BountyHunter.inArena(target) || target.bounty.target != player.saveKey)) {
                 lose(world, player)
             }
             overlay(world, player)
@@ -207,10 +208,17 @@ object BountyHunterTargets {
         if (wasTarget) world.playerBySaveKey(killer!!)?.let { it.bounty.cooldownUntil = world.tick + COOLDOWN }
     }
 
-    /** At [victim]'s respawn after a death that lost items: whether it was a target kill ([fell]), for step N8's points. */
+    /**
+     * At [victim]'s respawn after a death that lost items, where they fell: any death there ranks their emblem down,
+     * and a target kill ([fell]) gives the killer their points and emblem ([BountyHunterRewards]). Returns whether it
+     * was a target kill.
+     */
     fun died(world: World, victim: Player, killer: String?): Boolean {
         if (!BountyHunter.inArena(victim)) return false
-        return killer != null && victim.bounty.diedToTarget
+        val wasTarget = killer != null && victim.bounty.diedToTarget
+        BountyHunterRewards.died(world, victim)
+        if (wasTarget) world.playerBySaveKey(killer!!)?.let { BountyHunterRewards.targetKill(world, it, victim, victim.x, victim.z, victim.level) }
+        return wasTarget
     }
 
     /** On entering the arena with the skipping penalty on: how long is left, in minutes, rounded up. */
