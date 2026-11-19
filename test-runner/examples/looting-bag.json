@@ -1,0 +1,29 @@
+{
+  "name": "Looting bag step N12: Open and Close swap the bag; an item used on it is refused outside the Wilderness, then in it stores five of a stack as picked; Check shows the bag's own items (::keys on)",
+  "account": "test",
+  "steps": [
+    {"step": "waitForLogin"},
+    {"step": "command", "text": "::keys on", "expectMessage": "Dialogue shows keys"},
+    {"step": "command", "text": "::scenario lumbridge-bare", "expectMessage": "Started scenario lumbridge-bare.", "comment": "an empty backpack; ::reset puts the account back"},
+    {"step": "command", "text": "::item 11941", "expectMessage": "Looting bag"},
+    {"step": "command", "text": "::item 554 100", "expectMessage": "Fire rune"},
+    {"step": "itemOption", "itemId": 11941, "option": "Open"},
+    {"step": "assertInventory", "itemId": 22586, "count": 1, "timeoutMs": 5000, "comment": "the open bag"},
+    {"step": "itemOption", "itemId": 22586, "option": "Close"},
+    {"step": "assertInventory", "itemId": 11941, "count": 1, "timeoutMs": 5000},
+    {"step": "useItemOnItem", "itemId": 554, "onItemId": 11941},
+    {"step": "assertMessage", "contains": "[looting_bag.not_here]", "timeoutMs": 10000, "comment": "Lumbridge: not the Wilderness"},
+    {"step": "command", "text": "::tele 3090 3700 0", "expectMessage": "Teleported to 3090, 3700, 0", "comment": "level 23 Wilderness"},
+    {"step": "waitTicks", "ticks": 3},
+    {"step": "useItemOnItem", "itemId": 554, "onItemId": 11941},
+    {"step": "assertDialogue", "contains": "[looting_bag.how_many]", "timeoutMs": 10000},
+    {"step": "chooseOption", "text": "[looting_bag.five]"},
+    {"step": "assertInventory", "itemId": 554, "count": 95, "timeoutMs": 5000, "comment": "five in the bag"},
+    {"step": "itemOption", "itemId": 11941, "option": "Check"},
+    {"step": "assertInterface", "interfaceId": 81, "timeoutMs": 5000},
+    {"step": "waitTicks", "ticks": 2},
+    {"step": "command", "text": "::tele 3222 3218 0", "expectMessage": "Teleported to 3222, 3218, 0"},
+    {"step": "command", "text": "::reset", "expectMessage": "Back to how you were"},
+    {"step": "command", "text": "::keys off", "expectMessage": "Dialogue shows words"}
+  ]
+}

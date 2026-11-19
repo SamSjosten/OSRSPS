@@ -187,6 +187,12 @@ class Deaths(
     /** Items never kept on a death that loses items, however few the player carries: Larran's keys. */
     private val alwaysLost: Set<Int> = emptySet(),
     /**
+     * Items a death that loses items destroys rather than drops (the looting bag, also in [alwaysLost]); when one goes,
+     * [emptyBag] takes what it held, for the killer on a PvP death (true) or the grave on any other.
+     */
+    private val destroyedOnDeath: Set<Int> = emptySet(),
+    private val emptyBag: (Player, Boolean) -> List<InvObj> = { _, _ -> emptyList() },
+    /**
      * Takes the player's loot keys out of their backpack and returns each key's loot ([osrsps.game.content.LootKeys.takeAll]):
      * keys are always lost on a death that loses items, to the killer on a PvP one and gone on any other.
      */
@@ -293,18 +299,22 @@ class Deaths(
         // Everything kept, what the price checker held and the backpack can't take goes under them where they come
         // back, as closing the screen with a full backpack drops it; left in the closed checker, the next save put it
         // in the bank, which banked from inside a raid (exploit review round 12, RAID-1).
-        val lost = if (keep) emptyList() else sorted + over
+        val carried = if (keep) emptyList() else sorted + over
+        val lost = carried.filterNot { it.id in destroyedOnDeath }
         player.deathKeptItems = KEPT_ITEMS
         val charges = lostCharges(player, lost)
         val killer = player.deathKiller.takeIf { !keep }
+        // A looting bag goes with any death that loses items, and what it held with it: to the killer, or the grave.
+        val bagged = if (carried.any { it.id in destroyedOnDeath }) emptyBag(player, killer != null) else emptyList()
         player.deathKiller = null
         player.pvpDamage.clear()
         val forKiller = ArrayList<InvObj>()
         // A death in the Wilderness with no player killer deletes the food, potions and phoenix necklaces it loses, rather
         // than putting them in the grave (OSRS Wiki, Grave: "while in the Wilderness or on a PvP world, food, potions, and
-        // phoenix necklaces cannot be sent to a grave or dropped, and are instead deleted"; exploit review R65X-1).
-        val graved = if (killer == null && !keep && pvpDeath(player)) (lost + charges).filterNot { supply(it.id) } else lost + charges
-        val buried = if (killer == null) graved else toKiller(player, lost + charges, forKiller)
+        // phoenix necklaces cannot be sent to a grave or dropped, and are instead deleted"; exploit review R65X-1). The
+        // looting bag's contents too (inferred: the same rule, wherever the item was carried).
+        val graved = if (killer == null && !keep && pvpDeath(player)) (lost + charges + bagged).filterNot { supply(it.id) } else lost + charges + bagged
+        val buried = if (killer == null) graved else toKiller(player, lost + charges + bagged, forKiller)
         // Guessed: fragments lost with their obj are gone, not put in the grave as anything. Checked after toKiller,
         // which can hand a deep-Wilderness death's fragments obj back to the backpack (exploit review round 42, R42A-1).
         if (lostLast(player, lost, setOf(ArceuusRunecraft.FRAGMENTS))) player.charges[ArceuusRunecraft.FRAGMENT_CHARGES] = 0
