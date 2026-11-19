@@ -223,6 +223,7 @@ import osrsps.game.tzhaar.FightCaves
 import osrsps.game.content.MemberGates
 import osrsps.game.content.BountyHunter
 import osrsps.game.content.BountyHunterTargets
+import osrsps.game.content.BountyHunterTrader
 import osrsps.game.content.registerBountyHunter
 import osrsps.game.content.registerFeroxEnclave
 import osrsps.game.content.registerKaramjaShips
@@ -1493,6 +1494,7 @@ class World(
         registerFeroxEnclave(this)
         registerBountyHunter(this)
         BountyHunterTargets.register(this)
+        BountyHunterTrader.register(this)
         registerWildernessObelisks(this)
         registerWildernessLevers(this)
         registerStrongholdOfSecurity(this)
