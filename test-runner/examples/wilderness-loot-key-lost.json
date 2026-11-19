@@ -1,0 +1,18 @@
+{
+ "name": "Loot keys step N2: a loot key is always lost on death; one no player made takes it and its loot (OSRS Wiki, Loot key), though it is worth nothing and the three kept items would take it",
+ "account": "test",
+ "steps": [
+  {"step": "waitForLogin"},
+  {"step": "command", "text": "::keys on", "expectMessage": "Dialogue shows keys"},
+  {"step": "command", "text": "::tele 3222 3218 0", "expectMessage": "Teleported to 3222, 3218, 0", "comment": "Lumbridge: no PvP death here"},
+  {"step": "command", "text": "::god off", "expectMessage": "You can be hurt again."},
+  {"step": "command", "text": "::empty", "expectMessage": "Inventory emptied."},
+  {"step": "command", "text": "::item 26651", "expectMessage": "Loot key"},
+  {"step": "assertInventory", "item": "Loot key", "count": 1, "timeoutMs": 5000},
+  {"step": "command", "text": "::hit 99 me", "expectMessage": ", dead"},
+  {"step": "assertMessage", "contains": "[combat.dead]", "timeoutMs": 10000},
+  {"step": "waitTicks", "ticks": 8, "comment": "the death animation, then the respawn"},
+  {"step": "assertInventory", "item": "Loot key", "count": 0, "timeoutMs": 10000, "comment": "gone, not kept and not in the grave"},
+  {"step": "command", "text": "::keys off", "expectMessage": "Dialogue shows words"}
+ ]
+}

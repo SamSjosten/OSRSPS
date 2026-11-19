@@ -1,0 +1,77 @@
+{
+ "name": "Loot keys step N2, two players (run with wilderness-loot-key-test2.json on the other VM at the same time): test, with Skully's enchantment on, kills test2 (on 1 hitpoint) at level 50 with one sure punch and gets the rune full helm test2 lost as a loot key in the backpack",
+ "account": "test",
+ "steps": [
+  {
+   "step": "waitForLogin"
+  },
+  {
+   "step": "command",
+   "text": "::keys on",
+   "expectMessage": "Dialogue shows keys"
+  },
+  {
+   "step": "command",
+   "text": "::empty",
+   "expectMessage": "Inventory emptied.",
+   "comment": "no loot keys from an earlier run, and room for one"
+  },
+  {
+   "step": "command",
+   "text": "::varp loot_keys 1",
+   "expectMessage": "Varp loot_keys",
+   "comment": "bought and on, food and valuables in the key"
+  },
+  {
+   "step": "command",
+   "text": "::sure max",
+   "expectMessage": "Your attacks",
+   "comment": "test2 is on 1 hitpoint, so one hit is the kill"
+  },
+  {
+   "step": "command",
+   "text": "::wildy 50",
+   "expectMessage": ": level 50 Wilderness"
+  },
+  {
+   "step": "playerOption",
+   "player": "test2",
+   "option": "Attack",
+   "timeoutMs": 180000,
+   "comment": "once test2 has jumped here too, its sign that it's ready"
+  },
+  {
+   "step": "assertInventory",
+   "item": "Loot key",
+   "count": 1,
+   "timeoutMs": 20000,
+   "comment": "the helm is in the key (OSRS Wiki, Loot key)"
+  },
+  {
+   "step": "command",
+   "text": "::sure off",
+   "expectMessage": "Your attacks can miss again."
+  },
+  {
+   "step": "command",
+   "text": "::wildy 1",
+   "expectMessage": ": level 1 Wilderness"
+  },
+  {
+   "step": "command",
+   "text": "::empty",
+   "expectMessage": "Inventory emptied."
+  },
+  {
+   "step": "command",
+   "text": "::varp loot_keys 0",
+   "expectMessage": "Varp loot_keys",
+   "comment": "back to not bought, for the next run"
+  },
+  {
+   "step": "command",
+   "text": "::keys off",
+   "expectMessage": "Dialogue shows words"
+  }
+ ]
+}

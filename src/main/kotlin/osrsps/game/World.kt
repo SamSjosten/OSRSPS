@@ -208,6 +208,7 @@ import osrsps.game.content.SinglesPlus
 import osrsps.game.content.registerRevenantCaves
 import osrsps.game.content.registerRevenants
 import osrsps.game.content.registerEmblemTrader
+import osrsps.game.content.LootKeys
 import osrsps.game.content.registerSkully
 import osrsps.game.content.registerMaledictus
 import osrsps.game.content.registerDeepWildernessDungeon
@@ -649,8 +650,9 @@ class World(
     )
 
     /** The bank's rules and the bank interface; see [BankScreen]. */
-    // The Gravedigger's coffins can't be banked: the graveyard's mausoleum is a deposit box (Codex review on #890).
-    val bank = Bank(objTypes, notBankable = osrsps.game.content.randomevents.Gravedigger.COFFINS.toSet())
+    // The Gravedigger's coffins can't be banked: the graveyard's mausoleum is a deposit box (Codex review on #890). Nor
+    // can loot keys (the Wiki's Loot key page).
+    val bank = Bank(objTypes, notBankable = osrsps.game.content.randomevents.Gravedigger.COFFINS.toSet() + LootKeys.KEYS)
 
     val bankScreen = BankScreen(
         bank, objTypes, scripts, interfaces::openModal,
@@ -936,6 +938,15 @@ class World(
         },
         // Saved with the lost items out, before they go down for the killer (see dropForKiller).
         saveNow = ::save,
+        takeLootKeys = LootKeys::takeAll,
+        handOver = { victim, killer, loot, keys, x, z, level ->
+            LootKeys.handOver(this, victim, killer, loot, keys, x, z, level) { obj ->
+                groundObjs.addPrivate(
+                    objTypes[obj.id] ?: ObjType(obj.id), obj.count, x, z, level, killer, Deaths.PVP_LOOT_PRIVATE_TICKS,
+                    Deaths.PVP_LOOT_DESPAWN_TICKS, neverPublic = false, droppedBy = victim.saveKey, merge = false,
+                )
+            }
+        },
     )
 
     /**
