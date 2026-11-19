@@ -163,6 +163,8 @@ between scripts then shows the words a player sees, not `[key]`.
 
 `shilo-village-people.json` (Karamja step K4.3b, for test on 215: 51 coins and two each of copper and tin ore, Kaleb Paramaya (5358, upstairs in the Paramaya Inn at 2863,2997) selling a jug of wine for 1, Yohnus's Coffer (5359, wandering by 2857,2965) taking 40 of 50 coins in twenties, and his furnace (29662 at 2856,2967, shown lit once the quest is done) smelting two bronze bars for 20 coins each out of the coffer, then Yanni Salika (5361, in his house by 2835,2985) talked to through his not-interested option, then Seravel (5360, upstairs in the fishing hut by 2870,2974) selling a ship ticket for 25 coins) needs 0.6.1 for `assertInterface`, `clickWidget` and `enterAmount`.
 
+`shilo-village-travel.json` (Karamja step K4.3c, for test on 215: 1,000 coins and a Karamjan rum, Hajedy (5356 at 2779,3211) driving the cart to Shilo Village for 50, Vigroy's Pay-fare (5357 at 2834,2954) back to Brimhaven for 200, and Captain Shanks (5364 on the Lady of the Waves' deck at 2763,2961, level 1) selling a ship ticket for 20 to 50 coins and sailing to Port Sarim, the rum lost at dice) needs nothing new.
+
 `combat-respawn.json` (a castle man and a cow killed with `::kill`, still listed by `::respawns` until their Wiki
 respawn times of 25 and 45 ticks are up) needs 0.5.0.
 

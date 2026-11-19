@@ -81,6 +81,7 @@
     {"npc": "pirate_guard", "x": 2776, "z": 3198, "wander": 3, "source": "Pirate Guard, Scarface Pete's mansion. mejrs NPCList_OSRS; wander guessed"},
     {"npc": "pirate_guard", "x": 2778, "z": 3194, "wander": 3, "source": "Pirate Guard, Scarface Pete's mansion. mejrs NPCList_OSRS; wander guessed"},
     {"npc": "pirate_guard", "x": 2778, "z": 3198, "wander": 3, "source": "Pirate Guard, Scarface Pete's mansion. mejrs NPCList_OSRS; wander guessed"},
-    {"npc": "pirate_guard", "x": 2802, "z": 3195, "wander": 3, "source": "Pirate Guard, Scarface Pete's mansion. mejrs NPCList_OSRS; wander guessed"}
+    {"npc": "pirate_guard", "x": 2802, "z": 3195, "wander": 3, "source": "Pirate Guard, Scarface Pete's mansion. mejrs NPCList_OSRS; wander guessed"},
+    {"npc": "brimhavencartdriver", "x": 2779, "z": 3211, "wander": 0, "source": "Hajedy, by Brimhaven's travel cart (step K4.3c). mejrs NPCList_OSRS; standing still guessed"}
   ]
 }

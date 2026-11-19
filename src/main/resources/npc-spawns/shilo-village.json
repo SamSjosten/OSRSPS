@@ -1,5 +1,5 @@
 {
-  "about": "Shilo Village (Karamja step K4.3), open as after the Shilo Village quest, as every quest is here: Mosol Rei outside the gate, the two bankers, Obli and Fernahei with their shops, the undead ones between the broken cart and the wooden gate, and the river's fishing spots (the Wiki says four, mejrs's list has three). Types and tiles are mejrs's data_osrs NPCList_OSRS.json (NPCs seen on live). Duradel and Kuradal are in slayer-masters.json. Step K4.3b adds Kaleb Paramaya, Yanni Salika, Yohnus and Seravel. Left for K4.3c: Vigroy and Hajedy's carts. Left out: the jungle foresters (Legends' Quest only).",
+  "about": "Shilo Village (Karamja step K4.3), open as after the Shilo Village quest, as every quest is here: Mosol Rei outside the gate, the two bankers, Obli and Fernahei with their shops, the undead ones between the broken cart and the wooden gate, and the river's fishing spots (the Wiki says four, mejrs's list has three). Types and tiles are mejrs's data_osrs NPCList_OSRS.json (NPCs seen on live). Duradel and Kuradal are in slayer-masters.json. Step K4.3b adds Kaleb Paramaya, Yanni Salika, Yohnus and Seravel. Step K4.3c adds Vigroy (Hajedy is in brimhaven.json) and Captain Shanks. Left out: the jungle foresters (Legends' Quest only).",
   "spawns": [
     {"npc": "mosol_rei_multi", "x": 2883, "z": 2951, "wander": 3, "source": "Mosol Rei, outside Shilo Village's gate (shown as mosol_rei_complete, as every quest is done). mejrs NPCList_OSRS; the Wiki's map gives him a radius of 3"},
     {"npc": "shilobanker", "x": 2851, "z": 2954, "wander": 0, "source": "Banker, Shilo Village bank. mejrs NPCList_OSRS"},
@@ -21,6 +21,8 @@
     {"npc": "zqzombie_armed3", "x": 2873, "z": 2951, "wander": 3, "source": "Undead one, Shilo Village's gate. mejrs NPCList_OSRS (the Wiki's nine pins agree); wander guessed"},
     {"npc": "0_44_46_freshfish", "x": 2855, "z": 2974, "source": "Lure/Bait fishing spot, Shilo Village's river. mejrs NPCList_OSRS; no area, stays put (guessed)"},
     {"npc": "0_44_46_freshfish", "x": 2855, "z": 2977, "source": "Lure/Bait fishing spot, Shilo Village's river. mejrs NPCList_OSRS; no area, stays put (guessed)"},
-    {"npc": "0_44_46_freshfish", "x": 2856, "z": 2974, "source": "Lure/Bait fishing spot, Shilo Village's river. mejrs NPCList_OSRS; no area, stays put (guessed)"}
+    {"npc": "0_44_46_freshfish", "x": 2856, "z": 2974, "source": "Lure/Bait fishing spot, Shilo Village's river. mejrs NPCList_OSRS; no area, stays put (guessed)"},
+    {"npc": "shilocartdriver", "x": 2834, "z": 2954, "wander": 0, "source": "Vigroy, by Shilo Village's travel cart (step K4.3c). mejrs NPCList_OSRS; standing still guessed"},
+    {"npc": "captain_shanks", "x": 2763, "z": 2961, "level": 1, "wander": 2, "source": "Captain Shanks, the Lady of the Waves' deck (step K4.3c). mejrs NPCList_OSRS; wander guessed"}
   ]
 }
