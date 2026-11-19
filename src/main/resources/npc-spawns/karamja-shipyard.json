@@ -1,0 +1,22 @@
+{
+  "about": "The Karamja Shipyard (Karamja step K5), open as after The Grand Tree and Monkey Madness I, as every quest is here: the gate guard, the shipyard workers, G.L.O. Caranock and the foreman. Types and tiles are mejrs's data_osrs NPCList_OSRS.json (NPCs seen on live).",
+  "spawns": [
+    {"npc": "grandtree_shipyardguard", "x": 2944, "z": 3040, "wander": 0, "source": "Shipyard worker, the gate guard. mejrs NPCList_OSRS; standing still guessed"},
+    {"npc": "shipyardworker1", "x": 2953, "z": 3056, "wander": 3, "source": "Shipyard worker. mejrs NPCList_OSRS; wander guessed"},
+    {"npc": "shipyardworker1", "x": 2953, "z": 3061, "wander": 3, "source": "Shipyard worker. mejrs NPCList_OSRS; wander guessed"},
+    {"npc": "shipyardworker2", "x": 2955, "z": 3029, "wander": 3, "source": "Shipyard worker. mejrs NPCList_OSRS; wander guessed"},
+    {"npc": "mm_caranock", "x": 2956, "z": 3025, "wander": 1, "source": "G.L.O. Caranock, in his hut. mejrs NPCList_OSRS; wander guessed"},
+    {"npc": "shipyardworker1", "x": 2957, "z": 3032, "wander": 3, "source": "Shipyard worker. mejrs NPCList_OSRS; wander guessed"},
+    {"npc": "shipyardworker2", "x": 2957, "z": 3055, "wander": 3, "source": "Shipyard worker. mejrs NPCList_OSRS; wander guessed"},
+    {"npc": "shipyardworker1", "x": 2969, "z": 3034, "wander": 3, "source": "Shipyard worker. mejrs NPCList_OSRS; wander guessed"},
+    {"npc": "shipyardworker2", "x": 2969, "z": 3042, "wander": 3, "source": "Shipyard worker. mejrs NPCList_OSRS; wander guessed"},
+    {"npc": "shipyardworker2", "x": 2976, "z": 3064, "wander": 3, "source": "Shipyard worker. mejrs NPCList_OSRS; wander guessed"},
+    {"npc": "shipyardworker1", "x": 2983, "z": 3049, "wander": 3, "source": "Shipyard worker. mejrs NPCList_OSRS; wander guessed"},
+    {"npc": "shipyardworker2", "x": 2983, "z": 3061, "wander": 3, "source": "Shipyard worker. mejrs NPCList_OSRS; wander guessed"},
+    {"npc": "shipyardworker2", "x": 2987, "z": 3049, "wander": 3, "source": "Shipyard worker. mejrs NPCList_OSRS; wander guessed"},
+    {"npc": "shipyardworker2", "x": 2988, "z": 3058, "wander": 3, "source": "Shipyard worker. mejrs NPCList_OSRS; wander guessed"},
+    {"npc": "shipyardworker2", "x": 2995, "z": 3061, "wander": 3, "source": "Shipyard worker. mejrs NPCList_OSRS; wander guessed"},
+    {"npc": "grandtree_foreman", "x": 2999, "z": 3043, "wander": 3, "source": "The foreman, on the docks' southern tip. mejrs NPCList_OSRS; wander guessed"},
+    {"npc": "shipyardworker2", "x": 3001, "z": 3049, "wander": 3, "source": "Shipyard worker. mejrs NPCList_OSRS; wander guessed"}
+  ]
+}
