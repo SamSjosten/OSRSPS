@@ -221,6 +221,7 @@ import osrsps.game.content.registerVetion
 import osrsps.game.content.registerKingBlackDragon
 import osrsps.game.tzhaar.FightCaves
 import osrsps.game.content.MemberGates
+import osrsps.game.content.registerBountyHunter
 import osrsps.game.content.registerFeroxEnclave
 import osrsps.game.content.registerKaramjaShips
 import osrsps.game.content.registerKaramjaVolcano
@@ -1480,6 +1481,7 @@ class World(
         registerVetion(this)
         FountainOfRune.register(this)
         registerFeroxEnclave(this)
+        registerBountyHunter(this)
         registerWildernessObelisks(this)
         registerWildernessLevers(this)
         registerStrongholdOfSecurity(this)

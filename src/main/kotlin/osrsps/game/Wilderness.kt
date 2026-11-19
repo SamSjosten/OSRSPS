@@ -66,6 +66,16 @@ object Wilderness {
     fun inFerox(x: Int, z: Int): Boolean = FEROX_ROWS[z]?.any { x in it } == true
 
     /**
+     * Daimon's Crater, Bounty Hunter's arena and fort (steps N5 to N9): the map squares the client's `wilderness_level`
+     * gives level 5, north of the Wilderness's top edge, fort included. No teleport works anywhere in it (the Wiki's
+     * Bounty Hunter page; GUESSED: the fort too, left by its portal).
+     */
+    fun inCrater(x: Int, z: Int): Boolean = DEEP_NORTH_EAST.contains(x, z)
+
+    /** The crater's fort, where the script's level is 0, so nobody can fight: the [inCrater] hole in the middle. */
+    fun inCraterFort(x: Int, z: Int): Boolean = DEEP_NORTH_EAST_HOLE.contains(x, z)
+
+    /**
      * [inFerox]'s tiles, row by row: each z's runs of x. Worked out from the abextm/osrs-cache 2026-11-11-rev242 map
      * by walking out from outside the town; [osrsps.audit.FeroxAuditTest] checks them against the cache.
      */
