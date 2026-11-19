@@ -154,25 +154,51 @@ class CustomVars(
      */
     val revenantFeeVarp: Int = firstVarp + 21
 
+    /**
+     * Skully's loot keys for the player ([Skully]): bit [Skully.BIT_UNLOCKED] once they've paid for the enchantment,
+     * [Skully.BIT_OFF] while they've turned it off, [Skully.BIT_FOOD_TO_FLOOR] and [Skully.BIT_VALUABLES_TO_FLOOR] for
+     * his two filters. Live keeps this server-side; ours is guessed.
+     */
+    val lootKeysVarp: Int = firstVarp + 22
+
+    /** The coins a unit must be worth to drop to the floor when valuables do (0 for [Skully.DEFAULT_THRESHOLD]). */
+    val lootKeyThresholdVarp: Int = firstVarp + 23
+
+    /** How many loot keys the player has claimed at a Loot Chest, for Skully's tally. */
+    val lootKeysClaimedVarp: Int = firstVarp + 24
+
+    /** The coins' worth of loot those keys held, and how much of it the player destroyed (each capped at Int.MAX_VALUE). */
+    val lootValueClaimedVarp: Int = firstVarp + 25
+    val lootValueDestroyedVarp: Int = firstVarp + 26
+
+    /**
+     * The player's kills and deaths in the Wilderness against other players, for the Wilderness Statistics board and
+     * Skully's first words (OSRS Wiki, Wilderness Statistics: tracked for the whole Wilderness since 2 March 2017).
+     */
+    val wildernessKillsVarp: Int = firstVarp + 27
+    val wildernessDeathsVarp: Int = firstVarp + 28
+
     /** Every varbit of ours, by id. */
     val varbits: Map<Int, VarbitType> = Lodestones.SITES.associate { lodestoneVarbit(it) to VarbitType(lodestonesVarp, it.index, it.index) } +
         (lodestonePreviousVarbit to VarbitType(lodestonesVarp, Lodestones.PREVIOUS_LOW_BIT, Lodestones.PREVIOUS_HIGH_BIT))
 
     /** Every varp of ours. */
-    val varps: List<Int> = listOf(lodestonesVarp, harlanClaimVarp, giantLairsVarp, lairVisitVarp, fightCaveVarp, infernoVarp, whiteTreeVarp, bananaCrateVarp, morUlRekAccessVarp, logStorageVarp, logStorageMagicVarp, championsVarp, brutusDeathsVarp, brutusBestVarp, togVisitVarp, togVisitXpVarp, brutusDemonicDeathsVarp, brutusDemonicBestVarp, tbwCleanupVarp, catVarp, catCareVarp, revenantFeeVarp)
+    val varps: List<Int> = listOf(
+        lodestonesVarp, harlanClaimVarp, giantLairsVarp, lairVisitVarp, fightCaveVarp, infernoVarp, whiteTreeVarp, bananaCrateVarp,
+        morUlRekAccessVarp, logStorageVarp, logStorageMagicVarp, championsVarp, brutusDeathsVarp, brutusBestVarp, togVisitVarp, togVisitXpVarp,
+        brutusDemonicDeathsVarp, brutusDemonicBestVarp, tbwCleanupVarp, catVarp, catCareVarp, revenantFeeVarp, lootKeysVarp, lootKeyThresholdVarp, lootKeysClaimedVarp, lootValueClaimedVarp,
+        lootValueDestroyedVarp, wildernessKillsVarp, wildernessDeathsVarp,
+    )
 
-    /** The varps by name, for `::varp name`: [LODESTONES], [HARLAN_CLAIMED], [GIANT_LAIRS], [LAIR_VISIT], [FIGHT_CAVE], [INFERNO], [WHITE_TREE], [BANANA_CRATE], [MOR_UL_REK_ACCESS], [LOG_STORAGE], [LOG_STORAGE_MAGIC], [CHAMPIONS], [BRUTUS_DEATHS], [BRUTUS_BEST], [TOG_VISIT], [TOG_VISIT_XP], [BRUTUS_DEMONIC_DEATHS], [BRUTUS_DEMONIC_BEST], [TBW_CLEANUP], [CAT], [CAT_CARE] and [REVENANT_FEE]. */
+    /** The varps by name, for `::varp name`: [LODESTONES], [HARLAN_CLAIMED], [GIANT_LAIRS], [LAIR_VISIT], [FIGHT_CAVE], [INFERNO], [WHITE_TREE], [BANANA_CRATE], [MOR_UL_REK_ACCESS], [LOG_STORAGE], [LOG_STORAGE_MAGIC], [CHAMPIONS], [BRUTUS_DEATHS], [BRUTUS_BEST], [TOG_VISIT], [TOG_VISIT_XP], [BRUTUS_DEMONIC_DEATHS], [BRUTUS_DEMONIC_BEST], [TBW_CLEANUP], [CAT], [CAT_CARE], [REVENANT_FEE], [LOOT_KEYS], [LOOT_KEY_THRESHOLD], [LOOT_KEYS_CLAIMED], [LOOT_VALUE_CLAIMED], [LOOT_VALUE_DESTROYED], [WILDERNESS_KILLS] and [WILDERNESS_DEATHS]. */
     val varpNames: Map<String, Int> = mapOf(
         LODESTONES to lodestonesVarp, HARLAN_CLAIMED to harlanClaimVarp, GIANT_LAIRS to giantLairsVarp, LAIR_VISIT to lairVisitVarp,
-        FIGHT_CAVE to fightCaveVarp, INFERNO to infernoVarp, WHITE_TREE to whiteTreeVarp, BANANA_CRATE to bananaCrateVarp, MOR_UL_REK_ACCESS to morUlRekAccessVarp,
-        LOG_STORAGE to logStorageVarp, LOG_STORAGE_MAGIC to logStorageMagicVarp,
-        CHAMPIONS to championsVarp,
-        BRUTUS_DEATHS to brutusDeathsVarp, BRUTUS_BEST to brutusBestVarp,
-        TOG_VISIT to togVisitVarp, TOG_VISIT_XP to togVisitXpVarp,
-        BRUTUS_DEMONIC_DEATHS to brutusDemonicDeathsVarp, BRUTUS_DEMONIC_BEST to brutusDemonicBestVarp,
-        TBW_CLEANUP to tbwCleanupVarp,
-        CAT to catVarp, CAT_CARE to catCareVarp,
-        REVENANT_FEE to revenantFeeVarp,
+        FIGHT_CAVE to fightCaveVarp, INFERNO to infernoVarp, WHITE_TREE to whiteTreeVarp, BANANA_CRATE to bananaCrateVarp,
+        MOR_UL_REK_ACCESS to morUlRekAccessVarp, LOG_STORAGE to logStorageVarp, LOG_STORAGE_MAGIC to logStorageMagicVarp, CHAMPIONS to championsVarp,
+        BRUTUS_DEATHS to brutusDeathsVarp, BRUTUS_BEST to brutusBestVarp, TOG_VISIT to togVisitVarp, TOG_VISIT_XP to togVisitXpVarp,
+        BRUTUS_DEMONIC_DEATHS to brutusDemonicDeathsVarp, BRUTUS_DEMONIC_BEST to brutusDemonicBestVarp, TBW_CLEANUP to tbwCleanupVarp, CAT to catVarp, CAT_CARE to catCareVarp, REVENANT_FEE to revenantFeeVarp,
+        LOOT_KEYS to lootKeysVarp, LOOT_KEY_THRESHOLD to lootKeyThresholdVarp, LOOT_KEYS_CLAIMED to lootKeysClaimedVarp, LOOT_VALUE_CLAIMED to lootValueClaimedVarp,
+        LOOT_VALUE_DESTROYED to lootValueDestroyedVarp, WILDERNESS_KILLS to wildernessKillsVarp, WILDERNESS_DEATHS to wildernessDeathsVarp,
     )
 
     /** The varbits by name, for `::varbit name`: each site's line key (`lodestone.lumbridge`, `lodestone.al_kharid`) and [LODESTONE_PREVIOUS]. */
@@ -219,6 +245,16 @@ class CustomVars(
 
         /** The White Tree's regrowth varp's name. */
         const val WHITE_TREE = "white_tree"
+        /** Skully's loot keys' varps' names. */
+        const val LOOT_KEYS = "loot_keys"
+        const val LOOT_KEY_THRESHOLD = "loot_keys.threshold"
+        const val LOOT_KEYS_CLAIMED = "loot_keys.claimed"
+        const val LOOT_VALUE_CLAIMED = "loot_keys.claimed_value"
+        const val LOOT_VALUE_DESTROYED = "loot_keys.destroyed_value"
+
+        /** The Wilderness kills' and deaths' varps' names. */
+        const val WILDERNESS_KILLS = "wilderness.kills"
+        const val WILDERNESS_DEATHS = "wilderness.deaths"
 
         /** Luthas's banana crate's varp's name. */
         const val BANANA_CRATE = "banana_crate"
