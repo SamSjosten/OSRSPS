@@ -137,11 +137,16 @@ object ShiloVillage {
         world.message(player, MosolReiLines.LEAVES)
     }
 
-    /** Over the cart to its other side, from either side. */
+    /**
+     * Over the cart to its other side, from either side: only from the tile in front of it, west or east, so no one
+     * climbs from its north or south side onto a clamped tile (exploit review R69A-1).
+     */
     internal suspend fun ScriptContext.climbCart(world: World) {
-        val fromEast = player.x >= CART_EAST_X
+        if (player.x != CART_WEST_X && player.x != CART_EAST_X) return
+        if (player.z !in CART_SOUTH_Z..CART_NORTH_Z) return
+        val fromEast = player.x == CART_EAST_X
         val toX = if (fromEast) CART_WEST_X else CART_EAST_X
-        val toZ = player.z.coerceIn(CART_SOUTH_Z, CART_NORTH_Z)
+        val toZ = player.z
         if (fromEast) {
             world.message(player, ShiloCartLines.FROM_EAST)
         } else {
@@ -151,10 +156,15 @@ object ShiloVillage {
         if (!fromEast) world.message(player, ShiloCartLines.FROM_WEST_2)
     }
 
-    /** Through a gate whose wall runs north to south, with [eastX] the first tile east of it. */
-    internal suspend fun ScriptContext.passGate(world: World, eastX: Int) {
-        val toX = if (player.x >= eastX) eastX - 1 else eastX
-        slide(world, toX, player.z, -1, 1)
+    /**
+     * Through a gate whose wall runs north to south, with [eastX] the first tile east of it and [gateZ] the leaf's row:
+     * only from that leaf's own tile on either side, so a leaf opened from the fence beside it slides no one through
+     * the fence (exploit review R69A-1).
+     */
+    internal suspend fun ScriptContext.passGate(world: World, eastX: Int, gateZ: Int) {
+        if (player.z != gateZ || (player.x != eastX && player.x != eastX - 1)) return
+        val toX = if (player.x == eastX) eastX - 1 else eastX
+        slide(world, toX, gateZ, -1, 1)
     }
 
     private suspend fun ScriptContext.slide(world: World, toX: Int, toZ: Int, anim: Int, ticks: Int) {
@@ -175,8 +185,8 @@ fun registerShiloVillage(world: World) {
             if (enter) enter(world) else world.message(player, MosolReiLines.DECIDE_NOT)
         }
         world.handlers.onLoc(BROKEN_CART, CLIMB_OVER) { climbCart(world) }
-        for (gate in METAL_GATE) world.handlers.onLoc(gate, OPEN) { passGate(world, METAL_GATE_EAST_X) }
-        for (gate in WOODEN_GATE) world.handlers.onLoc(gate, OPEN) { passGate(world, WOODEN_GATE_EAST_X) }
+        for (gate in METAL_GATE) world.handlers.onLoc(gate, OPEN) { op -> passGate(world, METAL_GATE_EAST_X, op.loc!!.z) }
+        for (gate in WOODEN_GATE) world.handlers.onLoc(gate, OPEN) { op -> passGate(world, WOODEN_GATE_EAST_X, op.loc!!.z) }
         world.handlers.onNpc(OBLI, TALK_TO) { op ->
             var trade = false
             world.dialogues.start(this, op.npc) { trade = obli() }

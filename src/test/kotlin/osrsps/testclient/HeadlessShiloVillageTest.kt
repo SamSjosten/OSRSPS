@@ -143,6 +143,17 @@ class HeadlessShiloVillageTest {
                 client.locOp(ShiloVillage.WOODEN_GATE[1], 2867, 2952, ShiloVillage.OPEN)
                 client.at(2867, 2952)
 
+                // Opened from the fence tile north of the leaf, the gate takes no one through (exploit review R69A-1).
+                client.tele(2875, 2954)
+                client.locOp(ShiloVillage.METAL_GATE[1], 2875, 2953, ShiloVillage.OPEN)
+                client.awaitTicks(4)
+                assertEquals(Coord(2875, 2954, 0), client.position)
+                // Nor does the cart from its north side.
+                client.tele(2878, 2954)
+                client.locOp(ShiloVillage.BROKEN_CART, 2877, 2951, ShiloVillage.CLIMB_OVER)
+                client.awaitTicks(4)
+                assertEquals(Coord(2878, 2954, 0), client.position)
+
                 // Obli's store from his talk; Fernahei turned down.
                 client.tele(2825, 2958)
                 client.npcOp(client.npcIndex(ShiloVillage.OBLI), ShiloVillage.TALK_TO)
