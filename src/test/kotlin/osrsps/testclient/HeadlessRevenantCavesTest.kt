@@ -244,4 +244,19 @@ class HeadlessRevenantCavesTest {
             }
         }
     }
+
+    @Test
+    fun `the three weaker bosses' arenas are singles-plus, each on its own level`() {
+        // The Wiki's list (exploit review round 68): Hunter's End, the Skeletal Tomb and the Web Chasm.
+        val lairs = listOf(
+            Triple(osrsps.game.content.Artio.SPAWN, 0, "Hunter's End"),
+            Triple(osrsps.game.content.Calvarion.SPAWN, osrsps.game.content.Calvarion.TOMB_LEVEL, "the Skeletal Tomb"),
+            Triple(osrsps.game.content.Spindel.SPAWN, osrsps.game.content.Spindel.CHASM_LEVEL, "the Web Chasm"),
+        )
+        for ((tile, level, name) in lairs) {
+            assertTrue(SinglesPlus.at(level, tile.x, tile.z), name)
+            assertTrue(!SinglesPlus.at((level + 1) % 4, tile.x, tile.z), "$name on another level")
+        }
+        assertTrue(!SinglesPlus.at(0, 3116, 3675), "outside Hunter's End")
+    }
 }
