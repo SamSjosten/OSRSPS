@@ -72,6 +72,48 @@ class HeadlessBountyHunterTargetsTest {
     }
 
     @Test
+    fun `a target kill holds both off targets from the fall, and a skip's exclusion outlasts another target`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("gus").use { a ->
+                server.login("hal").use { b ->
+                    server.login("ivy").use { c ->
+                        val world = server.world
+                        a.into(3420, 4092, 1)
+                        b.into(3421, 4092, 1)
+                        val gus = world.playerNamed("gus")!!
+                        val hal = world.playerNamed("hal")!!
+                        a.saw(BountyHunterTargetLines.ASSIGNED.key)
+
+                        // gus skips hal, then ivy comes in and is paired with gus: hal stays skipped for the minute.
+                        a.ifButton(BountyHunterTargets.OVERLAY, BountyHunterTargets.TARGET_SKIP, 1)
+                        a.saw(BountyHunterTargetLines.SKIPPED.key)
+                        c.into(3422, 4092, 1)
+                        val ivy = world.playerNamed("ivy")!!
+                        a.await("gus paired with ivy") { Unit.takeIf { BountyHunterTargets.target(world, gus) == ivy } }
+                        assertEquals("hal", gus.bounty.skipped, "the skip outlasts another target")
+
+                        // ivy kills gus: from the fall, neither gets a target for a minute.
+                        val fell = java.util.concurrent.CompletableFuture<Long>()
+                        world.npcScripts.later(1) {
+                            world.pvpCombat.dealtBy(gus, ivy, 10, world.tick)
+                            gus.hitpoints = 0
+                            world.deaths.die(gus)
+                            fell.complete(world.tick)
+                        }
+                        val at = fell.get(10, java.util.concurrent.TimeUnit.SECONDS)
+                        assertTrue(gus.dead)
+                        assertTrue(ivy.bounty.cooldownUntil >= at + BountyHunterTargets.COOLDOWN, "the killer waits from the fall")
+                        assertTrue(gus.bounty.diedToTarget)
+                        c.awaitTicks(3 * BountyHunterTargets.MATCH_EVERY)
+                        assertNull(BountyHunterTargets.target(world, ivy), "no new target for the killer: hal is free but ivy waits")
+                        assertNull(BountyHunterTargets.target(world, hal))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun `out of range nobody is paired`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("cat").use { a ->

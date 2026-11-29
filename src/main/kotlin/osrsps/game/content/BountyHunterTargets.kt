@@ -25,6 +25,9 @@ class BountyState {
     /** The tick before which no target is given: after a kill or a death in the arena. */
     var cooldownUntil: Long = 0
 
+    /** Whether the player's last fall in the arena was at their target's hands, read at the respawn ([BountyHunterTargets.died]). */
+    var diedToTarget: Boolean = false
+
     /** The tick before which no target is given for skipping, or 0. */
     var penaltyUntil: Long = 0
 
@@ -137,8 +140,8 @@ object BountyHunterTargets {
     private fun ready(world: World, player: Player) = world.tick >= player.bounty.cooldownUntil && world.tick >= player.bounty.penaltyUntil
 
     private fun assign(world: World, player: Player, target: Player) {
+        // A skip's exclusion stays until it runs out, even with another target between (Codex review on #1098).
         player.bounty.target = target.saveKey
-        player.bounty.skipped = null
         overlay(world, player)
         world.message(player, BountyHunterTargetLines.ASSIGNED, "name" to target.username)
     }
@@ -192,15 +195,22 @@ object BountyHunterTargets {
     }
 
     /**
-     * [victim] died in the arena, killed by [killer] (a save key) or nobody: no target for either for [COOLDOWN].
-     * Returns whether it was a target kill, for step N8's points.
+     * [victim] fell in the arena, killed by [killer] (a save key) or nobody: no target for either for [COOLDOWN], from
+     * now. Run as they fall, before [process] ends the pair, so a target kill is seen as one (Codex review on #1098).
      */
-    fun died(world: World, victim: Player, killer: String?): Boolean {
-        if (!BountyHunter.inArena(victim)) return false
+    fun fell(world: World, victim: Player, killer: String?) {
+        victim.bounty.diedToTarget = false
+        if (!BountyHunter.inArena(victim)) return
         val wasTarget = killer != null && victim.bounty.target == killer
+        victim.bounty.diedToTarget = wasTarget
         victim.bounty.cooldownUntil = world.tick + COOLDOWN
         if (wasTarget) world.playerBySaveKey(killer!!)?.let { it.bounty.cooldownUntil = world.tick + COOLDOWN }
-        return wasTarget
+    }
+
+    /** At [victim]'s respawn after a death that lost items: whether it was a target kill ([fell]), for step N8's points. */
+    fun died(world: World, victim: Player, killer: String?): Boolean {
+        if (!BountyHunter.inArena(victim)) return false
+        return killer != null && victim.bounty.diedToTarget
     }
 
     /** On entering the arena with the skipping penalty on: how long is left, in minutes, rounded up. */

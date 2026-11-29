@@ -912,6 +912,7 @@ class World(
         placeOf = ::deathPlace,
         fell = {
             archiveRaids.fell(it)
+            BountyHunterTargets.fell(this, it, it.deathKiller)
             brutusPens.runOf(it)?.let { run ->
                 osrsps.game.content.BrutusScoreboard.died(this, it, run.demonic)
                 if (run.demonic) osrsps.game.content.DemonicBrutus.killedPlayer(this, run)
@@ -2713,6 +2714,8 @@ class World(
         player.sentRunEnergy = -1
         player.sentWeight = Int.MIN_VALUE
         player.sentCombatLevel = -1
+        // The Bounty Hunter target name may have gone with the old connection (Codex review on #1098).
+        player.bountyOverlayName = null
         sendRunState(player)
         sendWeight(player)
         ignoreLists.sendAll(player)
