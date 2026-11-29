@@ -19,6 +19,9 @@ import osrsps.game.ObjType
 import osrsps.game.ObjTypes
 import osrsps.game.PlayerSave
 import osrsps.game.Skill
+import osrsps.game.look.MakeoverCatalog
+import osrsps.game.look.MakeoverPage
+import osrsps.game.look.MakeoverScreen
 import osrsps.game.skill.construction.Bedroom
 import osrsps.game.skill.construction.Chapel
 import osrsps.game.skill.construction.ChapelRoom
@@ -173,6 +176,10 @@ class HeadlessHouseTest {
         hotspot(WINDOW_SPACE, "Window space"),
         hotspot(LAMP_SPACE, "Lamp space"),
         hotspot(BED_SPACE, "Bed space"),
+        LocType(Bedroom.WARDROBES.first(), "Shoe box", ops = listOf("Change-clothes", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(Bedroom.DRESSERS.first(), "Shaving stand", ops = listOf("Preen", "Haircut", "Shave", null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        hotspot(WARDROBE_SPACE, "Wardrobe space"),
+        hotspot(DRESSER_SPACE, "Dresser space"),
         built(OAK_BED, "Bed"),
         LocType(OAK_BURNER, "Incense burner", ops = listOf("Light", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(OAK_BURNER + 1, "Incense burner", ops = listOf("Re-light", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
@@ -346,6 +353,8 @@ class HeadlessHouseTest {
                 add(ZoneLoc(WINDOW_SPACE, LocShape.WALL_STRAIGHT, 1, chapel.templateX + 5, chapel.templateZ + 7, 0))
                 // A bedroom's bed space, one tile.
                 add(ZoneLoc(BED_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, bedroom.templateX + 3, bedroom.templateZ + 3, 0))
+                add(ZoneLoc(WARDROBE_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, bedroom.templateX + 5, bedroom.templateZ + 3, 0))
+                add(ZoneLoc(DRESSER_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, bedroom.templateX + 3, bedroom.templateZ + 5, 0))
                 // Its two lamp spaces, either side of the altar a row up.
                 add(ZoneLoc(LAMP_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, chapel.templateX + 2, chapel.templateZ + 4, 0))
                 add(ZoneLoc(LAMP_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, chapel.templateX + 4, chapel.templateZ + 4, 0))
@@ -367,7 +376,10 @@ class HeadlessHouseTest {
                 doors(combat.templateX, combat.templateZ, listOf(0, 2, 3)).forEach(::add)
             },
             // Building mode's varbit, on a varp of its own here (the cache's layout doesn't matter to the server).
-            varTypes = VarTypes(3_000, mapOf(House.BUILDING_MODE_VARBIT to VarbitType(2_000, 0, 0))),
+            // makeover_interface_type is bits 0-4 of makeover_temp (3787) in the 242 cache.
+            varTypes = VarTypes(4_000, mapOf(House.BUILDING_MODE_VARBIT to VarbitType(2_000, 0, 0), MakeoverScreen.VARBIT_INTERFACE_TYPE to VarbitType(MAKEOVER_TEMP, 0, 4))),
+            // One style a page, enough for the bedroom's wardrobe and dresser to open theirs.
+            makeoverCatalog = MakeoverCatalog(MakeoverPage.entries.associateWith { MakeoverCatalog.Page(listOf(MakeoverCatalog.Style(0, 45)), 1) }),
             cycleMillis = millis,
             furnitureData = FurnitureData(
                 mapOf(
@@ -1745,6 +1757,33 @@ class HeadlessHouseTest {
     }
 
     @Test
+    fun `a bedroom's dresser opens the makeover screen's hair and facial hair pages, and its wardrobe the sleeves page`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("yul").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("yul")!!
+                player.house!!.rooms += HouseRoom(RoomType.BEDROOM, House.STARTER_X + 1, House.STARTER_Z + 1).also {
+                    it.built[WARDROBE_SPACE] = Bedroom.WARDROBES.first()
+                    it.built[DRESSER_SPACE] = Bedroom.DRESSERS.first()
+                }
+                val at = client.goIn(House.HOME)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val rx = instance.baseX + ((House.STARTER_X + 1) shl 3)
+                val rz = instance.baseZ + ((House.STARTER_Z + 1) shl 3)
+                client.await("the shoe box and stand") { if (client.shown(Bedroom.WARDROBES.first(), rx + 5, rz + 3) && client.shown(Bedroom.DRESSERS.first(), rx + 3, rz + 5)) Unit else null }
+                fun page(op: Int, loc: Int, x: Int, z: Int, page: MakeoverPage) {
+                    client.locOp(loc, x, z, op)
+                    client.await("the ${page.name} page") { if (MakeoverScreen.INTERFACE in client.openInterfaces() && client.varp(MAKEOVER_TEMP) and 0x1F == page.type) Unit else null }
+                }
+                page(Bedroom.HAIRCUT, Bedroom.DRESSERS.first(), rx + 3, rz + 5, MakeoverPage.HAIR)
+                page(Bedroom.SHAVE, Bedroom.DRESSERS.first(), rx + 3, rz + 5, MakeoverPage.FACIAL_HAIR)
+                page(Bedroom.CHANGE_CLOTHES, Bedroom.WARDROBES.first(), rx + 5, rz + 3, MakeoverPage.SLEEVES)
+            }
+        }
+    }
+
+    @Test
     fun `a tree or plant needs a watering can but no hammer or saw, gives Farming XP too, and the only exit portal stays`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("jade").use { client ->
@@ -2852,6 +2891,9 @@ class HeadlessHouseTest {
         const val STATUE_SPACE = 15275
         const val LAMP_SPACE = 15271
         const val BED_SPACE = 15260
+        const val WARDROBE_SPACE = 15261
+        const val DRESSER_SPACE = 15262
+        const val MAKEOVER_TEMP = 3787
         const val OAK_BED_ROW = 5594
         const val OAK_BED = 13149
         const val OAK_BURNER = 13208

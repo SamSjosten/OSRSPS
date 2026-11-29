@@ -1,5 +1,5 @@
 {
- "name": "Construction step CON9a: a bedroom built off the garden; an oak bed (210 XP) and an oak shaving stand (61 XP) built, and the stand's Haircut opens the makeover screen (::keys on)",
+ "name": "Construction step CON9a: a bedroom built off the garden; an oak bed (210 XP) and an oak shaving stand (61 XP) built, the stand's Haircut and Shave open the makeover screen's hair and facial hair pages, and a shoe box (58 XP) built whose Change-clothes opens its sleeves page (::keys on)",
  "account": "test",
  "steps": [
   {
@@ -209,7 +209,84 @@
   {
    "step": "assertInterface",
    "interfaceId": 516,
+   "timeoutMs": 5000,
+   "comment": "makeover, on its hairstyles (makeover_interface_type 0)"
+  },
+  {
+   "step": "assertVarbit",
+   "id": 4130,
+   "value": 0
+  },
+  {
+   "step": "locOption",
+   "locId": 13163,
+   "option": "Shave",
+   "comment": "the facial hair page"
+  },
+  {
+   "step": "assertInterface",
+   "interfaceId": 516,
    "timeoutMs": 5000
+  },
+  {
+   "step": "assertVarbit",
+   "id": 4130,
+   "value": 1,
+   "timeoutMs": 5000,
+   "comment": "makeover_interface_type 1: facial hair"
+  },
+  {
+   "step": "command",
+   "text": "::item 960 2",
+   "expectMessage": "Plank",
+   "comment": "the shoe box's 2"
+  },
+  {
+   "step": "command",
+   "text": "::item 1539 2",
+   "expectMessage": "Steel nails",
+   "comment": "and its 2 nails"
+  },
+  {
+   "step": "locOption",
+   "locId": 15261,
+   "option": "Build",
+   "comment": "the wardrobe space; slot 1: the shoe box"
+  },
+  {
+   "step": "assertInterface",
+   "interfaceId": 458,
+   "timeoutMs": 10000
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 458,
+   "component": 4
+  },
+  {
+   "step": "assertStat",
+   "skill": "Construction",
+   "xp": 13692,
+   "timeoutMs": 5000,
+   "comment": "and the shoe box's 58"
+  },
+  {
+   "step": "locOption",
+   "locId": 13155,
+   "option": "Change-clothes",
+   "comment": "the sleeves page"
+  },
+  {
+   "step": "assertInterface",
+   "interfaceId": 516,
+   "timeoutMs": 5000
+  },
+  {
+   "step": "assertVarbit",
+   "id": 4130,
+   "value": 4,
+   "timeoutMs": 5000,
+   "comment": "makeover_interface_type 4: sleeves"
   },
   {
    "step": "command",
