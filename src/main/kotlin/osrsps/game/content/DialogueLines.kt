@@ -474,6 +474,8 @@ object DialogueLines {
         HajedyLines,
         VigroyLines,
         ShanksLines,
+        ShipyardWorkerLines,
+        CaranockLines,
         MisthalinSweepLines,
         MageOfZamorakLines,
         MakeLines,

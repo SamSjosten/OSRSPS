@@ -1,0 +1,26 @@
+{
+  "name": "Karamja step K5: the Karamja Shipyard's fence gate walked through and back, the gate guard's talk, and G.L.O. Caranock telling the player to get out (::keys on)",
+  "account": "test",
+  "steps": [
+    {"step": "waitForLogin"},
+    {"step": "command", "text": "::keys on", "expectMessage": "Dialogue shows keys"},
+    {"step": "command", "text": "::tele 2944 3041 0", "expectMessage": "Teleported to 2944, 3041, 0", "comment": "outside the Shipyard's fence gate (2438, 2439 at 2945,3041 and 3042), by the gate guard"},
+    {"step": "waitTicks", "ticks": 3},
+    {"step": "locOption", "locId": 2438, "option": "Open", "x": 2945, "y": 3041},
+    {"step": "assertLocation", "x": 2945, "y": 3041, "plane": 0, "timeoutMs": 10000, "comment": "inside"},
+    {"step": "waitTicks", "ticks": 2},
+    {"step": "locOption", "locId": 2438, "option": "Open", "x": 2945, "y": 3041},
+    {"step": "assertLocation", "x": 2944, "y": 3041, "plane": 0, "timeoutMs": 10000, "comment": "back outside"},
+    {"step": "npcOption", "npc": "Shipyard worker", "option": "Talk-to", "timeoutMs": 20000, "comment": "the gate guard at 2944,3040; workers and guard say one of 15 talks at random, each opening with the player's greeting"},
+    {"step": "assertDialogue", "contains": "[shipyard_worker.hello"},
+    {"step": "walk", "x": 2943, "y": 3041, "comment": "walking off ends the talk, whichever of the 15 it was"},
+    {"step": "waitTicks", "ticks": 2},
+    {"step": "assertNoDialogue"},
+    {"step": "command", "text": "::tele 2956 3024 0", "expectMessage": "Teleported to 2956, 3024, 0", "comment": "in G.L.O. Caranock's hut (he wanders within 1 of 2956,3025)"},
+    {"step": "waitTicks", "ticks": 3},
+    {"step": "npcOption", "npc": "G.L.O. Caranock", "option": "Talk-to", "timeoutMs": 20000},
+    {"step": "assertDialogue", "contains": "[glo_caranock.get_out]"},
+    {"step": "continueDialogue"},
+    {"step": "assertNoDialogue"}
+  ]
+}
