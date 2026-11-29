@@ -135,6 +135,7 @@ class ElementalBalance(private val world: World, private val houses: Houses) {
         if (sphere.air == 0 && sphere.water == 0) {
             for (other in world.onlinePlayers) if (houses.houseAt(other.x, other.z) === houses.houseAt(npc.x, npc.z)) world.message(other, ElementalBalanceLines.WON, "name" to player.username)
             logger.info { "${player.username} balanced an elemental balance (tier ${sphere.tier})" }
+            world.prizeChest.won(player, npc.x, npc.z)
             scramble(sphere)
             sphere.last = null
         }

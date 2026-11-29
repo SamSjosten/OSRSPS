@@ -1,0 +1,243 @@
+{
+ "name": "Construction step CON6h: the oak prize chest built in a games room (240 XP) takes the owner's coins up to 20,000, gives them back on the owner's Open, and Open with a prize key uses the key and gives the coins (::keys on)",
+ "account": "test",
+ "steps": [
+  {
+   "step": "waitForLogin"
+  },
+  {
+   "step": "command",
+   "text": "::keys on",
+   "expectMessage": "Dialogue shows keys"
+  },
+  {
+   "step": "command",
+   "text": "::scenario construction",
+   "expectMessage": "Started scenario construction.",
+   "comment": "beside the estate agent with 1,000 coins and no house; ::reset at the end takes the house away again"
+  },
+  {
+   "step": "npcOption",
+   "npc": "Estate agent",
+   "option": "Talk-to"
+  },
+  {
+   "step": "assertDialogue",
+   "contains": "[estate_agent.greeting]"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "chooseOption",
+   "text": "[estate_agent.how_get]"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "chooseOption",
+   "text": "[estate_agent.yes_please]"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "assertDialogue",
+   "contains": "[estate_agent.sold_book]"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "assertInventory",
+   "item": "Construction guide",
+   "count": 1
+  },
+  {
+   "step": "command",
+   "text": "::setlevel construction 34",
+   "expectMessage": "34",
+   "comment": "the games room needs 30, the oak prize chest 34"
+  },
+  {
+   "step": "command",
+   "text": "::item 995 25000",
+   "expectMessage": "25,000",
+   "comment": "the games room's price"
+  },
+  {
+   "step": "command",
+   "text": "::tele 2953 3224 0",
+   "expectMessage": "Teleported to 2953, 3224, 0"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 3
+  },
+  {
+   "step": "locOption",
+   "locId": 15478,
+   "option": "Build mode"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 4,
+   "comment": "the house is a new instance: the region redraws"
+  },
+  {
+   "step": "assertVarbit",
+   "id": 2176,
+   "value": 1,
+   "comment": "poh_building_mode on"
+  },
+  {
+   "step": "locOption",
+   "locId": 15313,
+   "option": "Build",
+   "comment": "the nearest door hotspot to where entering puts you: the garden's south doorway, onto the yard"
+  },
+  {
+   "step": "assertInterface",
+   "interfaceId": 212,
+   "timeoutMs": 10000,
+   "comment": "poh_add_room"
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 212,
+   "component": 15,
+   "comment": "the games room's button"
+  },
+  {
+   "step": "chooseOption",
+   "text": "[construction.build_room]",
+   "comment": "the ghost first faces a door north, onto the garden"
+  },
+  {
+   "step": "assertNoDialogue"
+  },
+  {
+   "step": "command",
+   "text": "::item 8778 4",
+   "expectMessage": "Oak plank",
+   "comment": "the oak prize chest's 4"
+  },
+  {
+   "step": "command",
+   "text": "::item 2347 1",
+   "expectMessage": "Hammer"
+  },
+  {
+   "step": "command",
+   "text": "::item 8794 1",
+   "expectMessage": "Saw"
+  },
+  {
+   "step": "locOption",
+   "locId": 15343,
+   "option": "Build",
+   "comment": "the prize chest space"
+  },
+  {
+   "step": "assertInterface",
+   "interfaceId": 458,
+   "timeoutMs": 10000
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 458,
+   "component": 4,
+   "comment": "slot 1: the oak prize chest"
+  },
+  {
+   "step": "assertStat",
+   "skill": "Construction",
+   "xp": 20464,
+   "timeoutMs": 5000,
+   "comment": "level 34's XP (20,224) and the oak prize chest's 240"
+  },
+  {
+   "step": "assertInventory",
+   "item": "Oak plank",
+   "count": 0
+  },
+  {
+   "step": "command",
+   "text": "::item 995 30000",
+   "expectMessage": "Coins"
+  },
+  {
+   "step": "useItemOnLoc",
+   "item": "Coins",
+   "locId": 13385,
+   "comment": "the owner's coins go in, up to the oak chest's 20,000"
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_prize_chest.deposited coins=20000 total=20000]",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "locOption",
+   "locId": 13385,
+   "option": "Open",
+   "comment": "the owner without a key takes the coins back"
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_prize_chest.withdrawn coins=20000]",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "useItemOnLoc",
+   "item": "Coins",
+   "locId": 13385
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_prize_chest.deposited coins=20000 total=20000]",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "command",
+   "text": "::item 7678 1",
+   "expectMessage": "Prize key",
+   "comment": "a game's winner's key"
+  },
+  {
+   "step": "locOption",
+   "locId": 13385,
+   "option": "Open",
+   "comment": "the key is used and the coins come out; the chest shows open"
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_prize_chest.prize coins=20000]",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "assertInventory",
+   "item": "Prize key",
+   "count": 0
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 5
+  },
+  {
+   "step": "command",
+   "text": "::reset",
+   "expectMessage": "Back to how you were"
+  }
+ ]
+}

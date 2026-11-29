@@ -174,6 +174,7 @@ class TreasureHunt(private val world: World, private val houses: Houses) {
         }
         end(hunt)
         logger.info { "${finder.username} found the treasure fairy in ${hunt.house.owner}'s house" }
+        world.prizeChest.won(finder, hunt.x, hunt.z)
     }
 
     /** Where [player]'s house's fairy hides, for tests. */
