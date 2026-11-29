@@ -1,5 +1,5 @@
 {
-  "name": "Karamja step K4.3b: Kaleb Paramaya selling a jug of wine, Yohnus's coffer taking 40 of 50 coins, and his furnace smelting two bronze bars out of it (::keys on)",
+  "name": "Karamja step K4.3b: Kaleb Paramaya selling a jug of wine, Yohnus's coffer taking 40 of 50 coins, and his furnace smelting two bronze bars out of it, and Yanni Salika's talk (::keys on)",
   "account": "test",
   "steps": [
     {"step": "waitForLogin"},
@@ -38,6 +38,18 @@
     {"step": "clickWidget", "interfaceId": 270, "component": 15, "comment": "the bronze bar, first in the box, as smithing-lumbridge.json picks it"},
     {"step": "assertInventory", "item": "Bronze bar", "count": 2, "timeoutMs": 20000},
     {"step": "assertInventory", "item": "Coins", "count": 10, "comment": "paid out of the coffer"},
+
+    {"step": "command", "text": "::tele 2835 2984 0", "expectMessage": "Teleported to 2835, 2984, 0", "comment": "in Yanni's house (he wanders within 2 of 2835,2985)"},
+    {"step": "waitTicks", "ticks": 3},
+    {"step": "npcOption", "npc": "Yanni Salika", "option": "Talk-to", "timeoutMs": 20000},
+    {"step": "assertDialogue", "contains": "[yanni.hello]"},
+    {"step": "continueDialogue"},
+    {"step": "assertDialogue", "contains": "[yanni.greetings]"},
+    {"step": "continueDialogue"},
+    {"step": "chooseOption", "text": "[yanni.not_interested]"},
+    {"step": "continueDialogue", "comment": "the player says it"},
+    {"step": "assertDialogue", "contains": "[yanni.fair_enough]"},
+    {"step": "continueDialogue"},
 
     {"step": "command", "text": "::reset", "expectMessage": "Back to how you were"}
   ]

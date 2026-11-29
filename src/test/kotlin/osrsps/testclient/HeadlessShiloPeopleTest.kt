@@ -34,6 +34,7 @@ class HeadlessShiloPeopleTest {
     private val talk = listOf("Talk-to", null, null, null, null)
     private val kaleb = npc(ShiloPeople.KALEB, "Kaleb Paramaya", talk)
     private val seravel = npc(ShiloPeople.SERAVEL, "Seravel", talk)
+    private val yanni = npc(ShiloPeople.YANNI, "Yanni Salika", talk)
     private val yohnus = npc(ShiloPeople.YOHNUS, "Yohnus", listOf("Talk to", null, "Coffer", null, null))
 
     private fun server(dir: Path) = TestServer(dir, cycleMillis = 30) { crcs, millis ->
@@ -43,11 +44,12 @@ class HeadlessShiloPeopleTest {
         for (id in ids) objs[id] = ObjType(id, "Obj $id", stackable = id == COINS)
         World(
             crcs, CollisionMap().apply { markLoaded(3222 shr 6, 3218 shr 6) }, objTypes = ObjTypes(objs),
-            npcTypes = NpcTypes.of(kaleb, seravel, yohnus),
+            npcTypes = NpcTypes.of(kaleb, seravel, yohnus, yanni),
             npcSpawns = listOf(
                 NpcSpawn(kaleb, 3223, 3218, wander = 0, source = "test"),
                 NpcSpawn(seravel, 3221, 3218, wander = 0, source = "test"),
                 NpcSpawn(yohnus, 3222, 3220, wander = 0, source = "test"),
+                NpcSpawn(yanni, 3220, 3218, wander = 0, source = "test"),
             ),
             locTypes = LocTypes(
                 mapOf(Smithing.SHILO_FURNACE to LocType(Smithing.SHILO_FURNACE, "Furnace", listOf(null, "Smelt", "Coffer", null, null), LocCollisionType(width = 1, length = 1))),
@@ -176,6 +178,82 @@ class HeadlessShiloPeopleTest {
                 client.box("yohnus.already_empty")
                 assertTrue(client.menu().title.contains("coins=0"))
                 client.chooseOption(3)
+                client.closed()
+
+                // 40 coins in, then emptied with a full backpack and no coin stack: they stay in the coffer.
+                client.give(COINS, 30)
+                client.npcOp(client.npcIndex(ShiloPeople.YOHNUS), ShiloPeople.COFFER)
+                client.menu()
+                val prompts = client.clientScripts().count { it.id == osrsps.game.script.ScriptContext.MESLAYER_MODE7 }
+                client.chooseOption(1)
+                client.await("the count prompt") {
+                    if (client.clientScripts().count { it.id == osrsps.game.script.ScriptContext.MESLAYER_MODE7 } > prompts) Unit else null
+                }
+                client.resumeCount(40)
+                assertEquals("[yohnus.coffer_title coins=40]", client.menu().title)
+                client.chooseOption(3)
+                client.closed()
+                assertEquals(0L, client.count(COINS))
+                val free = 28 - client.inventory(Inventory.INV).count { it != null }
+                client.command("item $COPPER $free")
+                client.await("a full backpack") { if (client.inventory(Inventory.INV).count { it != null } == 28) Unit else null }
+                client.npcOp(client.npcIndex(ShiloPeople.YOHNUS), ShiloPeople.COFFER)
+                client.menu()
+                client.chooseOption(2)
+                client.box("bank.no_inventory_space")
+                assertEquals("[yohnus.coffer_title coins=40]", client.menu().title, "the coins kept")
+                client.chooseOption(3)
+                client.closed()
+                assertEquals(40, server.world.onlinePlayers.single().charges[ShiloPeople.COFFER_CHARGE])
+            }
+        }
+    }
+
+    @Test
+    fun `Yanni talks through each of his three options`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("bo").use { client ->
+                client.await("the login rebuild") { client.position }
+                client.commandReply("keys on") { it == "Dialogue shows keys" }
+                fun start() {
+                    client.npcOp(client.npcIndex(ShiloPeople.YANNI), ShiloPeople.TALK_TO)
+                    client.chat("yanni.hello")
+                    client.chat("yanni.greetings")
+                    assertEquals(listOf("[yanni.antiques]", "[yanni.for_sale]", "[yanni.not_interested]"), client.menu().options)
+                }
+
+                // Antiques: he offers a look, and nothing the player holds is wanted; then the other time.
+                start()
+                client.chooseOption(1)
+                client.chat("yanni.antiques")
+                client.chat("yanni.buy_antiques")
+                client.chat("yanni.quote")
+                client.menu()
+                client.chooseOption(1)
+                client.chat("yanni.yes_please")
+                client.chat("yanni.nothing")
+                client.closed()
+                start()
+                client.chooseOption(1)
+                client.chat("yanni.antiques")
+                client.chat("yanni.buy_antiques")
+                client.chat("yanni.quote")
+                client.menu()
+                client.chooseOption(2)
+                client.chat("yanni.other_time")
+                client.chat("yanni.nice_day")
+                client.closed()
+
+                // Anything for sale, then not interested.
+                start()
+                client.chooseOption(2)
+                client.chat("yanni.for_sale")
+                client.chat("yanni.nothing_you_need")
+                client.closed()
+                start()
+                client.chooseOption(3)
+                client.chat("yanni.not_interested")
+                client.chat("yanni.fair_enough")
                 client.closed()
             }
         }

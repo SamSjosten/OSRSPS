@@ -404,9 +404,11 @@ object ShiloPeople {
                 2 -> if (held == 0) {
                     mesbox(ALREADY_EMPTY)
                 } else {
-                    player.charges[COFFER_CHARGE] = 0
-                    player.inventory.add(world.objTypes[Ned.COINS] ?: return@with, held)
-                    objbox(Ned.COINS, text(WITHDRAW, "coins" to held))
+                    // Only what the backpack takes leaves the coffer; the rest stays in it (Codex review on #1071).
+                    val added = player.inventory.add(world.objTypes[Ned.COINS] ?: return@with, held)
+                    player.charges[COFFER_CHARGE] = held - added
+                    if (added > 0) objbox(Ned.COINS, text(WITHDRAW, "coins" to added))
+                    else mesbox(osrsps.game.bank.BankLines.NO_INVENTORY_SPACE)
                 }
                 else -> return@with
             }
