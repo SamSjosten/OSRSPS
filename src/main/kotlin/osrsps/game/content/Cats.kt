@@ -413,8 +413,14 @@ class Cats(private val world: World, private val collision: osrsps.map.Collision
     /** A kitten's hunger and loneliness, a tick on; false once it has run off. */
     private fun tend(player: Player, mine: Out): Boolean {
         val (hunger, attention) = care(player) ?: (HUNGER_TICKS to ATTENTION_TICKS)
-        val h = hunger - 1
-        val a = attention - 1
+        var h = hunger - 1
+        var a = attention - 1
+        // A house's pet feeder feeds and fusses a kitten that gets hungry or lonely there (Construction step CON10c; the
+        // Menagerie page). GUESSED: as fish and a ball of wool would, at the first warning, which it never gives.
+        if ((h <= HUNGRY_AT || a <= ATTENTION_AT) && world.houses.feederFor(player)) {
+            if (h <= HUNGRY_AT) h = HUNGER_TICKS
+            if (a <= ATTENTION_AT) a = maxOf(a, WOOL_TICKS)
+        }
         setCare(player, h, a, strokeHolds(player) && a > ATTENTION_AT)
         val text = world.textFor(player)
         when (h) {

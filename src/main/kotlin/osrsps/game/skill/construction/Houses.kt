@@ -36,6 +36,7 @@ object ConstructionLines : Lines("construction", "Portal (Player-owned house)") 
     val REMOVE_YES = line("remove_yes", "The prompt's option removing the room (no source yet)")
     val REMOVE_NO = line("remove_no", "The prompt's option keeping the room (no source yet)")
     val ROOM_LEVEL = line("room_level", "Picking a room above the player's Construction level, {level} (no source yet)", "level")
+    val ROOM_ONE_MENAGERIE = line("room_one_menagerie", "Picking a menagerie with one in the house already (the Menagerie page: only one at a time; no source for the words)")
     val ROOM_COINS = line("room_coins", "Picking a room without its {cost} coins in the backpack (no source yet)", "cost")
     val ROOM_FLOOR = line("room_floor", "Picking a room for a floor it can't go on: a dungeon room above ground, or a garden or other ground floor room upstairs (no source yet)")
     val ROOM_NO_SUPPORT = line("room_no_support", "Adding a room upstairs with no room below it (the Player-owned house page: there must be one; no source for the words)")
@@ -541,6 +542,10 @@ class Houses(private val world: World) {
         if (player.skills.currentLevel(Skill.CONSTRUCTION) < type.level) return world.message(player, ConstructionLines.ROOM_LEVEL, "level" to type.level)
         if (player.inventory.count(EstateAgent.COINS) < type.cost) return world.message(player, ConstructionLines.ROOM_COINS, "cost" to type.cost)
         if (!type.goesOn(floor)) return world.message(player, ConstructionLines.ROOM_FLOOR)
+        // One menagerie a house, indoor or outdoor (the Menagerie page, step CON10c).
+        if (type.base == RoomType.MENAGERIE_OUTDOORS && state.rooms.any { it.type.base == RoomType.MENAGERIE_OUTDOORS }) {
+            return world.message(player, ConstructionLines.ROOM_ONE_MENAGERIE)
+        }
         val turns = (0..3).filter { facing in sides(type, it) }
         if (turns.isEmpty()) return world.message(player, ConstructionLines.ROOM_NO_DOOR)
         var turn = 0
@@ -558,6 +563,7 @@ class Houses(private val world: World) {
                     // Checked again after the menu's waits: the coins may have gone since the room was picked, or the
                     // room below it.
                     if (state.room(x, z, floor) != null || !supported(state, cell)) return clearGhost(house, state)
+                    if (type.base == RoomType.MENAGERIE_OUTDOORS && state.rooms.any { it.type.base == RoomType.MENAGERIE_OUTDOORS }) return clearGhost(house, state)
                     if (player.inventory.count(EstateAgent.COINS) < type.cost) {
                         clearGhost(house, state)
                         return world.message(player, ConstructionLines.ROOM_COINS, "cost" to type.cost)
@@ -634,6 +640,17 @@ class Houses(private val world: World) {
     }
 
     /** Whether [player] is still in [house], and it is still open, after a wait. */
+    /**
+     * Whether [player] stands in a house with a pet feeder built (step CON10c): it cares for a kitten following them
+     * there when it gets hungry or lonely (the Menagerie page, Mod Ash's tweet it cites).
+     */
+    fun feederFor(player: Player): Boolean {
+        val house = houseAt(player.x, player.z) ?: return false
+        return house.hotspots.values.any { spot ->
+            spot.id == FurnitureBuilds.PET_FEEDER_SPACE && world.locs[spot.x, spot.z, spot.level, spot.layer]?.id in FurnitureBuilds.PET_FEEDERS
+        }
+    }
+
     internal fun stillHere(house: Open, player: Player): Boolean =
         world.instances.all.any { it === house.instance } && house.instance.contains(player.x, player.z) && player.house != null
 
