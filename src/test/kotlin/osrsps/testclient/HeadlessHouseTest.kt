@@ -2045,8 +2045,9 @@ class HeadlessHouseTest {
                 client.awaitClosed()
 
                 // Noted bones aren't offered un-noting: they go to the bank.
-                client.npcTarget(servant(Servants.Servant.RICK.npc).index, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(NOTED_BONES), NOTED_BONES)
+                // Counted before the use: noted bones go straight to the amount prompt (Codex review on #1106).
                 before = prompts()
+                client.npcTarget(servant(Servants.Servant.RICK.npc).index, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(NOTED_BONES), NOTED_BONES)
                 amount(before, 2)
                 client.chats("construction_servant_jobs.rick_very_good")
                 client.awaitClosed()
