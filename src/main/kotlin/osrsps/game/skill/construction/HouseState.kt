@@ -160,10 +160,12 @@ class HouseState(
     var prizeCoins: Int = 0,
     /** The games room whose chest holds [prizeCoins], while it holds any: one chest holds them, never shared (Codex review on #1090). */
     var prizeRoom: Houses.Cell? = null,
+    /** The servant hired from the Servants' Guild, or null for none ([Servants]). */
+    var servant: Servants.Servant? = null,
 ) {
     fun room(x: Int, z: Int, floor: Int = House.GROUND): HouseRoom? = rooms.firstOrNull { it.x == x && it.z == z && it.floor == floor }
 
-    fun copy(): HouseState = HouseState(location, rooms.mapTo(ArrayList()) { it.copy() }, prizeCoins, prizeRoom)
+    fun copy(): HouseState = HouseState(location, rooms.mapTo(ArrayList()) { it.copy() }, prizeCoins, prizeRoom, servant)
 
     companion object {
         /**
@@ -208,6 +210,7 @@ object HouseSaves {
                 put("floor", prizeRoom.floor)
             }
         }
+        house.servant?.let { put("servant", it.key) }
         putJsonArray("rooms") {
             for (room in house.rooms) {
                 addJsonObject {
@@ -269,7 +272,8 @@ object HouseSaves {
         if (prizeCoins > 0) {
             require(prizeRoom != null && rooms.any { Houses.Cell(it.x, it.z, it.floor) == prizeRoom }) { "Prize coins with no room to hold them" }
         }
-        return HouseState(location, rooms, prizeCoins, if (prizeCoins > 0) prizeRoom else null)
+        val servant = json["servant"]?.jsonPrimitive?.content?.let { key -> requireNotNull(Servants.Servant.byKey(key)) { "A servant $key" } }
+        return HouseState(location, rooms, prizeCoins, if (prizeCoins > 0) prizeRoom else null, servant)
     }
 
     /** Whether this server builds [loc] on [hotspot] in a [type] room: the garden's exit portal, or CON3's furniture. */
