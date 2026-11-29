@@ -259,6 +259,9 @@ class Houses(private val world: World) {
     class Open(val owner: String, val instance: Instance, val buildingMode: Boolean) {
         var ghost: Cell? = null
 
+        /** Whether the dungeon's traps spring (step CON10f, [Dungeon]); off whenever the house is built afresh. */
+        var challenge = false
+
         /** By tile and layer ([slot]), the hotspot the room's template put there, whatever is built over it now. */
         val hotspots = HashMap<Long, ZoneLoc>()
 
@@ -460,6 +463,7 @@ class Houses(private val world: World) {
                     house.hotspots[slot(loc.x, loc.z, loc.level, loc.layer)] = loc
                     val built = room.built[loc.id]
                     val shows = when {
+                        built != null && !buildingMode -> loc.copy(id = Dungeon.hidden(Stairs.shown(room, loc.id, built)))
                         built != null -> loc.copy(id = Stairs.shown(room, loc.id, built))
                         buildingMode -> continue
                         isDoorHotspot(loc.id) -> door(state, room, loc, dx, dz)
