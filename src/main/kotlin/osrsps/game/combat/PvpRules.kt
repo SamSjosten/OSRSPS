@@ -2,6 +2,7 @@ package osrsps.game.combat
 
 import osrsps.game.Player
 import osrsps.game.Wilderness
+import osrsps.game.content.BountyHunterTargets
 import osrsps.game.dialogue.Line
 import osrsps.game.dialogue.Lines
 
@@ -35,7 +36,8 @@ object PvpRules {
         if (own == 0) return listOf(PvpLines.NOT_IN_WILDERNESS)
         val theirs = Wilderness.pvpLevel(target.x, target.z)
         if (theirs == 0) return listOf(PvpLines.TARGET_NOT_IN_WILDERNESS)
-        if (!Wilderness.inRange(attacker.skills.combatLevel, own, target.skills.combatLevel, theirs)) {
+        // Bounty Hunter targets may fight from any combat levels apart (step N7).
+        if (!BountyHunterTargets.paired(attacker, target) && !Wilderness.inRange(attacker.skills.combatLevel, own, target.skills.combatLevel, theirs)) {
             return listOf(PvpLines.LEVEL_DIFFERENCE, PvpLines.MOVE_DEEPER)
         }
         return emptyList()

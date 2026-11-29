@@ -1,0 +1,15 @@
+{
+  "name": "Bounty Hunter step N7, two players (run with bounty-hunter-target-test.json at the same time): test2 is given test as its target in Daimon's Crater's arena, and loses it when test leaves (::keys on)",
+  "account": "test2",
+  "steps": [
+    {"step": "waitForLogin"},
+    {"step": "command", "text": "::keys on", "expectMessage": "Dialogue shows keys"},
+    {"step": "command", "text": "::scenario lumbridge-bare", "expectMessage": "Started scenario lumbridge-bare.", "comment": "combat level 3; ::reset at the end puts the account back"},
+    {"step": "command", "text": "::tele 3421 4092 0", "expectMessage": "Teleported to 3421, 4092, 0"},
+    {"step": "assertMessage", "contains": "[bounty_hunter_target.assigned name=", "timeoutMs": 60000},
+    {"step": "assertMessage", "contains": "[bounty_hunter_target.lost]", "timeoutMs": 60000, "comment": "test left the arena"},
+    {"step": "command", "text": "::tele 3222 3218 0", "expectMessage": "Teleported to 3222, 3218, 0"},
+    {"step": "command", "text": "::reset", "expectMessage": "Back to how you were"},
+    {"step": "command", "text": "::keys off", "expectMessage": "Dialogue shows words"}
+  ]
+}

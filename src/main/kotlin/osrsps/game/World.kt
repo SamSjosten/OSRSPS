@@ -222,6 +222,7 @@ import osrsps.game.content.registerKingBlackDragon
 import osrsps.game.tzhaar.FightCaves
 import osrsps.game.content.MemberGates
 import osrsps.game.content.BountyHunter
+import osrsps.game.content.BountyHunterTargets
 import osrsps.game.content.registerBountyHunter
 import osrsps.game.content.registerFeroxEnclave
 import osrsps.game.content.registerKaramjaShips
@@ -911,6 +912,7 @@ class World(
         placeOf = ::deathPlace,
         fell = {
             archiveRaids.fell(it)
+            BountyHunterTargets.fell(this, it, it.deathKiller)
             brutusPens.runOf(it)?.let { run ->
                 osrsps.game.content.BrutusScoreboard.died(this, it, run.demonic)
                 if (run.demonic) osrsps.game.content.DemonicBrutus.killedPlayer(this, run)
@@ -940,7 +942,10 @@ class World(
         },
         forfeit = { WildernessLairFee.forfeit(it) + RevenantCaves.forfeit(it) },
         diedUnkilled = RevenantCaves::lose,
-        diedLosing = { BountyHunter.payDeathFee(this, it) },
+        diedLosing = {
+            BountyHunterTargets.died(this, it, it.deathKiller)
+            BountyHunter.payDeathFee(this, it)
+        },
         // The victim's, seen by the killer alone at first: a pickup is a hand-over, which saves the victim with the
         // taker. Never merged into a stack already there, so the loot keeps its own timers.
         dropForKiller = { victim, killer, type, count, x, z, level ->
@@ -1487,6 +1492,7 @@ class World(
         FountainOfRune.register(this)
         registerFeroxEnclave(this)
         registerBountyHunter(this)
+        BountyHunterTargets.register(this)
         registerWildernessObelisks(this)
         registerWildernessLevers(this)
         registerStrongholdOfSecurity(this)
@@ -2013,6 +2019,8 @@ class World(
             perPlayer(player, "wall beasts") { wallBeasts.process(player) }
             perPlayer(player, "diaries") { diaries.moved(player) }
         }
+        // After everyone's step and overlay, so a target who walked out is lost this tick, and the name goes to an open overlay.
+        BountyHunterTargets.process(this)
         phase = TickPhase.UPDATES
         if (clock.paused && clock.stepsLeft == 0) finishStepping()
         sendUpdates(tickEnd = true)
@@ -2708,6 +2716,8 @@ class World(
         player.sentRunEnergy = -1
         player.sentWeight = Int.MIN_VALUE
         player.sentCombatLevel = -1
+        // The Bounty Hunter target name may have gone with the old connection (Codex review on #1098).
+        player.bountyOverlayName = null
         sendRunState(player)
         sendWeight(player)
         ignoreLists.sendAll(player)
