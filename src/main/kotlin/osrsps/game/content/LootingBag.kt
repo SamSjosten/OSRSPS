@@ -251,7 +251,8 @@ object LootingBag {
             if (Wilderness.inside(player.x, player.z)) {
                 for (obj in held) {
                     val type = world.objTypes[obj.id] ?: continue
-                    world.groundObjs.addPublic(type, obj.count, player.x, player.z, player.level, osrsps.game.GroundObjs.DROP_DESPAWN_TICKS)
+                    // Still theirs as it lies, so a pickup by another saves them first (Codex review on #1105).
+                    world.groundObjs.addPublic(type, obj.count, player.x, player.z, player.level, osrsps.game.GroundObjs.DROP_DESPAWN_TICKS, droppedBy = player.saveKey)
                 }
             }
         }

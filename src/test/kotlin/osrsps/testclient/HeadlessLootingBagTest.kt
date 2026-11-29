@@ -32,15 +32,19 @@ class HeadlessLootingBagTest {
     private val lobster = ObjType(379, "Lobster", cost = 150, tradeable = true)
     private val book = ObjType(757, "Book")
 
+    // A stand-in Wilderness boss with group loot, combat 60: a bag 1 in 3 for its top damage dealer.
+    private val boss = NpcType(BOSS, "Ice giant", ops = listOf(null, "Attack", null, null, null), combatLevel = 60, internalName = "icegiant", stats = osrsps.game.NpcStats(hitpoints = 100))
+
     private fun server(dir: Path) = TestServer(dir, cycleMillis = 30) { crcs, millis ->
         val map = CollisionMap().apply {
             markLoaded(3222 shr 6, 3218 shr 6)
             for (sz in (3456 shr 6)..(3967 shr 6)) markLoaded(3090 shr 6, sz)
         }
         World(
-            crcs, map, objTypes = ObjTypes.of(bag, open, rune, lobster, book), npcTypes = NpcTypes.of(grave),
+            crcs, map, objTypes = ObjTypes.of(bag, open, rune, lobster, book), npcTypes = NpcTypes.of(grave, boss),
             foodList = mapOf(lobster.id to Food(lobster.id, "Lobster", 12)), cycleMillis = millis,
-        )
+            npcCombat = osrsps.game.combat.NpcCombat.load(NpcTypes.of(grave, boss), osrsps.game.SeqNames.NONE),
+        ).also { it.wildernessBosses.register(osrsps.game.content.WildernessBoss("test boss", setOf(BOSS), KILL_COUNT_VARP, group = true)) }
     }
 
     private fun HeadlessClient.slot(id: Int) = inventory(BACKPACK).indexOfFirst { it?.id == id }
@@ -139,6 +143,8 @@ class HeadlessLootingBagTest {
                 assertTrue(dee.lootingBag.isEmpty())
                 val floor = client.await("the runes down") { world.groundObjs.visibleAt(dee, 3090, 3700, 0).takeIf { it.any { o -> o.id == 554 } } }
                 assertTrue(floor.none { it.id == lobster.id }, "the food is gone: $floor")
+                // Still hers as they lie, so another's pickup saves her first (Codex review on #1105).
+                assertEquals(dee.saveKey, floor.first { it.id == 554 }.droppedBy)
                 // For everyone from the start: another player sees them.
                 server.login("eli").use { other ->
                     other.await("the login rebuild") { other.position }
@@ -166,6 +172,32 @@ class HeadlessLootingBagTest {
                 assertTrue(fio.lootingBag.isEmpty())
                 client.awaitTicks(2)
                 assertTrue(world.groundObjs.visibleAt(fio, at.x, at.z, 0).none { it.id == 554 }, "nothing to pick back up")
+            }
+        }
+    }
+
+    @Test
+    fun `a Wilderness boss with group loot drops a bag for its top damage dealer`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("gil").use { client ->
+                client.ready()
+                client.tele(3090, 3700)
+                client.commandReply("god") { it.startsWith("You can") }
+                val world = server.world
+                val gil = world.playerNamed("gil")!!
+                // 1 in 3 a kill: on the seeded world one comes within a few, and none after it while gil owns one.
+                var kills = 0
+                while (world.groundObjs.visibleAt(gil, 3091, 3700, 0).none { it.id == LootingBag.ITEM }) {
+                    check(++kills <= 30) { "no bag in 30 kills" }
+                    val index = client.commandReply("wboss test boss") { it.startsWith("Spawned Ice giant") }.substringAfter("#").substringBefore(" ").toInt()
+                    client.commandReply("hit 60 $index") { it.startsWith("Hit Ice giant") }
+                    client.commandReply("kill $index") { it.startsWith("Killed") }
+                    client.await("the loot down") { Unit.takeIf { world.npcs.all.none { it.index == index && it.type.id == BOSS } } }
+                    client.awaitTicks(8)
+                }
+                val bags = world.groundObjs.visibleAt(gil, 3091, 3700, 0).filter { it.id == LootingBag.ITEM }
+                assertEquals(1, bags.size)
+                assertEquals(gil.saveKey, bags.single().owner, "the top damage dealer's")
             }
         }
     }
@@ -229,6 +261,8 @@ class HeadlessLootingBagTest {
     }
 
     private companion object {
+        const val BOSS = 2098
+        const val KILL_COUNT_VARP = 5_000
         const val BACKPACK = 93
     }
 }

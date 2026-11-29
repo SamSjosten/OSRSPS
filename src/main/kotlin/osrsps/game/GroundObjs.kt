@@ -170,13 +170,13 @@ class GroundObjs(
     }
 
     /** Puts [count] of [type] down for everyone, gone after [despawnTicks] or never. Non-stackable objs go down one each. */
-    fun addPublic(type: ObjType, count: Int, x: Int, z: Int, level: Int, despawnTicks: Int = ZoneObj.NEVER): List<ZoneObj> {
+    fun addPublic(type: ObjType, count: Int, x: Int, z: Int, level: Int, despawnTicks: Int = ZoneObj.NEVER, droppedBy: String? = null): List<ZoneObj> {
         require(count >= 1) { "Can't put $count of $type on the ground" }
         val pieces = if (type.stackable) 1 else count
         require(pieces <= MAX_SPLIT) { "Won't put $count separate ${type.name} on one tile" }
         makeRoom(x, z, level, pieces, owner = null)
         return List(pieces) {
-            val obj = ZoneObj(type.id, if (type.stackable) count else 1, x, z, level, ticksUntilDespawn = despawnTicks)
+            val obj = ZoneObj(type.id, if (type.stackable) count else 1, x, z, level, droppedBy = droppedBy, ticksUntilDespawn = despawnTicks)
             zones.addObj(obj)
             if (despawnTicks != ZoneObj.NEVER) timed += obj
             obj

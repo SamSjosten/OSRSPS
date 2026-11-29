@@ -3581,6 +3581,13 @@ class World(
         // on #1102).
         if (wildernessBosses.loot(npc) || scurriusLoot.loot(npc)) {
             LarransKeys.drops(this, npc, killer = null)
+            // A Wilderness boss's looting bag too, its top damage dealer's (Codex review on #1105).
+            val top = wildernessBosses.handledTop(npc)
+            val mvp = top?.let { key -> onlinePlayers.firstOrNull { it.saveKey == key && !it.loggedOut } }
+            for (bag in LootingBag.drops(this, npc, mvp)) {
+                groundObjs.addPrivate(bag.type, bag.count, npc.x, npc.z, npc.level, top!!, GroundObjs.DROP_PRIVATE_TICKS, GroundObjs.LOOT_DESPAWN_TICKS)
+                lootDroppedFor(top, bag.type, bag.count)
+            }
             return
         }
         // Any other Wilderness boss's goes to whoever dealt it the most damage, not its last hit; everyone's for nobody.
