@@ -25,6 +25,7 @@ import osrsps.game.look.MakeoverPage
 import osrsps.game.look.MakeoverScreen
 import osrsps.game.skill.construction.Bedroom
 import osrsps.game.skill.construction.Chapel
+import osrsps.game.skill.construction.ConstructionLines
 import osrsps.game.skill.construction.ServantJobs
 import osrsps.game.skill.construction.ServantServing
 import osrsps.game.skill.construction.Servants
@@ -38,6 +39,9 @@ import osrsps.game.skill.construction.PrizeChest
 import osrsps.game.skill.construction.SuperiorGarden
 import osrsps.game.skill.construction.SuperiorGardenLines
 import osrsps.game.combat.Spells
+import osrsps.game.content.CatLines
+import osrsps.game.content.Cats
+import osrsps.game.content.CustomVars
 import osrsps.game.content.Emotes
 import osrsps.game.combat.PvpInteraction
 import osrsps.game.VarTypes
@@ -105,6 +109,8 @@ class HeadlessHouseTest {
         NpcType(id, "Elemental balance", ops = listOf(null, "Banish", null, null, null), internalName = "poh_elemental_balance_1$look")
     }
     private val cook = NpcType(Servants.Servant.COOK.npc, "Cook", ops = listOf("Talk-to", null, null, null, null), internalName = "poh_servant_cook_woman")
+    /** A kitten, as HeadlessCatsTest has it, for the menagerie's feeder. */
+    private val kitten = NpcType(KITTEN_NPC, "Kitten", ops = listOf("Pick-up", null, "Talk-to", "Chase", "Interact"), internalName = "kittenpet1")
     private val rick = NpcType(Servants.Servant.RICK.npc, "Rick", ops = listOf("Talk-to", null, null, null, null), internalName = "poh_servant_dogsbody")
     private val demonButler = NpcType(Servants.Servant.DEMON_BUTLER.npc, "Demon butler", ops = listOf("Talk-to", null, null, null, null), internalName = "poh_servant_demon")
     private val treasureFairy = NpcType(TreasureHunt.FAIRY, "Treasure fairy", internalName = "poh_treasure_hunt_fairy")
@@ -295,6 +301,7 @@ class HeadlessHouseTest {
         objs[BAGGED_DEAD_TREE] = ObjType(BAGGED_DEAD_TREE, "Bagged dead tree")
         objs[BAGGED_PLANT_1] = ObjType(BAGGED_PLANT_1, "Bagged plant 1")
         objs[WATERING_CAN_8] = ObjType(WATERING_CAN_8, "Watering can(8)")
+        objs[KITTEN_OBJ] = ObjType(KITTEN_OBJ, "Pet kitten")
         objs[osrsps.game.content.LumbridgeSwamp.DRAMEN_STAFF] = ObjType(osrsps.game.content.LumbridgeSwamp.DRAMEN_STAFF, "Dramen staff", iops = listOf(null, "Wield", null, null, "Drop"), wearpos1 = WearPos.WEAPON, internalName = "dramen_staff")
         objs[KNIFE] = ObjType(KNIFE, "Knife")
         objs[BONES] = ObjType(BONES, "Bones", iops = listOf("Bury", null, null, null, "Drop"), certlink = NOTED_BONES, category = ServantJobs.BONES_CATEGORY)
@@ -328,9 +335,10 @@ class HeadlessHouseTest {
         val formal = RoomType.FORMAL_GARDEN
         val superior = RoomType.SUPERIOR_GARDEN
         val menagerie = RoomType.MENAGERIE_OUTDOORS
+        val indoors = RoomType.MENAGERIE_INDOORS
         val chapel = RoomType.CHAPEL
         val bedroom = RoomType.BEDROOM
-        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, NpcType(osrsps.game.content.SpiritTrees.SMALL_HEAD, "Spirit tree"), rick, demonButler, cook, *spheres.toTypedArray())
+        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, NpcType(osrsps.game.content.SpiritTrees.SMALL_HEAD, "Spirit tree"), rick, kitten, demonButler, cook, *spheres.toTypedArray())
         World(
             crcs,
             CollisionMap().apply {
@@ -411,6 +419,10 @@ class HeadlessHouseTest {
                 add(ZoneLoc(HABITAT_SIDE_SPACE, LocShape.GROUND_DECOR, 3, menagerie.templateX, menagerie.templateZ + 1, 0))
                 add(ZoneLoc(HABITAT_CORNER_SPACE, LocShape.GROUND_DECOR, 3, menagerie.templateX, menagerie.templateZ, 0))
                 add(ZoneLoc(FurnitureBuilds.PET_FEEDER_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, menagerie.templateX, menagerie.templateZ + 6, 0))
+                // Both menageries' doors all round, and the indoor one's pet house space where the outdoor one has it.
+                doors(menagerie.templateX, menagerie.templateZ, listOf(0, 1, 2, 3)).forEach(::add)
+                doors(indoors.templateX, indoors.templateZ, listOf(0, 1, 2, 3)).forEach(::add)
+                add(ZoneLoc(PET_HOUSE_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, indoors.templateX + 4, indoors.templateZ + 4, 0))
                 // A costume room's treasure chest space, one tile.
                 add(ZoneLoc(CHEST_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, costume.templateX + 4, costume.templateZ + 4, 0))
                 // A chapel's icon, altar and statue spaces, one tile each in a row.
@@ -2675,6 +2687,71 @@ class HeadlessHouseTest {
                 copy.rooms.removeAll { it.type == RoomType.MENAGERIE_OUTDOORS }
                 copy.rooms += HouseRoom(RoomType.MENAGERIE_INDOORS, mx, mz).also { it.built[PET_HOUSE_SPACE] = OAK_PET_HOUSE + 1 }
                 assertEquals(mapOf(PET_HOUSE_SPACE to OAK_PET_HOUSE + 1), saves.fromJson(saves.toJson(copy)).rooms.first { it.type == RoomType.MENAGERIE_INDOORS }.built.toMap())
+
+                // A kitten following here, two ticks off both warnings: the feeder feeds and fusses it at them, with no
+                // warning given (Codex review on #1114).
+                val cats = server.world.cats
+                client.command("item $KITTEN_OBJ 1")
+                val kittenSlot = client.await("the kitten") { client.slotOf(KITTEN_OBJ).takeIf { it >= 0 } }
+                client.ifButton(InventoryTab.INTERFACE, InventoryTab.ITEMS, DROP_BUTTON_OP, kittenSlot, KITTEN_OBJ)
+                client.await("the kitten out") { cats.follower(player) }
+                fun nearlyNeedy() = client.command("varp ${CustomVars.CAT_CARE} ${(1 shl 30) or (Cats.HUNGRY_AT + 2) or ((Cats.ATTENTION_AT + 2) shl 12)}")
+                nearlyNeedy()
+                client.await("fed and fussed") { if (cats.hungerLeft(player) > Cats.HUNGER_TICKS - 10 && cats.attentionLeft(player) > Cats.WOOL_TICKS - 10) Unit else null }
+                assertTrue(client.messages().none { it.text.contains("[${CatLines.HUNGRY.key}]") || it.text.contains("[${CatLines.ATTENTION.key}]") }, "no warning")
+
+                // Out of the house it warns, and its care runs on down.
+                client.command("tele $AGENT_X $AGENT_Z 0")
+                client.await("out of the house") { if (server.world.houses.houseAt(player.x, player.z) == null && player.x == AGENT_X) Unit else null }
+                nearlyNeedy()
+                client.await("the hunger warning") { client.messages().firstOrNull { it.text.contains("[${CatLines.HUNGRY.key}]") } }
+                client.await("the attention warning") { client.messages().firstOrNull { it.text.contains("[${CatLines.ATTENTION.key}]") } }
+                assertTrue(cats.hungerLeft(player) <= Cats.HUNGRY_AT && cats.attentionLeft(player) <= Cats.ATTENTION_AT, "not fed")
+            }
+        }
+    }
+
+
+    @Test
+    fun `the other menagerie built on a doorway moves the one there is, with its pet house, for nothing`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("nell").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("nell")!!
+                // The indoor menagerie east of the garden, its teak pet house built; no coins at all.
+                val mx = House.STARTER_X + 1
+                val mz = House.STARTER_Z
+                server.onTick { player.house!!.rooms += HouseRoom(RoomType.MENAGERIE_INDOORS, mx, mz).also { it.built[PET_HOUSE_SPACE] = OAK_PET_HOUSE + 1 } }
+                client.command("setlevel construction 37")
+                client.await("level 37") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.level == 37 } }
+                val at = client.goIn(House.BUILD_MODE)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val gx = instance.baseX + (House.STARTER_X shl 3)
+                val gz = instance.baseZ + (House.STARTER_Z shl 3)
+                fun pickOutdoors(doorX: Int, doorZ: Int) {
+                    client.locOp(House.DOOR_HOTSPOT_LEFT, doorX, doorZ, House.BUILD)
+                    client.await("the add-room menu") { if (House.ADD_ROOM in client.openInterfaces()) Unit else null }
+                    client.resumePause(House.ADD_ROOM, House.ADD_ROOM_LIST, RoomType.MENAGERIE_OUTDOORS.id)
+                }
+
+                // Not through the menagerie's own doorway: the moved room would join nothing.
+                pickOutdoors(gx + 8 + 7, gz + 3)
+                client.await("the refusal") { client.messages().firstOrNull { it.text == "[${ConstructionLines.ROOM_ONE_MENAGERIE.key}]" } }
+
+                // South of the garden: built, the indoor one goes back to yard and the outdoor one has its pet house.
+                pickOutdoors(gx + 3, gz)
+                client.menu("construction.rotate_clockwise", "construction.rotate_anticlockwise", "construction.build_room", "construction.cancel_room")
+                client.chooseOption(3)
+                client.await("the moved menagerie") { player.house!!.rooms.firstOrNull { it.type == RoomType.MENAGERIE_OUTDOORS } }
+                val rooms = player.house!!.rooms
+                assertTrue(rooms.none { it.type == RoomType.MENAGERIE_INDOORS }, "the indoor one gone")
+                assertNull(player.house!!.room(mx, mz), "yard where it was")
+                val moved = rooms.single { it.type == RoomType.MENAGERIE_OUTDOORS }
+                assertEquals(House.STARTER_X to House.STARTER_Z - 1, moved.x to moved.z)
+                assertEquals(mapOf(PET_HOUSE_SPACE to OAK_PET_HOUSE + 1), moved.built.toMap())
+                assertEquals(0, client.count(EstateAgent.COINS))
+                client.await("its pet house shown") { if (client.shown(OAK_PET_HOUSE + 1, gx + 4, gz - 8 + 4)) Unit else null }
             }
         }
     }
@@ -3834,6 +3911,9 @@ class HeadlessHouseTest {
         const val PORTAL_Z = 3222
         val OUTSIDE = House.RIMMINGTON_OUTSIDE
         const val AGENT_X = 3240
+        const val KITTEN_OBJ = 1555
+        const val KITTEN_NPC = 5591
+        const val DROP_BUTTON_OP = 7
         const val AGENT_Z = 3476
     }
 }

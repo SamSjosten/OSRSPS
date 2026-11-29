@@ -540,12 +540,17 @@ class Houses(private val world: World) {
         val type = if (floor == House.UPPER) listed.upstairs else listed
         if (!stillHere(house, player) || state.room(x, z, floor) != null || !supported(state, cell)) return
         if (player.skills.currentLevel(Skill.CONSTRUCTION) < type.level) return world.message(player, ConstructionLines.ROOM_LEVEL, "level" to type.level)
-        if (player.inventory.count(EstateAgent.COINS) < type.cost) return world.message(player, ConstructionLines.ROOM_COINS, "cost" to type.cost)
+        // One menagerie a house, indoor or outdoor; the other kind picked moves the one there is here as that kind, with
+        // what is built in it, for nothing (the Menagerie page, step CON10c; Codex review on #1114).
+        val swap = menagerieSwap(state, type)
+        if (swap == null && player.inventory.count(EstateAgent.COINS) < type.cost) return world.message(player, ConstructionLines.ROOM_COINS, "cost" to type.cost)
         if (!type.goesOn(floor)) return world.message(player, ConstructionLines.ROOM_FLOOR)
-        // One menagerie a house, indoor or outdoor (the Menagerie page, step CON10c).
-        if (type.base == RoomType.MENAGERIE_OUTDOORS && state.rooms.any { it.type.base == RoomType.MENAGERIE_OUTDOORS }) {
+        if (type.base == RoomType.MENAGERIE_OUTDOORS && swap == null && state.rooms.any { it.type.base == RoomType.MENAGERIE_OUTDOORS }) {
             return world.message(player, ConstructionLines.ROOM_ONE_MENAGERIE)
         }
+        if (swap != null && supports(state, swap)) return world.message(player, ConstructionLines.REMOVE_SUPPORTING)
+        // GUESSED: not through the menagerie's own doorway, which would leave the moved room joined to nothing.
+        if (swap != null && beyond(x, z, facing).let { (bx, bz) -> state.room(bx, bz, floor) } === swap) return world.message(player, ConstructionLines.ROOM_ONE_MENAGERIE)
         val turns = (0..3).filter { facing in sides(type, it) }
         if (turns.isEmpty()) return world.message(player, ConstructionLines.ROOM_NO_DOOR)
         var turn = 0
@@ -563,6 +568,10 @@ class Houses(private val world: World) {
                     // Checked again after the menu's waits: the coins may have gone since the room was picked, or the
                     // room below it.
                     if (state.room(x, z, floor) != null || !supported(state, cell)) return clearGhost(house, state)
+                    if (swap != null) {
+                        if (swap !in state.rooms || supports(state, swap) || menagerieSwap(state, type) !== swap) return clearGhost(house, state)
+                        return swapMenagerie(player, house, state, swap, type, cell, turns[turn])
+                    }
                     if (type.base == RoomType.MENAGERIE_OUTDOORS && state.rooms.any { it.type.base == RoomType.MENAGERIE_OUTDOORS }) return clearGhost(house, state)
                     if (player.inventory.count(EstateAgent.COINS) < type.cost) {
                         clearGhost(house, state)
@@ -581,6 +590,28 @@ class Houses(private val world: World) {
             context.delay(1)
             if (!stillHere(house, player) || house.ghost != cell) return
         }
+    }
+
+    /** The menagerie of the other kind than [type] in [state]'s house, which picking [type] moves; null if none. */
+    private fun menagerieSwap(state: HouseState, type: RoomType): HouseRoom? =
+        if (type.base != RoomType.MENAGERIE_OUTDOORS) null else state.rooms.firstOrNull { it.type.base == RoomType.MENAGERIE_OUTDOORS && it.type != type }
+
+    /**
+     * [old], the house's menagerie, moved to [cell] as [type] (the other kind), turned [rotation], with what is built in
+     * it (the Menagerie page: "The contents of the current menagerie will be moved while swapping the indoor or outdoor
+     * style"). GUESSED: it costs nothing, as the page says it "can be freely changed"; an outdoor habitat stays in the
+     * room's save while it is indoors, which has no habitat space to show it, and shows again outdoors.
+     */
+    private fun swapMenagerie(player: Player, house: Open, state: HouseState, old: HouseRoom, type: RoomType, cell: Cell, rotation: Int) {
+        state.rooms.remove(old)
+        val from = Cell(old.x, old.z, old.floor)
+        lay(house, state, if (old.floor == House.GROUND) RoomType.YARD else null, from, 0)
+        if (old.floor == House.UPPER) Stairs.strand(world, house, state, from)
+        val moved = HouseRoom(type, cell.x, cell.z, cell.floor, rotation, HashMap(old.built))
+        state.rooms += moved
+        house.ghost = null
+        lay(house, state, type, cell, rotation)
+        logger.info { "${player.username} moved their ${old.type.key} from ${old.x}, ${old.z} to ${cell.x}, ${cell.z} on floor ${cell.floor} as a ${type.key}" }
     }
 
     /** Whether a room at [cell] would stand on something: anywhere on the ground floor, upstairs over a room. */
