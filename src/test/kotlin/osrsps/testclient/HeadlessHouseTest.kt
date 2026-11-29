@@ -36,6 +36,7 @@ import osrsps.game.skill.construction.TreasureHunt
 import osrsps.game.skill.construction.ElementalBalance
 import osrsps.game.skill.construction.PrizeChest
 import osrsps.game.skill.construction.SuperiorGarden
+import osrsps.game.skill.construction.SuperiorGardenLines
 import osrsps.game.combat.Spells
 import osrsps.game.content.Emotes
 import osrsps.game.combat.PvpInteraction
@@ -142,6 +143,10 @@ class HeadlessHouseTest {
         LocType(THEME_OUTER_SPACE, "Theme space", collision = LocCollisionType(width = 1, length = 1, interactType = 0)),
         LocType(THEME_PATH_CORNER_SPACE, "Theme space", collision = LocCollisionType(width = 1, length = 1, interactType = 0)),
         LocType(RESTORATION_POOL, "Pool of Restoration", ops = listOf("Drink", null, null, "Upgrade", "Remove"), collision = LocCollisionType(width = 2, length = 2)),
+        LocType(RESTORATION_POOL + 2, "Pool of Rejuvenation", ops = listOf("Drink", null, null, "Upgrade", "Remove"), collision = LocCollisionType(width = 2, length = 2)),
+        LocType(SuperiorGarden.OBELISK, "Obelisk", ops = listOf("Activate", "Teleport to destination", "Set destination", null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(osrsps.game.content.SpiritTrees.HOUSE_TREE, "Spirit tree", ops = listOf("Travel", null, "Last-destination", null, "Remove"), collision = LocCollisionType(width = 2, length = 2)),
+        LocType(osrsps.game.content.FairyRings.HOUSE_RING, "Fairy ring", ops = listOf("Zanaris", "Configure", "Last-destination", null, "Remove"), collision = LocCollisionType(width = 2, length = 2)),
         LocType(RESTORATION_POOL + 1, "Pool of Revitalisation", ops = listOf("Drink", null, null, "Upgrade", "Remove"), collision = LocCollisionType(width = 2, length = 2)),
         LocType(ZEN_THEME, "Zen theme", ops = listOf(null, null, null, null, "Remove"), collision = LocCollisionType(width = 2, length = 2)),
         LocType(ZEN_THEME - 3, "Zen garden", collision = LocCollisionType(width = 1, length = 1, interactType = 0)),
@@ -285,6 +290,7 @@ class HeadlessHouseTest {
         objs[BAGGED_DEAD_TREE] = ObjType(BAGGED_DEAD_TREE, "Bagged dead tree")
         objs[BAGGED_PLANT_1] = ObjType(BAGGED_PLANT_1, "Bagged plant 1")
         objs[WATERING_CAN_8] = ObjType(WATERING_CAN_8, "Watering can(8)")
+        objs[osrsps.game.content.LumbridgeSwamp.DRAMEN_STAFF] = ObjType(osrsps.game.content.LumbridgeSwamp.DRAMEN_STAFF, "Dramen staff", iops = listOf(null, "Wield", null, null, "Drop"), wearpos1 = WearPos.WEAPON, internalName = "dramen_staff")
         objs[KNIFE] = ObjType(KNIFE, "Knife")
         objs[BONES] = ObjType(BONES, "Bones", iops = listOf("Bury", null, null, null, "Drop"), certlink = NOTED_BONES, category = ServantJobs.BONES_CATEGORY)
         objs[NOTED_BONES] = ObjType(NOTED_BONES, "Bones", stackable = true, certlink = BONES, certtemplate = 799)
@@ -318,18 +324,24 @@ class HeadlessHouseTest {
         val superior = RoomType.SUPERIOR_GARDEN
         val chapel = RoomType.CHAPEL
         val bedroom = RoomType.BEDROOM
-        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, rick, demonButler, cook, *spheres.toTypedArray())
+        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, NpcType(osrsps.game.content.SpiritTrees.SMALL_HEAD, "Spirit tree"), rick, demonButler, cook, *spheres.toTypedArray())
         World(
             crcs,
             CollisionMap().apply {
                 markLoaded(garden.templateX shr 6, garden.templateZ shr 6)
                 markLoaded(PORTAL_X shr 6, PORTAL_Z shr 6)
                 markLoaded(AGENT_X shr 6, AGENT_Z shr 6)
+                // Where the superior garden's teleports go.
+                markLoaded(ZANARIS_RING.x shr 6, ZANARIS_RING.z shr 6)
+                osrsps.game.content.SpiritTreeSpot.GRAND_EXCHANGE.landing!!.let { markLoaded(it.x shr 6, it.z shr 6) }
+                for (o in osrsps.game.content.WildernessObelisks.ALL) markLoaded(o.x shr 6, o.z shr 6)
             },
             objTypes = ObjTypes(objs),
             rangedWeapons = osrsps.game.combat.RangedWeapons.load(ObjTypes(objs), osrsps.game.SeqNames.NONE, osrsps.game.SpotanimNames.NONE),
             spells = osrsps.game.combat.Spells.load(ObjTypes(objs), osrsps.game.SeqNames.NONE, osrsps.game.SpotanimNames.NONE),
             npcTypes = npcTypes,
+            // Zanaris's code, as HeadlessFairyRingsTest's (the log's line a stand-in).
+            fairyRingCodes = osrsps.game.content.FairyRingCodes(listOf(osrsps.game.content.FairyRingCode(321, 57, osrsps.game.content.FairyRings.ZANARIS_CODE, ZANARIS_RING, description = "<br>bks line", textComponent = 60, faveIconComponent = 61))),
             // The combat stones' entry from the resources (the dummies' too), so Hit fights them as live.
             npcCombat = osrsps.game.combat.NpcCombat.load(npcTypes, osrsps.game.SeqNames.NONE),
             // Rick stands beside the estate agent as if at the Servants' Guild (outside any house is all hiring needs).
@@ -2499,6 +2511,96 @@ class HeadlessHouseTest {
     }
 
     @Test
+    fun `a superior garden's obelisk, spirit tree and fairy ring travel, and its pools refuse after PvP combat on either side and reset the prayer drain`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("mira").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("mira")!!
+                val gx = House.STARTER_X + 1
+                val gz = House.STARTER_Z
+                server.onTick { player.house!!.rooms += HouseRoom(RoomType.SUPERIOR_GARDEN, gx, gz) }
+                val at = client.goIn(House.HOME)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val rx = instance.baseX + (gx shl 3)
+                val rz = instance.baseZ + (gz shl 3)
+                // The garden's pieces, built there as far as the house knows (Codex review on #1113).
+                val pool = ZoneLoc(RESTORATION_POOL + 2, LocShape.CENTREPIECE_STRAIGHT, 0, rx + 6, rz, at.level)
+                val obelisk = ZoneLoc(SuperiorGarden.OBELISK, LocShape.CENTREPIECE_STRAIGHT, 0, rx + 1, rz + 1, at.level)
+                val tree = ZoneLoc(osrsps.game.content.SpiritTrees.HOUSE_TREE, LocShape.CENTREPIECE_STRAIGHT, 0, rx + 3, rz + 5, at.level)
+                val ring = ZoneLoc(osrsps.game.content.FairyRings.HOUSE_RING, LocShape.CENTREPIECE_STRAIGHT, 0, rx + 3, rz + 2, at.level)
+                server.onTick {
+                    val room = player.house!!.room(gx, gz)!!
+                    for ((i, loc) in listOf(pool, obelisk, tree, ring).withIndex()) {
+                        room.built[-1 - i] = loc.id
+                        server.world.locs.add(loc)
+                    }
+                }
+                client.await("the pieces") { if (listOf(pool, obelisk, tree, ring).all { client.shown(it.id, it.x, it.z) }) Unit else null }
+                fun home() {
+                    client.goIn(House.HOME)
+                    server.onTick { for (loc in listOf(pool, obelisk, tree, ring)) if (!server.world.locs.exists(loc)) server.world.locs.add(loc) }
+                    client.await("the pieces back") { if (listOf(pool, obelisk, tree, ring).all { client.shown(it.id, it.x, it.z) }) Unit else null }
+                }
+
+                // The pools refuse soon after PvP combat, the attacker's as much as the one attacked.
+                server.onTick {
+                    server.world.specialAttacks.setEnergy(player, 0)
+                    player.lastPvpCombatTick = server.world.tick
+                }
+                client.locOp(pool.id, pool.x, pool.z, SuperiorGarden.DRINK)
+                client.await("the refusal") { client.messages().firstOrNull { it.text == "[${SuperiorGardenLines.POOL_COMBAT.key}]" } }
+                assertEquals(0, server.onTick { server.world.specialAttacks.energy(player) })
+                // Later, rejuvenation restores prayer and starts the fractional drain afresh.
+                server.onTick {
+                    player.lastPvpCombatTick = -1
+                    player.skills.setCurrentLevel(Skill.PRAYER, 0)
+                    player.prayerDrainCounter = 50
+                }
+                client.locOp(pool.id, pool.x, pool.z, SuperiorGarden.DRINK)
+                client.await("the drink") { if (server.onTick { server.world.specialAttacks.energy(player) } == 1000) Unit else null }
+                assertEquals(0, server.onTick { player.prayerDrainCounter })
+                assertEquals(server.onTick { player.skills.baseLevel(Skill.PRAYER) }, server.onTick { player.skills.currentLevel(Skill.PRAYER) })
+
+                // The obelisk: nothing while Tele Blocked, else one of the six Wilderness obelisks.
+                server.onTick { player.teleblockTicks = 100 }
+                client.locOp(obelisk.id, obelisk.x, obelisk.z, SuperiorGarden.ACTIVATE)
+                repeat(4) { server.onTick { } }
+                assertNotNull(server.world.instances.at(player.x, player.z), "still in the house")
+                server.onTick { player.teleblockTicks = 0 }
+                client.locOp(obelisk.id, obelisk.x, obelisk.z, SuperiorGarden.ACTIVATE)
+                client.await("a Wilderness obelisk") { osrsps.game.content.WildernessObelisks.ALL.firstOrNull { it.x == player.x && it.z == player.z } }
+                client.await("the arrival message") { client.messages().firstOrNull { it.text == "[${osrsps.game.content.WildernessObeliskLines.TELEPORTED.key}]" } }
+
+                // The spirit tree: Your house is where it is; the Grand Exchange is a trip.
+                home()
+                client.locOp(tree.id, tree.x, tree.z, osrsps.game.content.SpiritTrees.TRAVEL)
+                client.await("the travel menu") { if (osrsps.game.content.SpiritTrees.MENU in client.openInterfaces()) Unit else null }
+                client.resumePause(osrsps.game.content.SpiritTrees.MENU, osrsps.game.content.SpiritTrees.MENU_ENTRIES, osrsps.game.content.SpiritTreeSpot.YOUR_HOUSE.ordinal)
+                client.chats("spirit_tree.already_here")
+                client.awaitClosed()
+                client.locOp(tree.id, tree.x, tree.z, osrsps.game.content.SpiritTrees.TRAVEL)
+                client.await("the travel menu again") { if (osrsps.game.content.SpiritTrees.MENU in client.openInterfaces()) Unit else null }
+                client.resumePause(osrsps.game.content.SpiritTrees.MENU, osrsps.game.content.SpiritTrees.MENU_ENTRIES, osrsps.game.content.SpiritTreeSpot.GRAND_EXCHANGE.ordinal)
+                client.awaitDialogue("the bark box") { it is DialogueView.Message && it.text == "[${osrsps.game.content.SpiritTreeLines.BARK.key}]" }
+                client.continueDialogue()
+                val ge = osrsps.game.content.SpiritTreeSpot.GRAND_EXCHANGE.landing!!
+                client.await("at the Grand Exchange", timeoutMillis = 10_000) { if (player.x == ge.x && player.z == ge.z) Unit else null }
+
+                // The fairy ring: Zanaris with a staff.
+                client.command("item ${osrsps.game.content.LumbridgeSwamp.DRAMEN_STAFF}")
+                val slot = client.await("the staff") { client.slotOf(osrsps.game.content.LumbridgeSwamp.DRAMEN_STAFF).takeIf { it >= 0 } }
+                client.ifButton(InventoryTab.INTERFACE, InventoryTab.ITEMS, 3, slot, osrsps.game.content.LumbridgeSwamp.DRAMEN_STAFF)
+                client.await("the staff worn") { if (server.onTick { player.equipment[WearPos.WEAPON]?.id } == osrsps.game.content.LumbridgeSwamp.DRAMEN_STAFF) Unit else null }
+                home()
+                client.locOp(ring.id, ring.x, ring.z, osrsps.game.content.FairyRings.ZANARIS)
+                val zanaris = ZANARIS_RING
+                client.await("in Zanaris", timeoutMillis = 10_000) { if (player.x == zanaris.x && player.z == zanaris.z) Unit else null }
+            }
+        }
+    }
+
+    @Test
     fun `a staircase goes up from a hall, builds a hall at its top, and the upper floor keeps to the Wiki's rules`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("kira").use { client ->
@@ -3568,6 +3670,8 @@ class HeadlessHouseTest {
         const val THEME_EDGE_SPACE = 29125
         const val THEME_PATH_CORNER_SPACE = 29129
         const val RESTORATION_POOL = 29237
+        /** Zanaris's ring, BKS's landing. */
+        val ZANARIS_RING = osrsps.game.content.Destination(2412, 4434, 0)
         const val ZEN_THEME = 29247
         const val HEDGE_END_SPACE = 15370
         const val SMALL_FLOWER_SPACE = 15375

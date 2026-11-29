@@ -518,6 +518,12 @@ class Player(
     val pvpDamage = LinkedHashMap<String, Int>()
     var lastPvpHitTick: Long = -1
 
+    /**
+     * The tick they last attacked another player or were attacked by one, hit or miss, whichever side they were on; see
+     * [osrsps.game.combat.PvpCombat]. What the superior garden's pools go by (Codex review on #1113). Not saved.
+     */
+    var lastPvpCombatTick: Long = -1
+
     /** How the player looks under what they wear. Saved, in the header: ::reset and scenarios keep it. */
     var look: PlayerLook = PlayerLook.DEFAULT
 

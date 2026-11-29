@@ -44,10 +44,14 @@ class SuperiorGarden(private val world: World, private val houses: Houses) {
 
     private fun drink(player: Player, loc: ZoneLoc, tier: Int) {
         if (houses.houseAt(loc.x, loc.z) == null || !world.locs.exists(loc)) return
-        if (player.lastPvpHitTick >= 0 && world.tick - player.lastPvpHitTick < PVP_TICKS) return world.message(player, SuperiorGardenLines.POOL_COMBAT)
+        if (player.lastPvpCombatTick >= 0 && world.tick - player.lastPvpCombatTick < PVP_TICKS) return world.message(player, SuperiorGardenLines.POOL_COMBAT)
         world.specialAttacks.setEnergy(player, SpecialAttacks.FULL)
         if (tier >= REVITALISATION) player.runEnergy = Movement.MAX_ENERGY
-        if (tier >= REJUVENATION) raise(player, Skill.PRAYER)
+        if (tier >= REJUVENATION) {
+            raise(player, Skill.PRAYER)
+            // The fractional drain starts afresh, as at an altar (the Wiki's Prayer drain mechanics; Codex review on #1113).
+            player.prayerDrainCounter = 0
+        }
         if (tier >= FANCY) for (skill in Skill.entries) if (skill != Skill.HITPOINTS) raise(player, skill)
         if (tier >= ORNATE) {
             raise(player, Skill.HITPOINTS)
@@ -83,7 +87,7 @@ class SuperiorGarden(private val world: World, private val houses: Houses) {
         /** The pools by loc, with their tier. */
         val POOLS: Map<Int, Int> = (29237..29241).associateWith { it - 29236 }
 
-        /** GUESSED: how long after a PvP hit the pools refuse (ten seconds). */
+        /** GUESSED: how long after PvP combat, attacking or attacked, hit or miss, the pools refuse (ten seconds). */
         const val PVP_TICKS = 17
     }
 }
