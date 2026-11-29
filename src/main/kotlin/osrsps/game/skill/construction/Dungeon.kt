@@ -116,6 +116,20 @@ class Dungeon(private val world: World, private val houses: Houses) {
         return world.locs.at(player.x, player.z, House.DUNGEON).any { Trap.at(it.id) != null }
     }
 
+    /**
+     * [house]'s challenge mode on or off. Off, its guards drop whoever they fight, as an ongoing fight checks neither
+     * [active] nor shut-out (Codex review on #1119).
+     */
+    internal fun setChallenge(house: Houses.Open, on: Boolean) {
+        house.challenge = on
+        if (on) return
+        for (npc in world.npcs.all) {
+            if (npc.type.id !in GUARD_NPCS || npc.target == null || !house.instance.contains(npc.x, npc.z)) continue
+            npc.target = null
+            world.npcs.stopFollowing(npc)
+        }
+    }
+
     /** Whether guard [npc]'s house is in challenge mode, so it fights. */
     private fun active(npc: Npc): Boolean = houses.houseAt(npc.x, npc.z)?.let { it.challenge && !it.buildingMode } == true
 
@@ -161,7 +175,7 @@ class Dungeon(private val world: World, private val houses: Houses) {
             pick = choice(DungeonLines.CHALLENGE_ON, DungeonLines.CHALLENGE_OFF, title = text(DungeonLines.CHALLENGE_TITLE))
         }
         if (pick == 0 || !houses.stillHere(house, player)) return
-        house.challenge = pick == 1
+        setChallenge(house, pick == 1)
         world.message(player, if (house.challenge) DungeonLines.CHALLENGE_NOW_ON else DungeonLines.CHALLENGE_NOW_OFF)
         logger.info { "${player.username} turned challenge mode ${if (house.challenge) "on" else "off"}" }
     }

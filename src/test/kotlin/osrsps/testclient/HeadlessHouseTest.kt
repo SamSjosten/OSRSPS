@@ -3340,6 +3340,12 @@ class HeadlessHouseTest {
                 // In challenge mode it comes for them.
                 server.onTick { server.world.houses.houseAt(rx, rz)!!.challenge = true }
                 client.await("the guard's attack") { if (server.onTick { guard.target } === player) Unit else null }
+
+                // Turned off mid-fight, the guard drops it there and then (Codex review on #1119); the player stays put.
+                server.onTick { server.world.houseDungeon.setChallenge(server.world.houses.houseAt(rx, rz)!!, false) }
+                assertNull(server.onTick { guard.target }, "the guard gives up its fight")
+                client.awaitTicks(3)
+                assertNull(server.onTick { guard.target }, "and doesn't take it up again")
             }
         }
     }
