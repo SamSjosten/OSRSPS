@@ -131,7 +131,7 @@ class HeadlessWildernessBossLootTest {
                     a.tele(3250, 3900)
                     b.tele(3250, 3895)
                     world.npcScripts.later(1) { npc.hitpoints = npc.maxHitpoints }
-                    a.awaitTicks(osrsps.game.content.WildernessBosses.IDLE_TICKS.toInt() + 2)
+                    a.awaitTicks(2)
                     b.tele(3200, 3901)
                     b.commandReply("hit 1 ${npc.index}") { it.startsWith("Hit Ice giant") }
                     assertEquals(setOf(bea.saveKey), world.wildernessBosses.dealt(npc).keys, "ada's 60 healed away")
@@ -140,6 +140,36 @@ class HeadlessWildernessBossLootTest {
                     b.await("bea's kill count") { b.messages().firstOrNull { it.text == "[wilderness_boss.kill_count boss=Ice giant count=1]" } }
                     assertEquals(0, ada.vars[KILL_COUNT_VARP])
                     assertTrue(world.groundObjs.visibleAt(ada, npc.x, npc.z, npc.level).isEmpty(), "nothing for ada")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a heal part way shrinks each share by its part, however often a hit lands`(@TempDir dir: Path) {
+        server(dir, group = false).use { server ->
+            server.login("ada").use { a ->
+                server.login("bea").use { b ->
+                    a.await("the login rebuild") { a.position }
+                    b.await("the login rebuild") { b.position }
+                    a.tele(3200, 3900)
+                    b.tele(3200, 3901)
+                    a.commandReply("wboss test boss") { it.startsWith("Spawned Ice giant") }
+                    val npc = a.await("the boss") { server.world.npcs.all.firstOrNull { it.type.id == BOSS } }
+                    a.commandReply("god") { it.startsWith("You can") }
+                    b.commandReply("god") { it.startsWith("You can") }
+                    val world = server.world
+                    val ada = world.playerNamed("ada")!!
+                    val bea = world.playerNamed("bea")!!
+                    a.commandReply("hit 40 ${npc.index}") { it.startsWith("Hit Ice giant") }
+                    b.commandReply("hit 20 ${npc.index}") { it.startsWith("Hit Ice giant") }
+                    // A heal of 30 between hits, as Scorpia's guardians give, with an anchor's hit straight after
+                    // (exploit review R70C-2): half of each share goes.
+                    val healed = java.util.concurrent.CompletableFuture<Unit>()
+                    world.npcScripts.later(1) { npc.hitpoints += 30; healed.complete(Unit) }
+                    healed.get(10, java.util.concurrent.TimeUnit.SECONDS)
+                    a.commandReply("hit 1 ${npc.index}") { it.startsWith("Hit Ice giant") }
+                    assertEquals(mapOf(ada.saveKey to 21, bea.saveKey to 10), world.wildernessBosses.dealt(npc))
                 }
             }
         }
