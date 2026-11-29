@@ -21,6 +21,8 @@ import osrsps.game.PlayerSave
 import osrsps.game.Skill
 import osrsps.game.skill.construction.GamesRoom
 import osrsps.game.skill.construction.Hangman
+import osrsps.game.skill.construction.Jester
+import osrsps.game.content.Emotes
 import osrsps.game.combat.PvpInteraction
 import osrsps.game.VarTypes
 import osrsps.game.VarbitType
@@ -80,6 +82,7 @@ class HeadlessHouseTest {
     private val hangmen = (Hangman.STAGES + Hangman.LOST_STAGE).map { id ->
         NpcType(id, "Hangman game", ops = listOf(if (id == Hangman.LOST_STAGE) "Reset" else "Guess-letter", null, "Banish", null, null), internalName = "poh_hangman_armour${id - 143}")
     }
+    private val jackyJester = NpcType(Jester.JESTER, "Jacky Jester", ops = listOf("Banish", null, null, null, null), internalName = "poh_mimic")
     private val ornateDummyNpc = NpcType(ORNATE_DUMMY_NPC, "<col=00ffff>Ornate undead combat dummy</col>", ops = listOf(null, "Attack", "Detach", "Swap", "Remove"), internalName = "poh_combat_dummy_upgraded_undeadslayer_npc")
 
     private fun hotspot(id: Int, name: String, width: Int = 1) =
@@ -154,6 +157,8 @@ class HeadlessHouseTest {
         LocType(TEAK_TREASURE_CHEST, "Treasure chest", ops = listOf("Open", null, null, "Upgrade", "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(OAK_TREASURE_CHEST + 1, "Treasure chest", ops = listOf("Search", "Close", null, null, null), collision = LocCollisionType(width = 1, length = 1)),
         LocType(Hangman.GAME, "Hangman game", ops = listOf("Activate", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(Jester.GAME, "Jacky Jester", ops = listOf("Activate", null, null, null, "Remove"), collision = LocCollisionType(width = 2, length = 2)),
+        LocType(Jester.EMPTY_BOX, "Jacky Jester", ops = listOf("Activate", null, null, null, null), collision = LocCollisionType(width = 2, length = 2)),
     ).associateBy { it.id }
 
     /** The four door hotspot pairs of a template zone at [x], [z] on the sides [sides] (0 west, 1 north, 2 east, 3 south), as the cache places them. */
@@ -223,7 +228,7 @@ class HeadlessHouseTest {
         val hallTop = RoomType.SKILL_HALL_STAIRS
         val combat = RoomType.COMBAT_ROOM
         val costume = RoomType.COSTUME_ROOM
-        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray())
+        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester)
         World(
             crcs,
             CollisionMap().apply {
@@ -1228,6 +1233,58 @@ class HeadlessHouseTest {
                 // Banish: the mannequin goes and the game is back.
                 client.npcOp(npc.index, Hangman.BANISH)
                 client.await("the game back") { if (client.npcs().none { it.index == npc.index } && server.onTick { server.world.locs.exists(game) }) Unit else null }
+            }
+        }
+    }
+
+    @Test
+    fun `the jester comes out of his box, counts each copy of his emotes once, and goes back after ten or when banished`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("wren").use { client ->
+                client.ready()
+                client.buyHouse()
+                val wren = server.world.playerNamed("wren")!!
+                val at = client.goIn(House.HOME)
+                // The game beside her in the garden, built there as far as the house knows.
+                val game = ZoneLoc(Jester.GAME, LocShape.CENTREPIECE_STRAIGHT, 0, at.x + 1, at.z, House.GROUND)
+                server.onTick {
+                    wren.house!!.room(House.STARTER_X, House.STARTER_Z)!!.built[-1] = Jester.GAME
+                    server.world.locs.add(game)
+                }
+                client.await("the game") { if (client.shown(Jester.GAME, at.x + 1, at.z)) Unit else null }
+
+                client.locOp(Jester.GAME, at.x + 1, at.z, Jester.ACTIVATE)
+                val jester = client.await("the jester") { client.npcs().firstOrNull { it.id == Jester.JESTER } }
+                client.await("the empty box") { if (client.shown(Jester.EMPTY_BOX, at.x + 1, at.z)) Unit else null }
+                fun npc() = server.world.npcs[jester.index]!!
+                fun emote(index: Int) = client.ifButton(Emotes.INTERFACE, Emotes.CONTENTS, 1, sub = index)
+
+                // A wrong emote counts for nothing; the right one counts once, however often it is done.
+                var (turn, wanted) = server.onTick { server.world.jester.turnOf(npc()) to server.world.jester.wantedOf(npc()) }
+                emote((wanted + 1) % Jester.EMOTES.size)
+                emote(wanted)
+                emote(wanted)
+                client.await("the first copy") { client.messages().firstOrNull { it.text == "[construction_jester.copied count=1]" } }
+                for (count in 2..Jester.COPIES) {
+                    val (next, emote) = client.await("his next emote") {
+                        server.onTick { server.world.jester.turnOf(npc()) to server.world.jester.wantedOf(npc()) }.takeIf { it.first > turn }
+                    }
+                    turn = next
+                    emote(emote)
+                    client.await("copy $count") { client.messages().firstOrNull { it.text == "[construction_jester.copied count=$count]" } }
+                }
+                assertEquals(1, client.messages().count { it.text == "[construction_jester.copied count=1]" })
+                assertEquals(0, client.messages().count { it.text == "[construction_jester.copied count=11]" })
+
+                // Ten copies win, and he goes back in his box.
+                client.await("the win") { client.messages().firstOrNull { it.text == "[construction_jester.won name=wren]" } }
+                client.await("the game back") { if (client.npcs().none { it.index == jester.index } && server.onTick { server.world.locs.exists(game) }) Unit else null }
+
+                // Banish sends him back too.
+                client.locOp(Jester.GAME, at.x + 1, at.z, Jester.ACTIVATE)
+                val again = client.await("the jester again") { client.npcs().firstOrNull { it.id == Jester.JESTER } }
+                client.npcOp(again.index, Jester.BANISH)
+                client.await("banished") { if (client.npcs().none { it.index == again.index } && server.onTick { server.world.locs.exists(game) }) Unit else null }
             }
         }
     }
