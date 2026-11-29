@@ -46,6 +46,9 @@ object HangmanLines : Lines("construction_hangman", "Hangman game (Player-owned 
 class Hangman(private val world: World, private val houses: Houses) {
     private class Game(val npc: Npc, var word: String) {
         val guessed = HashSet<Char>()
+
+        /** Single letters guessed wrong: their buttons go too, though they aren't in the word (Codex review on #1077). */
+        val tried = HashSet<Char>()
         var wrong = 0
         val viewers = java.util.WeakHashMap<Player, MutableList<Char>?>()
         fun shown(): String = word.map { if (it in guessed) it else '_' }.joinToString("")
@@ -106,7 +109,7 @@ class Hangman(private val world: World, private val houses: Houses) {
     private fun draw(player: Player, game: Game) {
         world.interfaces.setText(player, WINDOW, WORD, game.shown())
         world.interfaces.setText(player, WINDOW, TYPED, game.viewers[player]?.joinToString("") ?: "")
-        for (i in 0 until LETTERS) world.interfaces.setHidden(player, WINDOW, i, ('A' + i) in game.guessed)
+        for (i in 0 until LETTERS) world.interfaces.setHidden(player, WINDOW, i, ('A' + i).let { it in game.guessed || it in game.tried })
     }
 
     /** A click on the window; false when it isn't this window. */
@@ -119,7 +122,7 @@ class Hangman(private val world: World, private val houses: Houses) {
         when {
             component in 0 until LETTERS -> {
                 val letter = 'A' + component
-                if (letter in game.guessed) return true
+                if (letter in game.guessed || letter in game.tried) return true
                 if (typing != null) {
                     if (letter !in typing && typing.size < MULTI_LETTERS) typing += letter
                     draw(player, game)
@@ -145,6 +148,8 @@ class Hangman(private val world: World, private val houses: Houses) {
             game.guessed += letters
         } else {
             game.wrong++
+            // A single wrong letter is used up; a wrong GUESS shows nothing, so none of its letters is.
+            if (letters.size == 1) game.tried += letters
             world.message(player, HangmanLines.WRONG)
             world.npcTypes[STAGES.getOrNull(game.wrong) ?: LOST_STAGE]?.let { world.npcs.transform(game.npc, it, Int.MAX_VALUE) }
         }
@@ -170,6 +175,7 @@ class Hangman(private val world: World, private val houses: Houses) {
         game.viewers.clear()
         game.word = pickWord(player) ?: game.word
         game.guessed.clear()
+        game.tried.clear()
         game.wrong = 0
         world.npcTypes[STAGES.first()]?.let { world.npcs.transform(game.npc, it, Int.MAX_VALUE) }
     }

@@ -1199,6 +1199,9 @@ class HeadlessHouseTest {
                 client.ifButton(Hangman.WINDOW, 1, 1)
                 client.await("the wrong guess") { client.messages().firstOrNull { it.text == "[construction_hangman.wrong]" } }
                 client.await("the first piece") { client.npcs().firstOrNull { it.index == npc.index && it.id == Hangman.STAGES[1] } }
+                // Its button goes too, and clicking it again adds nothing (Codex review on #1077).
+                client.await("B's button gone") { if (client.hidden(Hangman.WINDOW, 1) == true) Unit else null }
+                client.ifButton(Hangman.WINDOW, 1, 1)
 
                 // GUESS takes letters in any order: all right shows them all; one wrong shows none and adds a piece.
                 client.ifButton(Hangman.WINDOW, Hangman.GUESS_BUTTON, 1)
