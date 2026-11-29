@@ -946,6 +946,9 @@ class World(
                     Deaths.PVP_LOOT_DESPAWN_TICKS, neverPublic = false, droppedBy = victim.saveKey, merge = false,
                 )
             }
+            // A key goes straight to the killer, with no pickup to save them (the floor's hand-over does): saved now,
+            // after the victim (saveNow, above), so a crash can't lose the loot from both (Codex review on #1086).
+            playerBySaveKey(killer)?.let(::save)
         },
     )
 

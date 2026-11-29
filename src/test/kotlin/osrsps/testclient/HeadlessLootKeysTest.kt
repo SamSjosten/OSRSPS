@@ -5,12 +5,14 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.io.TempDir
+import osrsps.game.MemorySaveStore
 import osrsps.game.NpcType
 import osrsps.game.NpcTypes
 import osrsps.game.ObjType
 import osrsps.game.ObjTypes
 import osrsps.game.Player
 import osrsps.game.PlayerOps
+import osrsps.game.SaveStore
 import osrsps.game.World
 import osrsps.game.combat.Deaths
 import osrsps.game.combat.Food
@@ -34,14 +36,14 @@ class HeadlessLootKeysTest {
     private val book = ObjType(757, "Book")
     private val keys = (0 until LootKeys.MAX).map { ObjType(LootKeys.KEY0 + it, "Loot key") }
 
-    private fun server(dir: Path) = TestServer(dir) { crcs, millis ->
+    private fun server(dir: Path, saves: MemorySaveStore = MemorySaveStore()) = TestServer(dir) { crcs, millis ->
         val map = CollisionMap().apply {
             markLoaded(3222 shr 6, 3218 shr 6)
             for (sz in (3456 shr 6)..(3967 shr 6)) markLoaded(3090 shr 6, sz)
         }
         World(
             crcs, map, objTypes = ObjTypes.of(coins, sword, lobster, book, *keys.toTypedArray()), npcTypes = NpcTypes.of(grave),
-            foodList = mapOf(lobster.id to Food(lobster.id, "Lobster", 12)), cycleMillis = millis,
+            foodList = mapOf(lobster.id to Food(lobster.id, "Lobster", 12)), cycleMillis = millis, saves = saves,
         )
     }
 
@@ -81,7 +83,8 @@ class HeadlessLootKeysTest {
 
     @Test
     fun `the loot comes as a key, food to the floor when Skully is told so`(@TempDir dir: Path) {
-        server(dir).use { server ->
+        val saves = MemorySaveStore()
+        server(dir, saves).use { server ->
             server.login("kai").use { killer ->
                 server.login("lou").use { victim ->
                     val world = server.world
@@ -90,6 +93,9 @@ class HeadlessLootKeysTest {
                     killer.await("the key") { killer.held().takeIf { InvObj(LootKeys.KEY0, 1) in it } }
                     assertEquals(setOf(GameObj(sword.id, 1), GameObj(coins.id, 10)), LootKeys.loot(kai, 0).toSet())
                     assertEquals(listOf(InvObj(lobster.id, 1)), server.groundFor("kai"), "the food on the floor")
+                    // Saved with the key at once, not at the next autosave (Codex review on #1086).
+                    val saved = saves.read(SaveStore.saveKey("kai")!!)!!
+                    assertTrue("\"lootKeys\"" in saved && "${LootKeys.KEY0}" in saved, "kai's save holds the key and its loot")
                 }
             }
         }
