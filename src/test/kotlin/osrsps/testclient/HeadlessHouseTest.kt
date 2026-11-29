@@ -2489,9 +2489,12 @@ class HeadlessHouseTest {
                 client.await("the drink") { if (server.world.specialAttacks.energy(player) == 1000 && player.runEnergy == osrsps.game.Movement.MAX_ENERGY) Unit else null }
 
                 // The Zen theme: its tree on the feature space, its sand and grass over the rest.
+                val farming = client.await("Farming") { client.stat(Skill.FARMING.id) }.xp
                 pick(THEME_FEATURE_SPACE, rx + 6, rz + 6, House.BUILD)
                 client.await("the Zen theme") { if (client.shown(ZEN_THEME, rx + 6, rz + 6)) Unit else null }
                 client.await("the theme's XP") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.xp == xp + 706 + 850 + 474 } }
+                // As much Farming XP (the Zen theme's page).
+                client.await("the theme's Farming XP") { client.stat(Skill.FARMING.id)?.takeIf { it.xp == farming + 474 } }
                 val room = player.house!!.rooms.first { it.type == RoomType.SUPERIOR_GARDEN }
                 // Every theme space takes its shape's piece: outer corner, inner corner, edge, the three paths, the path's corner.
                 assertEquals(

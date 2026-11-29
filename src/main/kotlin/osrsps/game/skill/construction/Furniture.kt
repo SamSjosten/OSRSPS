@@ -353,11 +353,13 @@ object FurnitureBuilds {
 
     /**
      * A superior garden theme: [hero] on the feature space, and its ground on the other theme spaces by their shape. One
-     * [path] loc on all three path spaces, but the volcanic theme's three (`poh_theme_tzhaar_path_1` to `_3`).
+     * [path] loc on all three path spaces, but the volcanic theme's three (`poh_theme_tzhaar_path_1` to `_3`). [farmingXp]
+     * as the theme's page has it: the Zen theme's equals its Construction XP, the others give none (Codex review on #1113).
      */
-    private fun theme(hero: Int, outer: Int, inner: Int, edge: Int, path: List<Int>, pathCorner: Int, xp: Int) = Build(
+    private fun theme(hero: Int, outer: Int, inner: Int, edge: Int, path: List<Int>, pathCorner: Int, xp: Int, farmingXp: Int = 0) = Build(
         hero, xp,
         mapOf(OUTER to outer, INNER to inner, EDGE to edge, PATH_1 to path[0], PATH_2 to path[1 % path.size], PATH_3 to path[2 % path.size], PATH_CORNER to pathCorner),
+        farmingXp = farmingXp,
     )
 
     private fun withStool(loc: Int, stool: Int, xp: Int) = Build(loc, xp, mapOf(STOOL to stool))
@@ -559,7 +561,7 @@ object FurnitureBuilds {
         5981 to Build(29241, 3_107),
         // The Zen, Otherworldly (poh_theme_zanaris_*) and Volcanic (poh_theme_tzhaar_*) themes. INFERRED: the volcanic
         // theme, with no _path_corner, has its fourth path (_path_4, 29257) on the path's corner space.
-        5982 to theme(29247, 29246, 29245, 29244, listOf(29242), 29243, 474),
+        5982 to theme(29247, 29246, 29245, 29244, listOf(29242), 29243, 474, farmingXp = 474),
         5983 to theme(29253, 29252, 29251, 29250, listOf(29248), 29249, 316),
         5984 to theme(29261, 29260, 29259, 29258, listOf(29254, 29255, 29256), 29257, 4_464),
         // Redwood and obsidian fences, middles and posts (poh_redwood_fence_*, poh_obsidian_fence_*); the marble wall is the
