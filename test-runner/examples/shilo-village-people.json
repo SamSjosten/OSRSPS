@@ -1,5 +1,5 @@
 {
-  "name": "Karamja step K4.3b: Kaleb Paramaya selling a jug of wine, Yohnus's coffer taking 40 of 50 coins, and his furnace smelting two bronze bars out of it, and Yanni Salika's talk (::keys on)",
+  "name": "Karamja step K4.3b: Kaleb Paramaya selling a jug of wine, Yohnus's coffer taking 40 of 50 coins, and his furnace smelting two bronze bars out of it, Yanni Salika's talk, and Seravel's 25-coin ship ticket (::keys on)",
   "account": "test",
   "steps": [
     {"step": "waitForLogin"},
@@ -50,6 +50,21 @@
     {"step": "continueDialogue", "comment": "the player says it"},
     {"step": "assertDialogue", "contains": "[yanni.fair_enough]"},
     {"step": "continueDialogue"},
+
+    {"step": "command", "text": "::item 995 15", "comment": "25 coins with the 10 left"},
+    {"step": "command", "text": "::tele 2870 2973 1", "expectMessage": "Teleported to 2870, 2973, 1", "comment": "upstairs in Fernahei's Fishing Hut, by Seravel (wandering within 2 of 2870,2974)"},
+    {"step": "waitTicks", "ticks": 3},
+    {"step": "npcOption", "npc": "Seravel", "option": "Talk-to", "timeoutMs": 20000},
+    {"step": "assertDialogue", "contains": "[seravel.hello]"},
+    {"step": "continueDialogue"},
+    {"step": "assertDialogue", "contains": "[seravel.ticket]"},
+    {"step": "continueDialogue"},
+    {"step": "chooseOption", "text": "[seravel.yes]"},
+    {"step": "continueDialogue", "comment": "the player says it"},
+    {"step": "assertDialogue", "contains": "[seravel.great]"},
+    {"step": "continueDialogue"},
+    {"step": "assertInventory", "item": "Ship ticket", "count": 1, "timeoutMs": 5000},
+    {"step": "assertInventory", "item": "Coins", "count": 0},
 
     {"step": "command", "text": "::reset", "expectMessage": "Back to how you were"}
   ]
