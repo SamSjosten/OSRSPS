@@ -321,6 +321,8 @@ object HouseSaves {
         // A portal space's kept place, under the space's id negated (step CON7c).
         // A ground floor hall's staircase that goes down to the dungeon (step CON10e).
         if (hotspot == Stairs.DOWN) return (type == RoomType.SKILL_HALL || type == RoomType.QUEST_HALL) && loc == Stairs.DOWN_VALUE
+        // The treasure a treasure room keeps, under its treasure space's id negated (step CON10i).
+        if (hotspot == -TreasureRoom.TREASURE_SPACE) return type == RoomType.TREASURE_ROOM && loc in 1..TreasureRoom.MAX
         if (hotspot < 0) return type == RoomType.PORTAL_CHAMBER && PortalDestinations.remembers(-hotspot, loc)
         val spot = FurnitureBuilds.HOTSPOTS[hotspot] ?: return false
         if (!spot.isIn(type)) return false

@@ -691,6 +691,8 @@ class Houses(private val world: World) {
         if (supports(state, room)) return world.message(player, ConstructionLines.REMOVE_SUPPORTING)
         // A games room whose prize chest holds coins stays, as its chest does (Codex review on #1090).
         if (world.prizeChest.holdsRoom(player, room)) return world.message(player, PrizeChestLines.NOT_EMPTY)
+        // GUESSED: a treasure room keeping the treasure, or the last with a chest while there is some, stays (CON10i).
+        if (world.treasureRoom.holdsRoom(state, room)) return world.message(player, TreasureRoomLines.NOT_EMPTY)
         // GUESSED: a hall whose staircase leads down stays while the dungeon's stairs room does, as a room upstairs holds
         // up the one below (step CON10e), so nobody is left in the dungeon with no way up.
         if (room.floor == House.GROUND && Stairs.down(room) && Stairs.connected(state, room)) return world.message(player, ConstructionLines.STAIRS_CONNECTED)
