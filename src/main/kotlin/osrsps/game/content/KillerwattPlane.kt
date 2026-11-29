@@ -158,8 +158,9 @@ class KillerwattPlane(private val world: World) {
                 npc.target = null
                 return
             }
-            // Either line will do: it never moves in a ranged fight, so a tile from which only the player's line to it is
-            // clear would be safe for good (exploit review round 69, R69C-2; the Revenant maledictus's R66B-2).
+            // Inferred: either line will do. No Wiki page or recording says how live traces a killerwatt's shot; it never
+            // moves in a ranged fight, so a tile from which only the player's line to it is clear would be safe for good
+            // (exploit review round 69, R69C-2; the Revenant maledictus's R66B-2).
             if (tick < npc.nextAttackTick || distance !in 1..RANGE || !fighting.seesEitherWay(npc, player)) return
             val attack = NpcRangedAttack(anim = CAST_ANIM, maxHit = rangedMaxHit(player))
             fighting.fireAt(npc, player, tick, attack, AttackType.RANGED)
