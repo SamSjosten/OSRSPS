@@ -112,15 +112,15 @@ object SkullyLines : Lines("skully", "Transcript:Skully") {
  * keep food and potions out of the keys, and send anything worth more than a threshold to the floor instead.
  *
  * - **Talk-to**: his transcript's menu, with the access option before the enchantment is bought and the change option
- *   after. An Ironman's how-it-works ends on the chest destroying loot, and an Ironman can't buy the enchantment
- *   (the Wiki's loot key: "they can only destroy the key").
+ *   after. An Ironman's how-it-works ends on the chest destroying loot; an Ironman buys the enchantment as
+ *   anyone does (the Wiki's Loot key: Ironmen "can unlock and receive loot keys, but they may not retrieve the loot
+ *   themselves").
  * - **Value**: his tally of the keys claimed and their worth, as the menu's "How much loot have I claimed?" gives.
  * - **Settings**: the settings menu, or his complaint before the enchantment is bought.
  *
- * INFERRED: Value giving the same tally as the menu's option (the transcript gives it no words of its own); the
- * Ironman's refusal at the access option (the transcript gives it no words, so it ends there). GUESSED: the default
- * valuable threshold [DEFAULT_THRESHOLD], that the threshold menu takes any whole number of coins from 1, every
- * chathead face, and the values capped at [Int.MAX_VALUE].
+ * INFERRED: Value giving the same tally as the menu's option (the transcript gives it no words of its own).
+ * GUESSED: the default valuable threshold [DEFAULT_THRESHOLD], that the threshold menu takes any whole number of coins
+ * from 1, every chathead face, and the values capped at [Int.MAX_VALUE].
  */
 object Skully {
     const val ID = 10382
@@ -255,8 +255,8 @@ private suspend fun Dialogue.access(world: World): Boolean {
     with(SkullyLines) {
     chatNpc(ChatAnim.NEUTRAL, ACCESS_OTHERS)
     chatNpc(ChatAnim.NEUTRAL, ACCESS_PRICE)
-    // INFERRED: an Ironman can't buy it (the Wiki's Transcript:Skully gives the Ironman's menu no words for it).
-    if (Skully.ironman(player)) return false
+    // An Ironman buys it too: the Wiki's Loot key, Ironman Mode: "can unlock and receive loot keys, but they may not
+    // retrieve the loot themselves" (Codex review on #1082); the Ironman transcript's access option is "Same as above".
     while (true) {
         when (choice(PAY, NOT_NOW, HOW_MUCH)) {
             1 -> {

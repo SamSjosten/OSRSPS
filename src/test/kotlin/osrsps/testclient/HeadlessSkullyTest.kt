@@ -11,6 +11,9 @@ import osrsps.game.NpcType
 import osrsps.game.NpcTypes
 import osrsps.game.ObjType
 import osrsps.game.ObjTypes
+import osrsps.game.SettingsSide
+import osrsps.game.VarTypes
+import osrsps.game.VarbitType
 import osrsps.game.World
 import osrsps.game.content.Ned
 import osrsps.game.content.Skully
@@ -26,11 +29,12 @@ import osrsps.map.CollisionMap
 class HeadlessSkullyTest {
     private val skully = NpcType(Skully.ID, "Skully", ops = listOf("Talk-to", null, "Value", "Settings", null), internalName = "wildy_hub_refugee1")
 
-    private fun server(dir: Path) = TestServer(dir, cycleMillis = 30) { crcs, millis ->
+    private fun server(dir: Path, ironmanVarbit: Boolean = false) = TestServer(dir, cycleMillis = 30) { crcs, millis ->
         World(
             crcs, CollisionMap().apply { markLoaded(3139 shr 6, 3626 shr 6) }, npcTypes = NpcTypes.of(skully), random = GameRandom(3),
             objTypes = ObjTypes.of(ObjType(Ned.COINS, "Coins", stackable = true)),
             npcSpawns = listOf(NpcSpawn(skully, 3139, 3626, wander = 0, source = "test")), cycleMillis = millis,
+            varTypes = if (ironmanVarbit) VarTypes(6_000, mapOf(SettingsSide.VARBIT_IRONMAN to VarbitType(499, 3, 5))) else VarTypes.NONE,
         )
     }
 
@@ -111,6 +115,30 @@ class HeadlessSkullyTest {
                 abe.vars[world.customVars.lootValueDestroyedVarp] = 1_000
                 client.npcOp(npc.index, Skully.VALUE)
                 client.awaitDialogue("the tally") { it is DialogueView.Chat && SkullyLines.CLAIMED_MANY_SOME.key in it.text }
+            }
+        }
+    }
+
+    @Test
+    fun `an Ironman buys the enchantment too`(@TempDir dir: Path) {
+        // The Wiki's Loot key, Ironman Mode: Ironmen "can unlock and receive loot keys, but they may not retrieve the
+        // loot themselves" (Codex review on #1082).
+        server(dir, ironmanVarbit = true).use { server ->
+            server.login("ida").use { client ->
+                client.await("the login rebuild") { client.position }
+                client.command("tele 3139 3624 0")
+                client.await("there") { client.position?.takeIf { it == Coord(3139, 3624, 0) } }
+                val world = server.world
+                val ida = world.playerNamed("ida")!!
+                ida.vars.setVarbit(SettingsSide.VARBIT_IRONMAN, 1)
+                assertTrue(Skully.ironman(ida))
+                val npc = world.npcs.all.first { it.type.id == Skully.ID }
+                client.command("item ${Ned.COINS} ${Skully.PRICE}")
+                client.await("a million") { Unit.takeIf { client.coins() == Skully.PRICE.toLong() } }
+                buy(client, npc.index)
+                client.chat("done", SkullyLines.PAY_DONE.key)
+                assertTrue(Skully.keysOn(world, ida))
+                client.await("paid") { Unit.takeIf { client.coins() == 0L } }
             }
         }
     }
