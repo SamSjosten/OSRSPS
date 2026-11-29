@@ -34,6 +34,7 @@ object BountyHunterTraderLines : Lines("bounty_hunter_trader", "Transcript:Emble
     val SELL_YES = line("sell_yes", "its Yes (HELD)")
     val SELL_NO = line("sell_no", "its No (HELD)")
     val SOLD = line("sold", "the box with the points the emblems sold for (HELD, the Wiki has only the archaic one's)", "points")
+    val POINTS_FULL = line("points_full", "the box when the emblems' points wouldn't fit in the player's total (GUESSED, words not on the Wiki)")
 }
 
 /**
@@ -73,14 +74,19 @@ object BountyHunterTrader {
     }
 
     /** What [player]'s esoteric emblems, in the backpack and the bank, are worth. */
-    fun emblemsValue(player: Player): Int = BountyHunterRewards.EMBLEMS.withIndex().sumOf { (i, id) ->
-        ((player.inventory.count(id) + player.bank.count(id)) * BountyHunterRewards.value(i + 1)).toInt()
+    fun emblemsValue(player: Player): Long = BountyHunterRewards.EMBLEMS.withIndex().sumOf { (i, id) ->
+        (player.inventory.count(id) + player.bank.count(id)) * BountyHunterRewards.value(i + 1)
     }
 
-    /** Takes every esoteric emblem from [player]'s backpack and bank for their points; how many points. */
+    /**
+     * Takes every esoteric emblem from [player]'s backpack and bank for their points; how many points, or -1 with
+     * nothing taken when the total would pass what the points varp holds (Codex review on #1101).
+     */
     fun sell(world: World, player: Player): Int {
-        val points = emblemsValue(player)
-        if (points <= 0) return 0
+        val worth = emblemsValue(player)
+        if (worth <= 0) return 0
+        if (BountyHunterRewards.points(player) + worth > Int.MAX_VALUE) return -1
+        val points = worth.toInt()
         for (id in BountyHunterRewards.EMBLEMS) {
             for ((slot, obj) in player.inventory.contents()) if (obj.id == id) player.inventory[slot] = null
             val banked = player.bank.count(id).toInt()
@@ -107,6 +113,7 @@ private suspend fun Dialogue.offer(world: World): Boolean = with(BountyHunterTra
     if (BountyHunterTrader.emblemsValue(player) <= 0) return true
     if (choice(SELL_YES, SELL_NO, title = text(SELL_TITLE)) != 1) return true
     val points = BountyHunterTrader.sell(world, player)
+    if (points < 0) objbox(BountyHunterRewards.EMBLEMS[0], text(POINTS_FULL))
     if (points > 0) objbox(BountyHunterRewards.EMBLEMS[0], text(SOLD, "points" to points))
     return false
 }

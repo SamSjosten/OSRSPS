@@ -101,6 +101,16 @@ class HeadlessBountyHunterTraderTest {
                 client.await("sold") { Unit.takeIf { BountyHunterRewards.points(jon) == 7 + 56 } }
                 assertTrue(jon.inventory.contents().none { it.second.id in BountyHunterRewards.EMBLEMS })
                 assertEquals(0L, jon.bank.count(BountyHunterRewards.EMBLEMS[9]))
+
+                // A sale that would pass the points' limit takes nothing and keeps the balance (Codex review on #1101).
+                jon.bank[1] = GameObj(BountyHunterRewards.EMBLEMS[9], 1)
+                BountyHunterRewards.setPoints(jon, Int.MAX_VALUE - 10)
+                client.npcOp(npc.index, BountyHunterTrader.TALK_TO)
+                client.awaitDialogue("sell again?") { it is DialogueView.Menu && BountyHunterTraderLines.SELL_TITLE.key in it.title }
+                client.chooseOption(1)
+                client.awaitTicks(3)
+                assertEquals(Int.MAX_VALUE - 10, BountyHunterRewards.points(jon))
+                assertEquals(1L, jon.bank.count(BountyHunterRewards.EMBLEMS[9]))
             }
         }
     }
