@@ -19,6 +19,7 @@ import osrsps.game.ObjType
 import osrsps.game.ObjTypes
 import osrsps.game.PlayerSave
 import osrsps.game.Skill
+import osrsps.game.skill.construction.Bedroom
 import osrsps.game.skill.construction.Chapel
 import osrsps.game.skill.construction.ChapelRoom
 import osrsps.game.skill.construction.GamesRoom
@@ -171,6 +172,8 @@ class HeadlessHouseTest {
         hotspot(STATUE_SPACE, "Statue space"),
         hotspot(WINDOW_SPACE, "Window space"),
         hotspot(LAMP_SPACE, "Lamp space"),
+        hotspot(BED_SPACE, "Bed space"),
+        built(OAK_BED, "Bed"),
         LocType(OAK_BURNER, "Incense burner", ops = listOf("Light", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(OAK_BURNER + 1, "Incense burner", ops = listOf("Re-light", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(WOODEN_TORCHES, "Torch", ops = listOf("Light", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
@@ -275,6 +278,7 @@ class HeadlessHouseTest {
         val combat = RoomType.COMBAT_ROOM
         val costume = RoomType.COSTUME_ROOM
         val chapel = RoomType.CHAPEL
+        val bedroom = RoomType.BEDROOM
         val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, *spheres.toTypedArray())
         World(
             crcs,
@@ -340,6 +344,8 @@ class HeadlessHouseTest {
                 // Two window spaces in the north wall, which one build fills.
                 add(ZoneLoc(WINDOW_SPACE, LocShape.WALL_STRAIGHT, 1, chapel.templateX + 2, chapel.templateZ + 7, 0))
                 add(ZoneLoc(WINDOW_SPACE, LocShape.WALL_STRAIGHT, 1, chapel.templateX + 5, chapel.templateZ + 7, 0))
+                // A bedroom's bed space, one tile.
+                add(ZoneLoc(BED_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, bedroom.templateX + 3, bedroom.templateZ + 3, 0))
                 // Its two lamp spaces, either side of the altar a row up.
                 add(ZoneLoc(LAMP_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, chapel.templateX + 2, chapel.templateZ + 4, 0))
                 add(ZoneLoc(LAMP_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, chapel.templateX + 4, chapel.templateZ + 4, 0))
@@ -374,6 +380,7 @@ class HeadlessHouseTest {
                     RoomType.COMBAT_ROOM.id to listOf(rings, emptyList(), emptyList(), racks),
                     RoomType.COSTUME_ROOM.id to List(4) { emptyList<FurnitureOption>() } + listOf(treasureChests),
                     RoomType.CHAPEL.id to listOf(icons, altars, emptyList(), windows, emptyList(), statues),
+                    RoomType.BEDROOM.id to listOf(beds),
                 ),
             ),
             // The treasure chest's first three lists, a set of one item each (the cache's hold reward sets).
@@ -404,6 +411,9 @@ class HeadlessHouseTest {
     private val altars = listOf(FurnitureOption(OAK_ALTAR_ROW, "Oak altar", 8062, listOf(OAK_PLANK to 1), level = 45))
     private val windows = listOf(FurnitureOption(DECORATIVE_WINDOW_ROW, "Decorative window", 8077, listOf(OAK_PLANK to 1), level = 49))
     private val statues = listOf(FurnitureOption(SMALL_STATUE_ROW, "Small statue", 8082, listOf(OAK_PLANK to 1), level = 49))
+
+    /** The bed space's oak bed (row 5594), with the Wiki's level and one plank. */
+    private val beds = listOf(FurnitureOption(OAK_BED_ROW, "Oak bed", 8032, listOf(OAK_PLANK to 1), level = 30))
 
     /** The larder space's first choice (row 5562). */
     private val larders = listOf(FurnitureOption(WOODEN_LARDER_ROW, "Wooden larder", 8233, listOf(PLANK to 8, Furniture.ANY_NAILS to 8), level = 9))
@@ -1704,6 +1714,37 @@ class HeadlessHouseTest {
     }
 
     @Test
+    fun `a bedroom's bed is built on its space, saved, and counts toward a servant's room`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("xan").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("xan")!!
+                player.house!!.rooms += HouseRoom(RoomType.BEDROOM, House.STARTER_X + 1, House.STARTER_Z + 1)
+                client.command("setlevel construction 30")
+                for (obj in listOf(HAMMER, SAW)) client.command("item $obj 1")
+                client.command("item $OAK_PLANK 1")
+                client.await("the plank") { if (client.count(OAK_PLANK) == 1) Unit else null }
+                val xp = client.await("level 30") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.level == 30 } }.xp
+                val at = client.goIn(House.BUILD_MODE)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val bx = instance.baseX + ((House.STARTER_X + 1) shl 3) + 3
+                val bz = instance.baseZ + ((House.STARTER_Z + 1) shl 3) + 3
+                client.locOp(BED_SPACE, bx, bz, House.BUILD)
+                client.await("the creation menu") { if (Furniture.MENU in client.openInterfaces()) Unit else null }
+                client.resumePause(Furniture.MENU, Furniture.MENU_CONTENTS, 1)
+                client.await("the oak bed") { if (client.shown(OAK_BED, bx, bz)) Unit else null }
+                client.await("its XP") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.xp == xp + 210 } }
+                val room = player.house!!.rooms.single { it.type == RoomType.BEDROOM }
+                assertEquals(mapOf(BED_SPACE to OAK_BED), room.built.toMap())
+                assertEquals(OAK_BED_ROW, FurnitureBuilds.builtRow(room.built, BED_SPACE, RoomType.BEDROOM))
+                assertEquals(room.built, server.onTick { osrsps.game.skill.construction.HouseSaves.fromJson(osrsps.game.skill.construction.HouseSaves.toJson(player.house!!)) }.rooms.single { it.type == RoomType.BEDROOM }.built)
+                assertTrue(OAK_BED in Bedroom.BEDS)
+            }
+        }
+    }
+
+    @Test
     fun `a tree or plant needs a watering can but no hammer or saw, gives Farming XP too, and the only exit portal stays`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("jade").use { client ->
@@ -2810,6 +2851,9 @@ class HeadlessHouseTest {
         const val ALTAR_SPACE = 15270
         const val STATUE_SPACE = 15275
         const val LAMP_SPACE = 15271
+        const val BED_SPACE = 15260
+        const val OAK_BED_ROW = 5594
+        const val OAK_BED = 13149
         const val OAK_BURNER = 13208
         const val WOODEN_TORCHES = 13200
         const val BONES = 526
