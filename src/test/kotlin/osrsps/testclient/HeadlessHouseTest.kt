@@ -274,6 +274,9 @@ class HeadlessHouseTest {
         objs[NOTED_BONES] = ObjType(NOTED_BONES, "Bones", stackable = true, certlink = BONES, certtemplate = 799)
         objs[TINDERBOX] = ObjType(TINDERBOX, "Tinderbox")
         objs[OAK_LOGS] = ObjType(OAK_LOGS, "Oak logs")
+        objs[PORCELAIN_TEA] = ObjType(PORCELAIN_TEA, "Cup of tea", iops = listOf("Drink", null, "Empty", null, "Drop"))
+        objs[PORCELAIN_TEA + 1] = ObjType(PORCELAIN_TEA + 1, "Cup of tea", iops = listOf("Drink", null, "Empty", null, "Drop"))
+        objs[PORCELAIN_CUP] = ObjType(PORCELAIN_CUP, "Porcelain cup")
         objs[MARRENTILL] = ObjType(MARRENTILL, "Marrentill")
         objs[SLAYER_HELMET] = ObjType(SLAYER_HELMET, "Slayer helmet", wearpos1 = WearPos.HEAD)
         objs[SLAYER_HELMET_I] = ObjType(SLAYER_HELMET_I, "Slayer helmet (i)", wearpos1 = WearPos.HEAD)
@@ -1877,8 +1880,8 @@ class HeadlessHouseTest {
                 val servant = client.await("Rick back with the bed") { rickHome() }
                 client.npcOp(servant.index, Servants.TALK_TO)
                 client.chats("construction_servant.rick_talk")
-                client.menu("construction_servant_jobs.go_bank", "construction_servant.fire")
-                client.chooseOption(2)
+                client.menu("construction_servant_serving.serve", "construction_servant_jobs.go_bank", "construction_servant.fire")
+                client.chooseOption(3)
                 client.menu("construction_servant.fire_yes", "construction_servant.fire_no")
                 client.chooseOption(1)
                 client.chats("construction_servant.youre_fired")
@@ -1924,8 +1927,8 @@ class HeadlessHouseTest {
                 // Bring something from the bank: oak planks, as many as he carries (six of the ten).
                 client.npcOp(rick().index, Servants.TALK_TO)
                 client.chats("construction_servant.rick_talk")
-                client.menu("construction_servant_jobs.go_bank", "construction_servant.fire")
-                client.chooseOption(1)
+                client.menu("construction_servant_serving.serve", "construction_servant_jobs.go_bank", "construction_servant.fire")
+                client.chooseOption(2)
                 client.menu("construction_servant_jobs.take_option", "construction_servant_jobs.bring_option")
                 client.chooseOption(2)
                 client.chats("construction_servant_jobs.ask_fetch", "construction_servant_jobs.rick_fetch_ask")
@@ -1971,8 +1974,8 @@ class HeadlessHouseTest {
                 assertEquals(0, player.house!!.servantUses)
                 client.menu("construction_servant_jobs.task_fetch count=10 item=Oak plank", "construction_servant_jobs.something_else")
                 client.chooseOption(2)
-                client.menu("construction_servant_jobs.go_bank", "construction_servant.fire")
-                client.chooseOption(1)
+                client.menu("construction_servant_serving.serve", "construction_servant_jobs.go_bank", "construction_servant.fire")
+                client.chooseOption(2)
                 client.menu("construction_servant_jobs.take_option", "construction_servant_jobs.bring_option")
                 client.chooseOption(1)
                 client.chats("construction_servant_jobs.ask_take", "construction_servant_jobs.rick_take_reply")
@@ -2169,10 +2172,77 @@ class HeadlessHouseTest {
                 client.chats("construction_servant.cook_talk")
                 client.menu("construction_servant_jobs.task_sawmill count=5 item=Oak logs", "construction_servant_jobs.something_else")
                 client.chooseOption(2)
-                client.menu("construction_servant_jobs.go_bank", "construction_servant_jobs.go_sawmill", "construction_servant.fire")
-                client.chooseOption(2)
+                client.menu("construction_servant_serving.serve", "construction_servant_jobs.go_bank", "construction_servant_jobs.go_sawmill", "construction_servant.fire")
+                client.chooseOption(3)
                 client.chats("construction_servant_jobs.cook_sawmill_ask")
                 client.awaitClosed()
+            }
+        }
+    }
+
+    @Test
+    fun `Rick serves tea in the cup the kitchen's shelves hold, which boosts Construction and stays in the house, and dinner and drinks need a table and a barrel`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("yul").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("yul")!!
+                client.command("setlevel construction 40")
+                server.onTick {
+                    val house = player.house!!
+                    house.rooms += HouseRoom(RoomType.BEDROOM, House.STARTER_X + 1, House.STARTER_Z).also { it.built[BED_SPACE] = OAK_BED }
+                    house.rooms += HouseRoom(RoomType.BEDROOM, House.STARTER_X + 1, House.STARTER_Z + 1).also { it.built[BED_SPACE] = OAK_BED }
+                    house.servant = Servants.Servant.RICK
+                }
+                val at = client.goIn(House.HOME)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                fun rick() = client.await("Rick") { client.npcs().firstOrNull { it.id == Servants.Servant.RICK.npc && it.coord.x >= instance.baseX } }
+                fun serve(option: Int) {
+                    client.npcOp(rick().index, Servants.TALK_TO)
+                    client.chats("construction_servant.rick_talk")
+                    client.menu("construction_servant_serving.serve", "construction_servant_jobs.go_bank", "construction_servant.fire")
+                    client.chooseOption(1)
+                    client.menu("construction_servant_serving.tea", "construction_servant_serving.dinner", "construction_servant_serving.drinks")
+                    client.chooseOption(option)
+                }
+
+                // No kitchen shelves, no tea; no table, no dinner; no barrel, no drinks.
+                serve(1)
+                client.chats("construction_servant_serving.rick_no_kitchen")
+                client.awaitClosed()
+                serve(2)
+                client.chats("construction_servant_serving.rick_dinner", "construction_servant_serving.rick_no_table")
+                client.awaitClosed()
+                serve(3)
+                client.chats("construction_servant_serving.serve_drinks", "construction_servant_serving.rick_no_barrel")
+                client.awaitClosed()
+
+                // Teak shelves 1 hold porcelain cups: milky porcelain tea.
+                server.onTick { player.house!!.rooms += HouseRoom(RoomType.KITCHEN, House.STARTER_X - 1, House.STARTER_Z).also { it.built[SHELF_SPACE] = TEAK_SHELVES_1 } }
+                serve(1)
+                client.chats("construction_servant_serving.rick_tea_ready", "construction_servant_serving.rick_tea_served")
+                client.menu("construction_servant_serving.yes_please", "construction_servant_serving.no_thanks", "construction_servant_serving.dont_want")
+                client.chooseOption(1)
+                client.chats("construction_servant_serving.yes_please")
+                client.awaitClosed()
+                client.await("the tea") { if (client.count(PORCELAIN_TEA + 1) == 1) Unit else null }
+                assertEquals(0, player.house!!.servantUses)
+
+                // Drinking it leaves the cup and boosts Construction by 2.
+                client.ifButton(InventoryTab.INTERFACE, InventoryTab.ITEMS, 2, client.slotOf(PORCELAIN_TEA + 1), PORCELAIN_TEA + 1)
+                client.await("the cup") { if (client.count(PORCELAIN_CUP) == 1) Unit else null }
+                assertEquals(42, server.onTick { player.skills.currentLevel(osrsps.game.Skill.CONSTRUCTION) })
+
+                // Another cup, plain, goes as he leaves the house.
+                serve(1)
+                client.chats("construction_servant_serving.rick_tea_ready", "construction_servant_serving.rick_tea_served")
+                client.menu("construction_servant_serving.yes_please", "construction_servant_serving.no_thanks", "construction_servant_serving.dont_want")
+                client.chooseOption(2)
+                client.chats("construction_servant_serving.no_thanks")
+                client.awaitClosed()
+                client.await("the plain tea") { if (client.count(PORCELAIN_TEA) == 1) Unit else null }
+                client.command("tele $AGENT_X $AGENT_Z 0")
+                client.await("the tea gone") { if (client.count(PORCELAIN_TEA) == 0 && client.count(PORCELAIN_CUP) == 0) Unit else null }
             }
         }
     }
@@ -3290,6 +3360,9 @@ class HeadlessHouseTest {
         const val DRESSER_SPACE = 15262
         const val OAK_LOGS = 1521
         const val MAKEOVER_TEMP = 3787
+        const val PORCELAIN_TEA = 7733
+        const val PORCELAIN_CUP = 7732
+        const val TEAK_SHELVES_1 = 13550
         const val OAK_BED_ROW = 5594
         const val OAK_BED = 13149
         const val OAK_BURNER = 13208
