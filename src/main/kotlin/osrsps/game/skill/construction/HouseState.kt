@@ -253,7 +253,7 @@ object HouseSaves {
 
     /**
      * Throws [IllegalArgumentException] for a house no server would have saved: an unknown room, two rooms in a cell, no
-     * rooms, a room on a floor its type can't go on (the dungeon until step CON10), a room upstairs with none below it,
+     * rooms, a room on a floor its type can't go on, a room upstairs with none below it,
      * something built that this server doesn't build on that hotspot, or no exit portal (exploit review R43B-1). Each step that builds something new adds it to [builds].
      */
     fun fromJson(json: JsonObject): HouseState {
@@ -273,8 +273,8 @@ object HouseSaves {
                 entry["rotation"]?.jsonPrimitive?.int ?: 0, built,
             )
             require(rooms.none { it.x == room.x && it.z == room.z && it.floor == room.floor }) { "Two rooms in cell ${room.x}, ${room.z}" }
-            // Upstairs since step CON5; the dungeon comes with CON10.
-            require(room.floor != House.DUNGEON && type.goesOn(room.floor)) { "A ${type.key} on floor ${room.floor}" }
+            // Upstairs since step CON5, the dungeon since CON10e.
+            require(type.goesOn(room.floor)) { "A ${type.key} on floor ${room.floor}" }
             // A piece this server doesn't build there is dropped, not the whole house (R52B-1): a table changed since the
             // save mustn't lock its owner out. The exit portal is checked below either way.
             built.entries.removeIf { (hotspot, loc) ->
@@ -319,9 +319,11 @@ object HouseSaves {
         if (loc == House.EXIT_PORTAL) return type == RoomType.GARDEN && hotspot == House.CENTREPIECE_SPACE || type == RoomType.FORMAL_GARDEN && hotspot == FORMAL_CENTREPIECE
 
         // A portal space's kept place, under the space's id negated (step CON7c).
+        // A ground floor hall's staircase that goes down to the dungeon (step CON10e).
+        if (hotspot == Stairs.DOWN) return (type == RoomType.SKILL_HALL || type == RoomType.QUEST_HALL) && loc == Stairs.DOWN_VALUE
         if (hotspot < 0) return type == RoomType.PORTAL_CHAMBER && PortalDestinations.remembers(-hotspot, loc)
         val spot = FurnitureBuilds.HOTSPOTS[hotspot] ?: return false
-        if (spot.room != type.base || (spot.only != null && spot.only != type)) return false
+        if (!spot.isIn(type)) return false
         return FurnitureBuilds.buildsOn(hotspot, loc)
     }
 

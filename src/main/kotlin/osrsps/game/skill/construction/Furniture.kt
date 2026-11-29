@@ -56,9 +56,14 @@ object FurnitureBuilds {
      * A hotspot loc type: the room it is in, its place in the room's hotspot list (`poh_parlour_1` is the first), and for
      * a place with more than one loc type (a rug's corners, sides and middle; the bookcase's scroll rack) which it is.
      * [only] is the one type of its room it is in, when its room's types share the rest: a hall's stair space is the
-     * staircase's foot in the hall and its top in the hall at the top of a staircase ([RoomType.upstairs]).
+     * staircase's foot in the hall and its top in the hall at the top of a staircase ([RoomType.upstairs]). [also] are
+     * the other room types it is in, at the same place with the same pieces (step CON10e: the dungeon rooms share their
+     * door, lighting and decoration spaces, and the dungeon stairs room has the skill hall's rug and stair space).
      */
-    data class Hotspot(val room: RoomType, val index: Int, val variant: String? = null, val only: RoomType? = null)
+    data class Hotspot(val room: RoomType, val index: Int, val variant: String? = null, val only: RoomType? = null, val also: Set<RoomType> = emptySet()) {
+        /** Whether it is one of a [type] room's hotspots. */
+        fun isIn(type: RoomType): Boolean = (if (only != null) type == only else type.base == room) || type in also
+    }
 
     /**
      * What a piece of furniture (by its row) builds as, its XP (and any Farming XP: the garden's trees and plants), and
@@ -97,6 +102,12 @@ object FurnitureBuilds {
     private const val THRONE = "throne"
     private const val STAIRS = "stairs"
     private const val TOP = "top"
+
+    /** The [Hotspot.variant] of a staircase's top ([Stairs.shown] shows it on a ground floor hall's staircase going down). */
+    const val STAIRS_TOP = TOP
+
+    /** The dungeon stairs room alone, for the hall hotspots it shares ([Hotspot.also]). */
+    private val DUNGEON_STAIRS_ONLY = setOf(RoomType.DUNGEON_STAIRS)
 
     /** The workshop's five tool spaces (`poh_workshop_3a` to `_3e`), in order. */
     private val TOOL_SPACES = listOf("a", "b", "c", "d", "e")
@@ -206,6 +217,12 @@ object FurnitureBuilds {
         15436 to Hotspot(RoomType.THRONE_ROOM, 4, THRONE),
         15437 to Hotspot(RoomType.THRONE_ROOM, 5, THRONE),
         15438 to Hotspot(RoomType.THRONE_ROOM, 6),
+        // poh_dungeon_6 and _7: the dungeon rooms' lighting and decoration spaces (step CON10e), the same loc types and
+        // the same places (the sixth and seventh of each room's menu) in the corridor, junction and stairs room; the
+        // oubliette and treasure room have the decoration space, and the treasure room the lighting space too. The guard,
+        // trap and door spaces wait for challenge mode.
+        15330 to Hotspot(RoomType.DUNGEON_CORRIDOR, 5, also = setOf(RoomType.DUNGEON_JUNCTION, RoomType.DUNGEON_STAIRS, RoomType.TREASURE_ROOM)),
+        15331 to Hotspot(RoomType.DUNGEON_CORRIDOR, 6, also = setOf(RoomType.DUNGEON_JUNCTION, RoomType.DUNGEON_STAIRS, RoomType.OUBLIETTE, RoomType.TREASURE_ROOM)),
         26296 to Hotspot(RoomType.MENAGERIE_OUTDOORS, 0),
         26839 to Hotspot(RoomType.MENAGERIE_OUTDOORS, 2),
         26833 to Hotspot(RoomType.MENAGERIE_OUTDOORS, 2, FEATURE),
@@ -218,10 +235,12 @@ object FurnitureBuilds {
         26869 to Hotspot(RoomType.MENAGERIE_OUTDOORS, 6),
         // poh_hall1_1_middle, _side, _corner (the rug) and _stairs_up or _stairs_top (the stair space): the skill hall's
         // first place, one rug or one staircase. The quest hall's (poh_hall2_1_*) are the same.
-        15377 to Hotspot(RoomType.SKILL_HALL, 0, MIDDLE),
-        15378 to Hotspot(RoomType.SKILL_HALL, 0, SIDE),
-        15379 to Hotspot(RoomType.SKILL_HALL, 0, CORNER),
-        15380 to Hotspot(RoomType.SKILL_HALL, 0, STAIRS, RoomType.SKILL_HALL),
+        // The dungeon stairs room has the skill hall's (step CON10e: its template holds poh_hall1_1_*, and its menu's
+        // first place lists the same rugs and staircases).
+        15377 to Hotspot(RoomType.SKILL_HALL, 0, MIDDLE, also = DUNGEON_STAIRS_ONLY),
+        15378 to Hotspot(RoomType.SKILL_HALL, 0, SIDE, also = DUNGEON_STAIRS_ONLY),
+        15379 to Hotspot(RoomType.SKILL_HALL, 0, CORNER, also = DUNGEON_STAIRS_ONLY),
+        15380 to Hotspot(RoomType.SKILL_HALL, 0, STAIRS, RoomType.SKILL_HALL, DUNGEON_STAIRS_ONLY),
         15381 to Hotspot(RoomType.SKILL_HALL, 0, TOP, RoomType.SKILL_HALL_STAIRS),
         15387 to Hotspot(RoomType.QUEST_HALL, 0, MIDDLE),
         15388 to Hotspot(RoomType.QUEST_HALL, 0, SIDE),
@@ -666,6 +685,16 @@ object FurnitureBuilds {
         5650 to staircase(13503, 13503, 1040),
         5651 to staircase(13501, 13502, 3200),
         5654 to staircase(13505, 13505, 4400),
+        // The dungeon's lighting and decoration (step CON10e; the Dungeon page's XP, each piece's page's loc id): candles,
+        // torches and skull torches (poh_dungeon_candle, _torch, _skulltorch), and decorative blood, the decorative pipe and
+        // the hanging skeleton (poh_dungeon_walldecor_blood, _pipe, _skeleton). The skeleton's page gives 246 XP, the
+        // Dungeon page's table 3; INFERRED the piece's page, as 3 is far below the pieces either side of it.
+        5846 to Build(13342, 243),
+        5847 to Build(13341, 244),
+        5848 to Build(13343, 246),
+        5852 to Build(13312, 4),
+        5853 to Build(13311, 120),
+        5854 to Build(13310, 246),
         // The combat room (the Combat room page's XP). The rings, built over the whole combat ring space; which part goes
         // on which tile is INFERRED from the hotspots' and the parts' names (poh_boxing_ringwall_white, _corner, _red,
         // _blue and poh_boxing_ring_mat_*; poh_fencing_ringwall and _ring_mat_*; poh_combat_ringwall and _mat_*): the
@@ -923,6 +952,8 @@ object FurnitureBuilds {
         (RoomType.MENAGERIE_OUTDOORS to 4) to 5958..5960,
         (RoomType.MENAGERIE_OUTDOORS to 5) to listOf(5961),
         (RoomType.MENAGERIE_OUTDOORS to 6) to 5962..5964,
+        (RoomType.DUNGEON_CORRIDOR to 5) to 5846..5848,
+        (RoomType.DUNGEON_CORRIDOR to 6) to 5852..5854,
         (RoomType.SKILL_HALL to 0) to listOf(5525, 5526, 5644, 5647, 5650, 5651, 5654, 5527, 5528),
         (RoomType.QUEST_HALL to 0) to listOf(5525, 5526, 5644, 5647, 5650, 5651, 5654, 5527, 5528),
         (RoomType.COMBAT_ROOM to 0) to 5633..5637,
@@ -1053,7 +1084,7 @@ object FurnitureBuilds {
     fun siblings(hotspot: Int, type: RoomType? = null): Set<Int> {
         val spot = HOTSPOTS[hotspot] ?: return setOf(hotspot)
         val room = type ?: spot.only ?: spot.room
-        return HOTSPOTS.filterValues { it.room == spot.room && it.index == spot.index && (it.only == null || it.only == room) }.keys
+        return HOTSPOTS.filterValues { it.room == spot.room && it.index == spot.index && it.isIn(room) }.keys
     }
 
     /** Every built loc type, each with Remove as its op 5. */
@@ -1159,7 +1190,7 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         val state = player.house ?: return
         // Only a hotspot of the room it stands in: what is built is saved, and a save checks the two match (R50B note).
         val spot = FurnitureBuilds.HOTSPOTS[hotspot.id]
-        if (spot == null || spot.room != room.type.base || (spot.only != null && spot.only != room.type)) return world.message(player, GameLines.NOTHING_INTERESTING)
+        if (spot == null || !spot.isIn(room.type)) return world.message(player, GameLines.NOTHING_INTERESTING)
         if ((room.built[hotspot.id] ?: hotspot.id) != shown.id) return
         val current = FurnitureBuilds.builtRow(room.built, hotspot.id, room.type)
         if (current == null && hotspot.id in room.built) return
@@ -1176,7 +1207,8 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         if (!FurnitureBuilds.buildsAt(hotspot.id, piece.row, room.type)) return world.message(player, GameLines.NOTHING_INTERESTING)
         // Step CON5: a staircase asks which way it goes; upstairs it must be the one of the hall below.
         val staircase = piece.row in FurnitureBuilds.STAIRCASES
-        if (staircase && !Stairs.prepare(world, context, state, room, piece.row)) return
+        // Step CON10e: a ground floor hall's staircase may go down.
+        val down = if (staircase) Stairs.prepare(world, context, state, room, piece.row) ?: return else false
         if (!placeStands(house, room, hotspot, shown, current, player)) return
         if (player.skills.currentLevel(Skill.CONSTRUCTION) < piece.level) return world.message(player, ConstructionLines.FURNITURE_LEVEL, "level" to piece.level)
         lacking(player, piece)?.let { (skill, level) -> return world.message(player, ConstructionLines.FURNITURE_SKILL_LEVEL, "skill" to skill.displayName, "level" to level) }
@@ -1190,7 +1222,7 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         context.delay(BUILD_TICKS)
         // Checked again after the wait: the materials may have gone, or the room or hotspot with them, or the hall below.
         if (!placeStands(house, room, hotspot, shown, current, player)) return
-        if (staircase && !Stairs.fits(state, room, piece.row)) return
+        if (staircase && !Stairs.fits(state, room, piece.row, down)) return
         if (nailsFor(player, piece) != nails) return world.message(player, ConstructionLines.FURNITURE_MATERIALS)
         for ((obj, count) in piece.materials) if (obj != ANY_NAILS) Ned.take(player.inventory, obj, count)
         for ((kind, count) in nails) Ned.take(player.inventory, kind, count)
@@ -1199,6 +1231,8 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         // Every hotspot of the same place in the room takes the piece: each rug tile its corner, side or middle, every
         // window its curtains.
         fill(room, hotspot.id, build)
+        // A rug over the stair space's place takes its way too.
+        if (Stairs.stairSpace(room.type) in FurnitureBuilds.siblings(hotspot.id, room.type)) Stairs.setDown(room, staircase && down)
         redraw(house, room, hotspot.id)
         // A chapel's altar, statues and windows follow its icon (CON8).
         for (themed in Chapel.retheme(room)) redraw(house, room, themed)
@@ -1231,11 +1265,13 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         val (house, room) = houses.buildingRoom(player, loc.x, loc.z, loc.level) ?: return world.message(player, GameLines.NOTHING_INTERESTING)
         val hotspot = house.hotspots[Houses.slot(loc.x, loc.z, loc.level, loc.layer)] ?: return
         // A lit lamp is removed as the lamp built there (CON8b).
-        if (room.built[hotspot.id] != Chapel.unlit(loc.id)) return
+        if (room.built[hotspot.id] != Stairs.stored(room, hotspot.id, Chapel.unlit(loc.id))) return
         // A house needs an exit portal: the last one stays (the Exit portal page).
         if (loc.id == House.EXIT_PORTAL && portals(player) <= 1) return world.message(player, ConstructionLines.REMOVE_ONLY_PORTAL)
-        // A staircase to the other floor stays while the room at its top does (step CON5; GUESSED), so nobody is left upstairs.
-        if (connects(player, room)) return world.message(player, ConstructionLines.STAIRS_CONNECTED)
+        // A staircase to the other floor stays while the room at its top does (step CON5; GUESSED), so nobody is left upstairs;
+        // the room's other furniture goes as ever (Codex review on #1117).
+        val stairs = Stairs.stairSpace(room.type) in FurnitureBuilds.siblings(hotspot.id, room.type)
+        if (stairs && connects(player, room)) return world.message(player, ConstructionLines.STAIRS_CONNECTED)
         // Costume room storage is removed only when empty (the Costume room page).
         if (world.costumeRoom.holdsAny(player, loc.id)) return world.message(player, CostumeLines.NOT_EMPTY)
         // GUESSED: a prize chest holding coins stays too, so they aren't lost (CON6h).
@@ -1244,13 +1280,15 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         world.dialogues.start(context) {
             pick = choice(ConstructionLines.REMOVE_FURNITURE_YES, ConstructionLines.REMOVE_FURNITURE_NO, title = text(ConstructionLines.REMOVE_FURNITURE_TITLE))
         }
-        if (pick != 1 || !houses.stillHere(house, player) || room.built[hotspot.id] != Chapel.unlit(loc.id) || !world.locs.exists(loc)) return
+        if (pick != 1 || !houses.stillHere(house, player) || room.built[hotspot.id] != Stairs.stored(room, hotspot.id, Chapel.unlit(loc.id)) || !world.locs.exists(loc)) return
         if (loc.id == House.EXIT_PORTAL && portals(player) <= 1) return
-        if (connects(player, room)) return
+        if (stairs && connects(player, room)) return
         player.anim(BUILD_ANIM)
         // Anyone on the balance beam comes off it first (Codex review on #1018).
         if (loc.id in CombatRoom.BEAMS) world.combatRoom.offBeam(house, room)
         for (id in FurnitureBuilds.siblings(hotspot.id, room.type)) room.built.remove(id)
+        // A staircase down goes with its way (step CON10e).
+        if (stairs) Stairs.setDown(room, false)
         redraw(house, room, hotspot.id)
         for (themed in Chapel.retheme(room)) redraw(house, room, themed)
         // Without the bed the servant goes, or moves to the bedroom now second (Codex review on #1104).
@@ -1272,7 +1310,7 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         for (spot in house.hotspots.values) {
             if (spot.id !in ids || spot.level != room.floor || spot.x - baseX !in 0..7 || spot.z - baseZ !in 0..7) continue
             val built = room.built[spot.id]
-            world.locs.setPermanent(spot.x, spot.z, spot.level, spot.layer, if (built != null) spot.copy(id = built) else spot)
+            world.locs.setPermanent(spot.x, spot.z, spot.level, spot.layer, if (built != null) spot.copy(id = Stairs.shown(room, spot.id, built)) else spot)
         }
     }
 
