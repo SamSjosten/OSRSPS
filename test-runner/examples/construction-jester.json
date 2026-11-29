@@ -1,0 +1,402 @@
+{
+ "name": "Construction step CON6i: Jacky Jester built in a games room (360 XP) comes out on Activate doing an emote set with ::jester, ten copies from the emote tab win and send him back, and Banish sends him back too (::keys on)",
+ "account": "test",
+ "steps": [
+  {
+   "step": "waitForLogin"
+  },
+  {
+   "step": "command",
+   "text": "::keys on",
+   "expectMessage": "Dialogue shows keys"
+  },
+  {
+   "step": "command",
+   "text": "::scenario construction",
+   "expectMessage": "Started scenario construction.",
+   "comment": "beside the estate agent with 1,000 coins and no house; ::reset at the end takes the house away again"
+  },
+  {
+   "step": "npcOption",
+   "npc": "Estate agent",
+   "option": "Talk-to"
+  },
+  {
+   "step": "assertDialogue",
+   "contains": "[estate_agent.greeting]"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "chooseOption",
+   "text": "[estate_agent.how_get]"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "chooseOption",
+   "text": "[estate_agent.yes_please]"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "assertDialogue",
+   "contains": "[estate_agent.sold_book]"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "assertInventory",
+   "item": "Construction guide",
+   "count": 1
+  },
+  {
+   "step": "command",
+   "text": "::setlevel construction 39",
+   "expectMessage": "39",
+   "comment": "the games room needs 30, the Jester 39"
+  },
+  {
+   "step": "command",
+   "text": "::item 995 25000",
+   "expectMessage": "25,000",
+   "comment": "the games room's price"
+  },
+  {
+   "step": "command",
+   "text": "::tele 2953 3224 0",
+   "expectMessage": "Teleported to 2953, 3224, 0"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 3
+  },
+  {
+   "step": "locOption",
+   "locId": 15478,
+   "option": "Build mode"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 4,
+   "comment": "the house is a new instance: the region redraws"
+  },
+  {
+   "step": "assertVarbit",
+   "id": 2176,
+   "value": 1,
+   "comment": "poh_building_mode on"
+  },
+  {
+   "step": "locOption",
+   "locId": 15313,
+   "option": "Build",
+   "comment": "the nearest door hotspot to where entering puts you: the garden's south doorway, onto the yard"
+  },
+  {
+   "step": "assertInterface",
+   "interfaceId": 212,
+   "timeoutMs": 10000,
+   "comment": "poh_add_room"
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 212,
+   "component": 15,
+   "comment": "the games room's button"
+  },
+  {
+   "step": "chooseOption",
+   "text": "[construction.build_room]",
+   "comment": "the ghost first faces a door north, onto the garden"
+  },
+  {
+   "step": "assertNoDialogue"
+  },
+  {
+   "step": "command",
+   "text": "::item 8780 4",
+   "expectMessage": "Teak plank",
+   "comment": "the Jester's 4"
+  },
+  {
+   "step": "command",
+   "text": "::item 2347 1",
+   "expectMessage": "Hammer"
+  },
+  {
+   "step": "command",
+   "text": "::item 8794 1",
+   "expectMessage": "Saw"
+  },
+  {
+   "step": "locOption",
+   "locId": 15342,
+   "option": "Build",
+   "comment": "the game space (poh_games_room_2)"
+  },
+  {
+   "step": "assertInterface",
+   "interfaceId": 458,
+   "timeoutMs": 10000
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 458,
+   "component": 4,
+   "comment": "slot 1: Jacky Jester"
+  },
+  {
+   "step": "assertStat",
+   "skill": "Construction",
+   "xp": 34008,
+   "timeoutMs": 5000,
+   "comment": "level 39's XP (33,648) and the Jester's 360"
+  },
+  {
+   "step": "assertInventory",
+   "item": "Teak plank",
+   "count": 0
+  },
+  {
+   "step": "command",
+   "text": "::jester 0",
+   "expectMessage": "emote 0",
+   "comment": "the jester does only Yes, so the script knows what to copy"
+  },
+  {
+   "step": "locOption",
+   "locId": 13390,
+   "option": "Activate",
+   "comment": "Jacky Jester comes out; his box stands empty"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 2
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 216,
+   "component": 2,
+   "slot": 0,
+   "comment": "Yes, copying his emote (each copy is in another of his emotes, one every 6 ticks)"
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_jester.copied count=1]",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 7
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 216,
+   "component": 2,
+   "slot": 0,
+   "comment": "Yes, copying his emote"
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_jester.copied count=2]",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 7
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 216,
+   "component": 2,
+   "slot": 0,
+   "comment": "Yes, copying his emote"
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_jester.copied count=3]",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 7
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 216,
+   "component": 2,
+   "slot": 0,
+   "comment": "Yes, copying his emote"
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_jester.copied count=4]",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 7
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 216,
+   "component": 2,
+   "slot": 0,
+   "comment": "Yes, copying his emote"
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_jester.copied count=5]",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 7
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 216,
+   "component": 2,
+   "slot": 0,
+   "comment": "Yes, copying his emote"
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_jester.copied count=6]",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 7
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 216,
+   "component": 2,
+   "slot": 0,
+   "comment": "Yes, copying his emote"
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_jester.copied count=7]",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 7
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 216,
+   "component": 2,
+   "slot": 0,
+   "comment": "Yes, copying his emote"
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_jester.copied count=8]",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 7
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 216,
+   "component": 2,
+   "slot": 0,
+   "comment": "Yes, copying his emote"
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_jester.copied count=9]",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 7
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 216,
+   "component": 2,
+   "slot": 0,
+   "comment": "Yes, copying his emote"
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_jester.copied count=10]",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_jester.won name=",
+   "timeoutMs": 5000,
+   "comment": "ten copies win, and he goes back in his box"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 2
+  },
+  {
+   "step": "locOption",
+   "locId": 13390,
+   "option": "Activate",
+   "comment": "the box has him again, and he comes out again"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 2
+  },
+  {
+   "step": "npcOption",
+   "npc": "Jacky Jester",
+   "option": "Banish",
+   "comment": "the owner sends him back"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 2
+  },
+  {
+   "step": "locOption",
+   "locId": 13390,
+   "option": "Activate",
+   "comment": "back in his box: Activate works on the built game again"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 2
+  },
+  {
+   "step": "npcOption",
+   "npc": "Jacky Jester",
+   "option": "Banish"
+  },
+  {
+   "step": "command",
+   "text": "::jester",
+   "expectMessage": "random emotes again"
+  },
+  {
+   "step": "command",
+   "text": "::reset",
+   "expectMessage": "Back to how you were"
+  }
+ ]
+}
