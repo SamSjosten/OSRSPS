@@ -146,12 +146,16 @@ object LarransKeys {
         return world.random.chance(numerator, chanceDenominator(maxOf(1, npc.type.combatLevel)) * 1_000)
     }
 
-    /** Keys rolled at the kill, waiting for the monster's drop. */
-    private val pending = java.util.WeakHashMap<Npc, MutableList<String>>()
+    /** Keys and enchantments rolled at the kill, waiting for the monster's drop: by save key, the item. */
+    private val pending = java.util.WeakHashMap<Npc, MutableList<Pair<String, Int>>>()
 
-    /** [player] was credited with [npc] on their task (Slayer's kill credit), before it counts off. */
+    /**
+     * [player] was credited with [npc] on their task (Slayer's kill credit), before it counts off: a Larran's key, and
+     * a Slayer's enchantment ([SlayersEnchantment.rolls], step N11).
+     */
     fun credited(world: World, player: Player, npc: Npc, superior: Boolean) {
-        if (rolls(world, player, npc, superior)) pending.getOrPut(npc) { ArrayList() } += player.saveKey
+        if (rolls(world, player, npc, superior)) pending.getOrPut(npc) { ArrayList() } += player.saveKey to KEY
+        if (SlayersEnchantment.rolls(world, player, npc)) pending.getOrPut(npc) { ArrayList() } += player.saveKey to SlayersEnchantment.ENCHANTMENT
     }
 
     /**
@@ -159,10 +163,10 @@ object LarransKeys {
      * no [killer] (a boss that puts down its own loot) every key goes down apart.
      */
     fun drops(world: World, npc: Npc, killer: Player?): List<Drop> {
-        val keys = pending.remove(npc) ?: return emptyList()
-        val type = world.objTypes[KEY] ?: return emptyList()
+        val rolled = pending.remove(npc) ?: return emptyList()
         val out = ArrayList<Drop>()
-        for (key in keys) {
+        for ((key, item) in rolled) {
+            val type = world.objTypes[item] ?: continue
             if (key == killer?.saveKey) {
                 out += Drop(type, 1)
             } else {
