@@ -121,11 +121,16 @@ object ShiloTravel {
             return@with false
         }
         chatPlayer(ChatAnim.HAPPY, YES)
-        if (!AlKharidTraders.pay(player, fare)) {
+        if (coins(player) < fare) {
             driver(type, ChatAnim.SAD, NOT_ENOUGH)
             return@with false
         }
         mesbox(SETS_OFF)
+        // Paid only after the message, with nothing left to wait on before the ride: walking off at the message costs nothing.
+        if (!AlKharidTraders.pay(player, fare)) {
+            driver(type, ChatAnim.SAD, NOT_ENOUGH)
+            return@with false
+        }
         true
     }
 

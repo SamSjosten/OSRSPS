@@ -102,6 +102,17 @@ class HeadlessShiloTravelTest {
                 // Hajedy, with 1,000 coins: 50 for the ride.
                 client.tele(2780, 3212)
                 client.give(COINS, 1_000)
+                // Closing the dialogue at the setting-off message costs nothing and goes nowhere.
+                client.npcOp(client.npcIndex(ShiloTravel.HAJEDY), ShiloTravel.TALK_TO)
+                client.chat("[hajedy.offer coins=50]")
+                client.menu()
+                client.chooseOption(1)
+                client.chat("[hajedy.yes]")
+                client.awaitDialogue("hajedy.sets_off") { it is DialogueView.Message && it.text == "[hajedy.sets_off]" }
+                client.closeModal()
+                client.closed()
+                client.awaitTicks(2)
+                assertEquals(1_000L, client.count(COINS))
                 client.npcOp(client.npcIndex(ShiloTravel.HAJEDY), ShiloTravel.TALK_TO)
                 client.chat("[hajedy.offer coins=50]")
                 client.menu()
