@@ -230,6 +230,7 @@ import osrsps.game.content.registerCairnIsle
 import osrsps.game.content.registerTaiBwoWannai
 import osrsps.game.content.registerShiloVillage
 import osrsps.game.content.registerShiloPeople
+import osrsps.game.content.registerShiloGemMine
 import osrsps.game.content.registerShiloTravel
 import osrsps.game.content.AgilityArena
 import osrsps.game.content.BrimhavenAgilityArena
@@ -1468,6 +1469,7 @@ class World(
         registerShiloVillage(this)
         registerShiloPeople(this)
         registerShiloTravel(this)
+        registerShiloGemMine(this)
         registerVarrock(this)
         registerDiaries(this)
         registerAntiqueLamps(this)
