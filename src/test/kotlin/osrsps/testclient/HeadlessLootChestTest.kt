@@ -135,6 +135,35 @@ class HeadlessLootChestTest {
     }
 
     @Test
+    fun `an amount typed after the key has gone takes nothing`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("ash").use { client ->
+                client.ready(3138, 3625)
+                val world = server.world
+                val ash = world.playerNamed("ash")!!
+                client.giveKey(0)
+                ash.lootKeys[0][0] = GameObj(sword.id, 1)
+                client.locOp(LootChest.CHEST, 3138, 3626, LootChest.LOOT)
+                client.await("the window") { Unit.takeIf { LootChest.ID in client.openInterfaces() } }
+                client.await("key 0's loot sent") { client.inventory(LootKeys.INV0).filterNotNull().takeIf { it.isNotEmpty() } }
+                // Take-X, and while the prompt is up the key leaves the backpack (exploit review R71A-2).
+                client.ifButton(LootChest.ID, LootChest.ITEMS, 4, 0, sword.id)
+                client.awaitTicks(2)
+                val gone = java.util.concurrent.CompletableFuture<Unit>()
+                world.npcScripts.later(1) {
+                    ash.inventory.contents().first { LootKeys.isKey(it.second.id) }.let { ash.inventory.remove(it.first, 1) }
+                    gone.complete(Unit)
+                }
+                gone.get(10, java.util.concurrent.TimeUnit.SECONDS)
+                client.resumeCount(1)
+                client.awaitTicks(3)
+                assertTrue(client.held().none { it.id == sword.id }, "nothing taken: ${client.held()}")
+                assertEquals(sword.id, ash.lootKeys[0][0]?.id)
+            }
+        }
+    }
+
+    @Test
     fun `an Ironman can look but not take`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("bea").use { client ->

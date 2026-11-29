@@ -201,16 +201,18 @@ object LootChest {
         if (index !in 0 until LootKeys.MAX || index != tab(player) || !held(player, index)) return
         val key = player.lootKeys[index]
         val obj = key[slot] ?: return
+        // After an amount prompt: still open on this key, held, and the same item there (exploit review R71A-2).
+        fun still() = isOpen(player) && index == tab(player) && held(player, index) && key[slot]?.id == obj.id
         when (op) {
             EXAMINE_OP -> world.objTypes[obj.id]?.let { world.inventoryTab.examine(player, it, obj.count) }
             1 -> take(world, player, index, slot, 1)
             2 -> take(world, player, index, slot, 5)
             3 -> take(world, player, index, slot, 10)
-            4 -> context.countDialog().takeIf { it > 0 }?.let { take(world, player, index, slot, it) }
+            4 -> context.countDialog().takeIf { it > 0 && still() }?.let { take(world, player, index, slot, it) }
             5 -> take(world, player, index, slot, Int.MAX_VALUE)
-            6 -> context.countDialog().takeIf { it > 0 }?.let { bank(world, player, index, slot, it) }
+            6 -> context.countDialog().takeIf { it > 0 && still() }?.let { bank(world, player, index, slot, it) }
             7 -> bank(world, player, index, slot, Int.MAX_VALUE)
-            8 -> context.countDialog().takeIf { it > 0 }?.let { destroy(world, player, index, slot, it) }
+            8 -> context.countDialog().takeIf { it > 0 && still() }?.let { destroy(world, player, index, slot, it) }
             9 -> destroy(world, player, index, slot, Int.MAX_VALUE)
         }
     }

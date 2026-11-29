@@ -215,7 +215,8 @@ class GroundObjs(
         val objs = zones.objsAt(x, z, level)
         val over = objs.size + pieces - MAX_PER_TILE
         if (over <= 0) return
-        val taken = objs.filter { it.owner == null || it.owner == owner }.take(over)
+        // A loot key on the floor holds a whole kill's loot: never pushed off (exploit review R71A-3).
+        val taken = objs.filter { (it.owner == null || it.owner == owner) && it.id !in osrsps.game.content.LootKeys.KEYS }.take(over)
         logger.info { "Tile $x, $z, $level is full; removing its ${taken.size} oldest objs that may go, of $over" }
         taken.forEach(::remove)
     }
