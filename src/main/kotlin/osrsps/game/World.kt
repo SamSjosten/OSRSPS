@@ -603,7 +603,12 @@ class World(
         words = ::textFor,
         dropsStayPrivate = { archiveRaids.isDown(it) },
         // A raid member's supplies picked up, their own or another's: the allowance first, so the saves have it (R26A-1).
-        taken = { taker, owner, obj -> archiveRaids.supplies.pickedUp(taker, owner, findPlayer(owner), obj.id, obj.count) },
+        taken = { taker, owner, obj ->
+            archiveRaids.supplies.pickedUp(taker, owner, findPlayer(owner), obj.id, obj.count)
+            // A loot key left on the floor for its killer is "dropped" by them, so no hand-over saves them: saved here,
+            // so a crash can't leave the key's loot with no key to open it (Codex review on #1086).
+            if (LootKeys.isKey(obj.id) && owner == taker.saveKey) save(taker)
+        },
     )
 
     val equipment = Equipment(objTypes, wearRequirements)

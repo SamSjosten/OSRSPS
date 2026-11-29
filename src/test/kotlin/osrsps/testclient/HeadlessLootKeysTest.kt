@@ -16,6 +16,7 @@ import osrsps.game.SaveStore
 import osrsps.game.World
 import osrsps.game.combat.Deaths
 import osrsps.game.combat.Food
+import osrsps.game.combat.Potions
 import osrsps.game.content.LootKeyLines
 import osrsps.game.content.LootKeys
 import osrsps.game.content.Skully
@@ -34,6 +35,7 @@ class HeadlessLootKeysTest {
     private val sword = ObjType(1277, "Bronze sword", cost = 26, tradeable = true)
     private val lobster = ObjType(379, "Lobster", cost = 150, tradeable = true)
     private val book = ObjType(757, "Book")
+    private val superCombat = ObjType(12695, "Super combat potion(4)", cost = 1, tradeable = true, iops = listOf("Drink", null, null, null, "Drop"), internalName = "4dose2combat")
     private val keys = (0 until LootKeys.MAX).map { ObjType(LootKeys.KEY0 + it, "Loot key") }
 
     private fun server(dir: Path, saves: MemorySaveStore = MemorySaveStore()) = TestServer(dir) { crcs, millis ->
@@ -41,9 +43,10 @@ class HeadlessLootKeysTest {
             markLoaded(3222 shr 6, 3218 shr 6)
             for (sz in (3456 shr 6)..(3967 shr 6)) markLoaded(3090 shr 6, sz)
         }
+        val objTypes = ObjTypes.of(coins, sword, lobster, book, superCombat, *keys.toTypedArray())
         World(
-            crcs, map, objTypes = ObjTypes.of(coins, sword, lobster, book, *keys.toTypedArray()), npcTypes = NpcTypes.of(grave),
-            foodList = mapOf(lobster.id to Food(lobster.id, "Lobster", 12)), cycleMillis = millis, saves = saves,
+            crcs, map, objTypes = objTypes, npcTypes = NpcTypes.of(grave),
+            foodList = mapOf(lobster.id to Food(lobster.id, "Lobster", 12)), potionData = Potions.load(objTypes), cycleMillis = millis, saves = saves,
         )
     }
 
@@ -89,10 +92,11 @@ class HeadlessLootKeysTest {
                 server.login("lou").use { victim ->
                     val world = server.world
                     val kai = world.playerNamed("kai")!!
-                    server.kill(killer, victim, "lou", listOf("379", "1277", "995 10")) { world.keysOn(kai, Skully.BIT_FOOD_TO_FLOOR) }
+                    server.kill(killer, victim, "lou", listOf("379", "${superCombat.id}", "1277", "995 10")) { world.keysOn(kai, Skully.BIT_FOOD_TO_FLOOR) }
                     killer.await("the key") { killer.held().takeIf { InvObj(LootKeys.KEY0, 1) in it } }
                     assertEquals(setOf(GameObj(sword.id, 1), GameObj(coins.id, 10)), LootKeys.loot(kai, 0).toSet())
-                    assertEquals(listOf(InvObj(lobster.id, 1)), server.groundFor("kai"), "the food on the floor")
+                    // Potions too, as his setting says (Codex review on #1086).
+                    assertEquals(listOf(InvObj(lobster.id, 1), InvObj(superCombat.id, 1)), server.groundFor("kai"), "the food and potion on the floor")
                     // Saved with the key at once, not at the next autosave (Codex review on #1086).
                     val saved = saves.read(SaveStore.saveKey("kai")!!)!!
                     assertTrue("\"lootKeys\"" in saved && "${LootKeys.KEY0}" in saved, "kai's save holds the key and its loot")
@@ -142,7 +146,8 @@ class HeadlessLootKeysTest {
 
     @Test
     fun `a full backpack drops the key for the killer alone`(@TempDir dir: Path) {
-        server(dir).use { server ->
+        val saves = MemorySaveStore()
+        server(dir, saves).use { server ->
             server.login("quin").use { killer ->
                 server.login("rex").use { victim ->
                     val world = server.world
@@ -155,6 +160,16 @@ class HeadlessLootKeysTest {
                     val key = world.groundObjs.visibleAt(world.playerNamed("quin")!!, 3091, LEVEL_25, 0).single { it.id == LootKeys.KEY0 }
                     assertTrue(key.ticksUntilDespawn in 190..LootKeys.FLOOR_TICKS, "two minutes: ${key.ticksUntilDespawn}")
                     assertEquals(listOf(GameObj(sword.id, 1)), LootKeys.loot(world.playerNamed("quin")!!, 0))
+                    // Picked up with room made, the key is saved at once (Codex review on #1086).
+                    val quin = world.playerNamed("quin")!!
+                    val taken = java.util.concurrent.CompletableFuture<Boolean>()
+                    world.npcScripts.later(1) {
+                        quin.inventory.remove(quin.inventory.contents().first { it.second.id == book.id }.first)
+                        taken.complete(world.groundObjs.take(quin, key))
+                    }
+                    assertTrue(taken.get(10, java.util.concurrent.TimeUnit.SECONDS), "the key taken")
+                    val saved = saves.read(SaveStore.saveKey("quin")!!)!!
+                    assertTrue("${LootKeys.KEY0}" in saved, "quin's save holds the key")
                 }
             }
         }

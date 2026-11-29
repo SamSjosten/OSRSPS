@@ -94,10 +94,10 @@ object LootKeys {
         give(world, to, toKeys, x, z, level, floor)
     }
 
-    /** Whether [obj] goes in [player]'s key rather than on the floor, by Skully's settings. */
+    /** Whether [obj] goes in [player]'s key rather than on the floor, by Skully's settings: his food setting covers potions too. */
     private fun inKey(world: World, player: Player, obj: InvObj): Boolean {
         val type = world.objTypes[obj.id] ?: ObjType(obj.id)
-        if (Skully.foodToFloor(world, player) && obj.id in world.foods.all) return false
+        if (Skully.foodToFloor(world, player) && (obj.id in world.foods.all || obj.id in world.potions.all)) return false
         if (Skully.valuablesToFloor(world, player) && world.itemPrices.deathValue(type) * obj.count >= Skully.threshold(world, player)) return false
         return true
     }
