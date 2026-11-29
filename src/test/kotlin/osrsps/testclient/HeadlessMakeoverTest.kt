@@ -203,11 +203,10 @@ class HeadlessMakeoverTest {
                 client.click(MakeoverScreen.SELECT, 0)
                 client.click(MakeoverScreen.BURGER_MENU_FRAME, MakeoverScreen.menuChild(MakeoverPage.FACIAL_HAIR.type))
                 client.awaitOpen(MakeoverPage.FACIAL_HAIR)
-                // The default jaw, kit 10, is the second facial hair style; the colour is the hair's, shared with the hair page.
-                // Awaited: the page type's varbit can arrive a packet before these two varps.
-                client.await("the second facial hair style in hair colour 29") {
-                    if (client.varp(MakeoverScreen.VARP_SELECTED) == 5 && client.varp(MakeoverScreen.VARP_COLOUR) == 29) Unit else null
-                }
+                // The default jaw, kit 10, is the second facial hair style. The page's varps can reach the client a moment
+                // after it sees the page open, so wait for it.
+                assertEquals(5, client.await("the facial hair page's selection") { client.varp(MakeoverScreen.VARP_SELECTED).takeIf { it == 5 } })
+                assertEquals(29, client.varp(MakeoverScreen.VARP_COLOUR), "the hair colour, shared with the hair page")
                 client.click(MakeoverScreen.ITEM_AREA, 0)
                 client.click(MakeoverScreen.SELECT_AND_CLOSE, 0)
                 client.awaitClosed()
