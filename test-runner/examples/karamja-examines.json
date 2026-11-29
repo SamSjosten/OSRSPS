@@ -1,0 +1,20 @@
+{
+ "name": "Karamja step K5.2: Examine (::keys on) on Sandy's desk in Brimhaven, a pineapple plant and the Hardwood Grove doors in Tai Bwo Wannai",
+ "account": "test",
+ "steps": [
+  {"step": "waitForLogin"},
+  {"step": "command", "text": "::keys on", "expectMessage": "Dialogue shows keys", "comment": "examines show their keys, whatever data/dialogue.txt holds"},
+  {"step": "command", "text": "::tele 2789 3175 0", "expectMessage": "Teleported to 2789, 3175, 0", "comment": "Sandy's office in Brimhaven"},
+  {"step": "waitTicks", "ticks": 3},
+  {"step": "locOption", "loc": "Sandy's Desk", "option": "Examine", "x": 2788, "y": 3174, "timeoutMs": 20000, "comment": "10805"},
+  {"step": "assertMessage", "contains": "[examine.loc_10805]", "timeoutMs": 20000},
+  {"step": "command", "text": "::tele 2756 3148 0", "expectMessage": "Teleported to 2756, 3148, 0", "comment": "the pineapple plants west of Brimhaven"},
+  {"step": "waitTicks", "ticks": 3},
+  {"step": "locOption", "loc": "Pineapple Plant", "option": "Examine", "x": 2755, "y": 3148, "timeoutMs": 20000, "comment": "1408"},
+  {"step": "assertMessage", "contains": "[examine.loc_1408]", "timeoutMs": 20000},
+  {"step": "command", "text": "::tele 2816 3083 0", "expectMessage": "Teleported to 2816, 3083, 0", "comment": "outside the Hardwood Grove, Tai Bwo Wannai"},
+  {"step": "waitTicks", "ticks": 3},
+  {"step": "locOption", "loc": "Hardwood Grove Doors", "option": "Examine", "x": 2817, "y": 3083, "timeoutMs": 20000, "comment": "9038"},
+  {"step": "assertMessage", "contains": "[examine.loc_9038]", "timeoutMs": 20000}
+ ]
+}

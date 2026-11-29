@@ -205,6 +205,18 @@ object FurnitureBuilds {
         // The study (step CON7a): its lectern space (poh_study_1, 3 by 3), globe space (_2, 3 by 3), crystal ball space
         // (_4), wall chart spaces (_5), telescope space (_6) and bookcase spaces (_7), its first, second and fourth to
         // seventh places.
+        // The chapel (step CON8): its icon space (poh_chapel_1), altar space (_2), lamp spaces (_3), window spaces
+        // (poh_chapelwindow_hotspot_rimmington, the house's location's), rug (_5_middle, _side, _corner), statue spaces
+        // (_6) and musical space (_7).
+        15269 to Hotspot(RoomType.CHAPEL, 0),
+        15270 to Hotspot(RoomType.CHAPEL, 1),
+        15271 to Hotspot(RoomType.CHAPEL, 2),
+        13730 to Hotspot(RoomType.CHAPEL, 3),
+        15272 to Hotspot(RoomType.CHAPEL, 4, MIDDLE),
+        15273 to Hotspot(RoomType.CHAPEL, 4, SIDE),
+        15274 to Hotspot(RoomType.CHAPEL, 4, CORNER),
+        15275 to Hotspot(RoomType.CHAPEL, 5),
+        15276 to Hotspot(RoomType.CHAPEL, 6),
         15420 to Hotspot(RoomType.STUDY, 0),
         15421 to Hotspot(RoomType.STUDY, 1),
         15422 to Hotspot(RoomType.STUDY, 3),
@@ -526,6 +538,44 @@ object FurnitureBuilds {
         5798 to Build(13640, 40),
         5799 to Build(13641, 500),
         5800 to Build(13639, 2000),
+        // The chapel (the pieces' Wiki pages' XP; altars, statues and windows as Saradomin's, [Chapel] turning them to the
+        // icon's god). Symbols and icons of Saradomin, Zamorak and Guthix, the icon of Bob (poh_icon_1 to _7).
+        5718 to Build(13172, 120),
+        5719 to Build(13173, 120),
+        5720 to Build(13174, 120),
+        5721 to Build(13175, 960),
+        5722 to Build(13176, 960),
+        5723 to Build(13177, 960),
+        5724 to Build(13178, 1160),
+        // Oak, teak, cloth-covered, mahogany, limestone, marble and gilded altars (poh_altar_saradomin_1 to _7).
+        5726 to Build(13179, 240),
+        5727 to Build(13182, 360),
+        5728 to Build(13185, 390),
+        5729 to Build(13188, 590),
+        5730 to Build(13191, 910),
+        5731 to Build(13194, 1030),
+        5732 to Build(13197, 2230),
+        // Steel torches, wooden torches, steel and gold candlesticks (poh_torch_2, _1, _3, _4), and the incense burners:
+        // oak, mahogany and marble (_5 to _7).
+        5733 to Build(13202, 40),
+        5734 to Build(13200, 58),
+        5735 to Build(13204, 124),
+        5736 to Build(13206, 46),
+        5737 to Build(13208, 280),
+        5738 to Build(13210, 600),
+        5739 to Build(13212, 1600),
+        // Shuttered, decorative and stained-glass windows (Rimmington's; the Wiki gives 228, 4 and 5 XP).
+        5740 to Build(13253, 228),
+        5741 to Build(13258, 4),
+        5742 to Build(13259, 5),
+        // Small, medium and large statues (poh_statue_monk, _angel, _saradomin).
+        5743 to Build(13271, 40),
+        5744 to Build(13272, 500),
+        5745 to Build(13273, 1500),
+        // Windchimes, bells and organ (poh_musical_thing_1 to _3).
+        5746 to Build(13214, 323),
+        5747 to Build(13215, 480),
+        5748 to Build(13216, 680),
         // The study (the pieces' Wiki pages' XP). Lecterns: oak, eagle, demon, teak eagle, teak demon, mahogany eagle,
         // mahogany demon (poh_lectern_1 to _7) and marble (_8).
         5769 to Build(13642, 60),
@@ -619,6 +669,13 @@ object FurnitureBuilds {
         (RoomType.PORTAL_CHAMBER to 4) to 5794..5796,
         (RoomType.PORTAL_CHAMBER to 5) to 5794..5796,
         (RoomType.PORTAL_CHAMBER to 6) to 5798..5800,
+        (RoomType.CHAPEL to 0) to 5718..5724,
+        (RoomType.CHAPEL to 1) to 5726..5732,
+        (RoomType.CHAPEL to 2) to 5733..5739,
+        (RoomType.CHAPEL to 3) to 5740..5742,
+        (RoomType.CHAPEL to 4) to 5524..5528,
+        (RoomType.CHAPEL to 5) to 5743..5745,
+        (RoomType.CHAPEL to 6) to 5746..5748,
         (RoomType.STUDY to 0) to 5769..5776,
         (RoomType.STUDY to 1) to 5777..5783,
         (RoomType.STUDY to 3) to 5784..5786,
@@ -645,8 +702,8 @@ object FurnitureBuilds {
     /** Whether [loc] is what one of the pieces [hotspot]'s place offers builds as on that hotspot. */
     fun buildsOn(hotspot: Int, built: Int): Boolean {
         if (built == NONE) return false
-        // A directed portal is its frame (step CON7c).
-        val loc = PortalDestinations.frame(built)
+        // A directed portal is its frame (step CON7c); a god's altar, statue or window is Saradomin's (CON8).
+        val loc = Chapel.canonical(PortalDestinations.frame(built))
         val spot = HOTSPOTS[hotspot] ?: return false
         val rows = PLACES[spot.room to spot.index] ?: return false
         return rows.any { row -> BUILDS[row]?.locFor(spot.variant) == loc }
@@ -674,7 +731,7 @@ object FurnitureBuilds {
         if (ids.none { it in built }) return null
         return PLACES[spot.room to spot.index]?.firstOrNull { row ->
             val build = BUILDS[row] ?: return@firstOrNull false
-            ids.all { id -> PortalDestinations.frame(built[id] ?: NONE) == build.locFor(HOTSPOTS.getValue(id).variant) }
+            ids.all { id -> Chapel.canonical(PortalDestinations.frame(built[id] ?: NONE)) == build.locFor(HOTSPOTS.getValue(id).variant) }
         }
     }
 
@@ -704,7 +761,7 @@ object FurnitureBuilds {
     }
 
     /** Every built loc type, each with Remove as its op 5. */
-    val BUILT_LOCS: Set<Int> get() = BUILDS.values.flatMapTo(HashSet()) { it.variants.values + it.loc } + PortalDestinations.DIRECTED - NONE
+    val BUILT_LOCS: Set<Int> get() = BUILDS.values.flatMapTo(HashSet()) { it.variants.values + it.loc } + PortalDestinations.DIRECTED + Chapel.THEMED_LOCS - NONE
 
     /** Hotspots and what is built on them: the house's locs that need handlers in its instance. */
     val INSTANCE_LOCS: Set<Int> get() = HOTSPOTS.keys + BUILT_LOCS
@@ -847,6 +904,8 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         // window its curtains.
         fill(room, hotspot.id, build)
         redraw(house, room, hotspot.id)
+        // A chapel's altar, statues and windows follow its icon (CON8).
+        for (themed in Chapel.retheme(room)) redraw(house, room, themed)
         // The balance beam's rails would fence in anyone on its row (round 63, R63A-1).
         if (piece.row == FurnitureBuilds.BALANCE_BEAM) world.combatRoom.offBeam(house, room)
         logger.info { "${player.username} built ${piece.name} on hotspot ${hotspot.id} for ${build.xp} XP" }
@@ -894,6 +953,7 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         if (loc.id in CombatRoom.BEAMS) world.combatRoom.offBeam(house, room)
         for (id in FurnitureBuilds.siblings(hotspot.id, room.type)) room.built.remove(id)
         redraw(house, room, hotspot.id)
+        for (themed in Chapel.retheme(room)) redraw(house, room, themed)
         logger.info { "${player.username} removed furniture ${loc.id} from hotspot ${hotspot.id}" }
     }
 
