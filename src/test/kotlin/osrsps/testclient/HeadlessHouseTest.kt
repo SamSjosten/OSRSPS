@@ -1418,7 +1418,8 @@ class HeadlessHouseTest {
                 // A right letter fills every blank it matches, and its button goes.
                 client.ifButton(Hangman.WINDOW, 0, 1)
                 client.await("the A's") { client.text(Hangman.WINDOW, Hangman.WORD)?.takeIf { it == "_A___A_" } }
-                assertEquals(true, client.hidden(Hangman.WINDOW, 0))
+                // The hide can come a packet after the text: waited for, not read at once (it failed once on CI, #1114).
+                client.await("the A button hidden") { if (client.hidden(Hangman.WINDOW, 0) == true) Unit else null }
 
                 // A wrong one adds a piece: the next stage of the mannequin.
                 client.ifButton(Hangman.WINDOW, 1, 1)
