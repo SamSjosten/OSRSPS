@@ -1,0 +1,255 @@
+{
+ "name": "Construction step CON6i: the Treasure hunt built in a games room (800 XP) gives a treasure stone on Activate and hides the fairy (on the script's tile with ::treasurehunt here), and feeling the stone on her tile finds her and takes the stone back (::keys on)",
+ "account": "test",
+ "steps": [
+  {
+   "step": "waitForLogin"
+  },
+  {
+   "step": "command",
+   "text": "::keys on",
+   "expectMessage": "Dialogue shows keys"
+  },
+  {
+   "step": "command",
+   "text": "::scenario construction",
+   "expectMessage": "Started scenario construction.",
+   "comment": "beside the estate agent with 1,000 coins and no house; ::reset at the end takes the house away again"
+  },
+  {
+   "step": "npcOption",
+   "npc": "Estate agent",
+   "option": "Talk-to"
+  },
+  {
+   "step": "assertDialogue",
+   "contains": "[estate_agent.greeting]"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "chooseOption",
+   "text": "[estate_agent.how_get]"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "chooseOption",
+   "text": "[estate_agent.yes_please]"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "assertDialogue",
+   "contains": "[estate_agent.sold_book]"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "assertInventory",
+   "item": "Construction guide",
+   "count": 1
+  },
+  {
+   "step": "command",
+   "text": "::setlevel construction 49",
+   "expectMessage": "49",
+   "comment": "the games room needs 30, the Treasure hunt 49"
+  },
+  {
+   "step": "command",
+   "text": "::item 995 25000",
+   "expectMessage": "25,000",
+   "comment": "the games room's price"
+  },
+  {
+   "step": "command",
+   "text": "::tele 2953 3224 0",
+   "expectMessage": "Teleported to 2953, 3224, 0"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 3
+  },
+  {
+   "step": "locOption",
+   "locId": 15478,
+   "option": "Build mode"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 4,
+   "comment": "the house is a new instance: the region redraws"
+  },
+  {
+   "step": "assertVarbit",
+   "id": 2176,
+   "value": 1,
+   "comment": "poh_building_mode on"
+  },
+  {
+   "step": "locOption",
+   "locId": 15313,
+   "option": "Build",
+   "comment": "the nearest door hotspot to where entering puts you: the garden's south doorway, onto the yard"
+  },
+  {
+   "step": "assertInterface",
+   "interfaceId": 212,
+   "timeoutMs": 10000,
+   "comment": "poh_add_room"
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 212,
+   "component": 15,
+   "comment": "the games room's button"
+  },
+  {
+   "step": "chooseOption",
+   "text": "[construction.build_room]",
+   "comment": "the ghost first faces a door north, onto the garden"
+  },
+  {
+   "step": "assertNoDialogue"
+  },
+  {
+   "step": "command",
+   "text": "::item 8780 8",
+   "expectMessage": "Teak plank",
+   "comment": "the Treasure hunt's 8"
+  },
+  {
+   "step": "command",
+   "text": "::item 2353 4",
+   "expectMessage": "Steel bar",
+   "comment": "and its 4 steel bars"
+  },
+  {
+   "step": "command",
+   "text": "::item 2347 1",
+   "expectMessage": "Hammer"
+  },
+  {
+   "step": "command",
+   "text": "::item 8794 1",
+   "expectMessage": "Saw"
+  },
+  {
+   "step": "locOption",
+   "locId": 15342,
+   "option": "Build",
+   "comment": "the game space (poh_games_room_2)"
+  },
+  {
+   "step": "assertInterface",
+   "interfaceId": 458,
+   "timeoutMs": 10000
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 458,
+   "component": 5,
+   "comment": "slot 2, after Jacky Jester: the Treasure Hunt fairy house"
+  },
+  {
+   "step": "assertStat",
+   "skill": "Construction",
+   "xp": 92521,
+   "timeoutMs": 5000,
+   "comment": "level 49's XP (91,721) and the Treasure hunt's 800"
+  },
+  {
+   "step": "assertInventory",
+   "item": "Teak plank",
+   "count": 0
+  },
+  {
+   "step": "command",
+   "text": "::treasurehunt here",
+   "expectMessage": "where you stand",
+   "comment": "the fairy hides on the tile the script activates from, so it can find her"
+  },
+  {
+   "step": "locOption",
+   "locId": 13379,
+   "option": "Activate",
+   "comment": "the fairy gives a treasure stone and hides; the house opens"
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_treasure_hunt.stone]",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "assertInventory",
+   "item": "Treasure stone",
+   "count": 1
+  },
+  {
+   "step": "itemOption",
+   "item": "Treasure stone",
+   "option": "Feel",
+   "comment": "felt on her tile: she shows"
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_treasure_hunt.found name=",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "assertInventory",
+   "item": "Treasure stone",
+   "count": 0,
+   "comment": "the stones are taken back"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 2
+  },
+  {
+   "step": "locOption",
+   "locId": 13379,
+   "option": "Activate",
+   "comment": "the house closed again: a new hunt starts"
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_treasure_hunt.stone]",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "itemOption",
+   "item": "Treasure stone",
+   "option": "Feel"
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_treasure_hunt.found name=",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "command",
+   "text": "::treasurehunt",
+   "expectMessage": "anywhere again"
+  },
+  {
+   "step": "command",
+   "text": "::reset",
+   "expectMessage": "Back to how you were"
+  }
+ ]
+}
