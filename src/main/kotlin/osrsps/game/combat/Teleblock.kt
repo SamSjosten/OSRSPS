@@ -3,6 +3,7 @@ package osrsps.game.combat
 import osrsps.game.Player
 import osrsps.game.Wilderness
 import osrsps.game.bank.setVarbitIfKnown
+import osrsps.game.content.BountyHunterLines
 import osrsps.game.content.ChampionsChallenge
 import osrsps.game.content.HomeTeleportLines
 import osrsps.game.content.LarxusLines
@@ -35,7 +36,8 @@ object Teleblock {
 
     /**
      * The lines refusing any teleport of [player], standing at Wilderness level [level], or empty when they may: every
-     * teleport stops above level 20 Wilderness ([Wilderness.TELEPORT_LIMIT]), and all of them while Tele Blocked.
+     * teleport stops above level 20 Wilderness ([Wilderness.TELEPORT_LIMIT]) and anywhere in Daimon's Crater
+     * ([Wilderness.inCrater], Bounty Hunter step N5), and all of them while Tele Blocked.
      * Guessed: the level is told first when both hold. A teleport that works deeper (dragonstone jewellery's, to level
      * 30) passes its own [limit] and the [tooDeep] lines that go with it. None leaves the Champions' Guild's basement,
      * where Larxus points to the ladder ([ChampionsChallenge.inBasement]).
@@ -46,6 +48,7 @@ object Teleblock {
         limit: Int = Wilderness.TELEPORT_LIMIT,
         tooDeep: List<Line> = listOf(HomeTeleportLines.WILDERNESS, HomeTeleportLines.WILDERNESS_2),
     ): List<Line> = when {
+        Wilderness.inCrater(player.x, player.z) -> listOf(BountyHunterLines.NO_TELEPORT)
         level > limit -> tooDeep
         ChampionsChallenge.inBasement(player.x, player.z, player.level) -> listOf(LarxusLines.LADDER)
         osrsps.game.content.randomevents.Pillory.held(player) -> listOf(osrsps.game.content.randomevents.PilloryGuardLines.NO_TELEPORT)

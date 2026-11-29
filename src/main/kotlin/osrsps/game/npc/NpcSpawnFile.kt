@@ -93,6 +93,7 @@ object NpcSpawnFile {
         "wilderness-south.json",
         "hunter-shops.json",
         "ferox-enclave.json",
+        "daimons-crater.json",
         "wilderness-11-20.json",
         "wilderness-21-35.json",
         "wilderness-36-48.json",
