@@ -1316,7 +1316,13 @@ class HeadlessHouseTest {
                 val (fx, fz) = server.onTick { server.world.treasureHunt.fairyAt(wren) }!!
                 assertTrue(server.onTick { server.world.canStand(fx, fz, House.GROUND) && server.world.houses.houseAt(fx, fz) != null })
 
-                // Felt where it was given: no nearer or further, unless she is close.
+                // Felt where it was given: no nearer or further, unless she is close. She may hide on the player's own tile
+                // (the pick is random), so they step off it first (Codex review on #1084).
+                if (server.onTick { wren.x == fx && wren.z == fz }) {
+                    val (sx, sz) = server.onTick { listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1).map { (dx, dz) -> fx + dx to fz + dz }.first { (x, z) -> server.world.canStand(x, z, House.GROUND) } }
+                    client.walk(sx, sz)
+                    client.await("off her tile") { if (server.onTick { wren.x == sx && wren.z == sz }) Unit else null }
+                }
                 val (px, pz) = server.onTick { wren.x to wren.z }
                 fun distance(x: Int, z: Int) = maxOf(kotlin.math.abs(x - fx), kotlin.math.abs(z - fz))
                 feel()
@@ -1337,6 +1343,21 @@ class HeadlessHouseTest {
                 client.await("a stone") { if (client.count(TreasureHunt.STONE) == 1) Unit else null }
                 feel()
                 client.await("no hunt") { client.messages().firstOrNull { it.text == "[construction_treasure_hunt.no_hunt]" } }
+
+                // A full backpack and no stone: no hunt, and the game stays shut. With room, it starts.
+                server.onTick {
+                    wren.inventory.clear()
+                    repeat(28) { wren.inventory.add(server.world.objTypes[OAK_PLANK]!!, 1) }
+                }
+                client.walk(at.x, at.z)
+                client.await("back by the game") { if (server.onTick { wren.x == at.x && wren.z == at.z && wren.inventory.count(OAK_PLANK) == 28L }) Unit else null }
+                client.locOp(TreasureHunt.GAME, at.x + 1, at.z, TreasureHunt.ACTIVATE)
+                client.await("no room") { client.messages().firstOrNull { it.text == "[construction_treasure_hunt.no_space]" } }
+                assertTrue(server.onTick { server.world.locs.exists(game) && server.world.treasureHunt.fairyAt(wren) == null })
+                server.onTick { wren.inventory.remove(0) }
+                client.locOp(TreasureHunt.GAME, at.x + 1, at.z, TreasureHunt.ACTIVATE)
+                client.await("a stone at last") { if (client.count(TreasureHunt.STONE) == 1) Unit else null }
+                client.await("the house open again") { if (client.shown(TreasureHunt.OPEN, at.x + 1, at.z)) Unit else null }
             }
         }
     }
