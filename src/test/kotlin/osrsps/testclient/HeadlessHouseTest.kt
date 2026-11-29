@@ -25,6 +25,7 @@ import osrsps.game.look.MakeoverPage
 import osrsps.game.look.MakeoverScreen
 import osrsps.game.skill.construction.Bedroom
 import osrsps.game.skill.construction.Chapel
+import osrsps.game.skill.construction.ConstructionLines
 import osrsps.game.skill.construction.ServantJobs
 import osrsps.game.skill.construction.ServantServing
 import osrsps.game.skill.construction.Servants
@@ -38,6 +39,9 @@ import osrsps.game.skill.construction.PrizeChest
 import osrsps.game.skill.construction.SuperiorGarden
 import osrsps.game.skill.construction.SuperiorGardenLines
 import osrsps.game.combat.Spells
+import osrsps.game.content.CatLines
+import osrsps.game.content.Cats
+import osrsps.game.content.CustomVars
 import osrsps.game.content.Emotes
 import osrsps.game.combat.PvpInteraction
 import osrsps.game.VarTypes
@@ -105,6 +109,8 @@ class HeadlessHouseTest {
         NpcType(id, "Elemental balance", ops = listOf(null, "Banish", null, null, null), internalName = "poh_elemental_balance_1$look")
     }
     private val cook = NpcType(Servants.Servant.COOK.npc, "Cook", ops = listOf("Talk-to", null, null, null, null), internalName = "poh_servant_cook_woman")
+    /** A kitten, as HeadlessCatsTest has it, for the menagerie's feeder. */
+    private val kitten = NpcType(KITTEN_NPC, "Kitten", ops = listOf("Pick-up", null, "Talk-to", "Chase", "Interact"), internalName = "kittenpet1")
     private val rick = NpcType(Servants.Servant.RICK.npc, "Rick", ops = listOf("Talk-to", null, null, null, null), internalName = "poh_servant_dogsbody")
     private val demonButler = NpcType(Servants.Servant.DEMON_BUTLER.npc, "Demon butler", ops = listOf("Talk-to", null, null, null, null), internalName = "poh_servant_demon")
     private val treasureFairy = NpcType(TreasureHunt.FAIRY, "Treasure fairy", internalName = "poh_treasure_hunt_fairy")
@@ -139,6 +145,13 @@ class HeadlessHouseTest {
         hotspot(FORMAL_CENTREPIECE, "Centrepiece space"), hotspot(HEDGE_END_SPACE, "Hedging"), hotspot(SMALL_FLOWER_SPACE, "Small plant"),
         built(GAZEBO, "Gazebo"), built(THORNY_HEDGE_END, "Thorny hedge"), built(SMALL_SUNFLOWER, "Sunflower"),
         hotspot(POOL_SPACE, "Pool space", 2), hotspot(THEME_FEATURE_SPACE, "Theme space", 2),
+        hotspot(PET_HOUSE_SPACE, "Pet house space"), hotspot(HABITAT_FEATURE_SPACE, "Habitat space"), hotspot(HABITAT_MIDDLE_SPACE, "Habitat space"),
+        hotspot(HABITAT_SIDE_SPACE, "Habitat space"), hotspot(HABITAT_CORNER_SPACE, "Habitat space"), hotspot(FurnitureBuilds.PET_FEEDER_SPACE, "Pet feeder space"),
+        hotspot(ARENA_SPACE, "Arena space"), hotspot(SCRATCHING_POST_SPACE, "Scratching post space"), hotspot(PET_LIST_SPACE, "Pet list space"),
+        built(OAK_SCRATCHING_POST, "Oak scratching post"), built(PET_LIST, "Pet list"), hotspot(ARENA_MAT_SPACE, "Arena space"), built(SIMPLE_ARENA, "Simple arena"), built(ARENA_MAT, "Arena"),
+        LocType(OAK_PET_HOUSE, "Oak house", ops = listOf("View", null, null, "Upgrade", "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(OAK_PET_HOUSE + 1, "Teak house", ops = listOf("View", null, null, "Upgrade", "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        built(GRASSLAND, "Grassland"), built(GRASSLAND + 6, "Grassland"), built(GRASSLAND + 12, "Grassland"), built(STUMP, "Tree stump"), built(OAK_FEEDER, "Oak feeder"),
         LocType(THEME_EDGE_SPACE, "Theme space", collision = LocCollisionType(width = 1, length = 1, interactType = 0)),
         LocType(THEME_OUTER_SPACE, "Theme space", collision = LocCollisionType(width = 1, length = 1, interactType = 0)),
         LocType(THEME_PATH_CORNER_SPACE, "Theme space", collision = LocCollisionType(width = 1, length = 1, interactType = 0)),
@@ -290,6 +303,7 @@ class HeadlessHouseTest {
         objs[BAGGED_DEAD_TREE] = ObjType(BAGGED_DEAD_TREE, "Bagged dead tree")
         objs[BAGGED_PLANT_1] = ObjType(BAGGED_PLANT_1, "Bagged plant 1")
         objs[WATERING_CAN_8] = ObjType(WATERING_CAN_8, "Watering can(8)")
+        objs[KITTEN_OBJ] = ObjType(KITTEN_OBJ, "Pet kitten")
         objs[osrsps.game.content.LumbridgeSwamp.DRAMEN_STAFF] = ObjType(osrsps.game.content.LumbridgeSwamp.DRAMEN_STAFF, "Dramen staff", iops = listOf(null, "Wield", null, null, "Drop"), wearpos1 = WearPos.WEAPON, internalName = "dramen_staff")
         objs[KNIFE] = ObjType(KNIFE, "Knife")
         objs[BONES] = ObjType(BONES, "Bones", iops = listOf("Bury", null, null, null, "Drop"), certlink = NOTED_BONES, category = ServantJobs.BONES_CATEGORY)
@@ -322,9 +336,11 @@ class HeadlessHouseTest {
         val costume = RoomType.COSTUME_ROOM
         val formal = RoomType.FORMAL_GARDEN
         val superior = RoomType.SUPERIOR_GARDEN
+        val menagerie = RoomType.MENAGERIE_OUTDOORS
+        val indoors = RoomType.MENAGERIE_INDOORS
         val chapel = RoomType.CHAPEL
         val bedroom = RoomType.BEDROOM
-        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, NpcType(osrsps.game.content.SpiritTrees.SMALL_HEAD, "Spirit tree"), rick, demonButler, cook, *spheres.toTypedArray())
+        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, NpcType(osrsps.game.content.SpiritTrees.SMALL_HEAD, "Spirit tree"), rick, kitten, demonButler, cook, *spheres.toTypedArray())
         World(
             crcs,
             CollisionMap().apply {
@@ -398,6 +414,23 @@ class HeadlessHouseTest {
                 add(ZoneLoc(THEME_OUTER_SPACE, LocShape.GROUND_DECOR, 2, superior.templateX, superior.templateZ, 0))
                 add(ZoneLoc(THEME_EDGE_SPACE, LocShape.GROUND_DECOR, 3, superior.templateX, superior.templateZ + 2, 0))
                 add(ZoneLoc(THEME_PATH_CORNER_SPACE, LocShape.GROUND_DECOR, 0, superior.templateX + 1, superior.templateZ + 1, 0))
+                // An outdoor menagerie's pet house, habitat (its feature, a middle, a side and a corner) and feeder spaces.
+                add(ZoneLoc(PET_HOUSE_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, menagerie.templateX + 4, menagerie.templateZ + 4, 0))
+                add(ZoneLoc(HABITAT_FEATURE_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, menagerie.templateX + 4, menagerie.templateZ + 1, 0))
+                add(ZoneLoc(HABITAT_MIDDLE_SPACE, LocShape.GROUND_DECOR, 0, menagerie.templateX + 1, menagerie.templateZ + 1, 0))
+                add(ZoneLoc(HABITAT_SIDE_SPACE, LocShape.GROUND_DECOR, 3, menagerie.templateX, menagerie.templateZ + 1, 0))
+                add(ZoneLoc(HABITAT_CORNER_SPACE, LocShape.GROUND_DECOR, 3, menagerie.templateX, menagerie.templateZ, 0))
+                add(ZoneLoc(FurnitureBuilds.PET_FEEDER_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, menagerie.templateX, menagerie.templateZ + 6, 0))
+                // The arena's space and its mat's, apart (made up).
+                add(ZoneLoc(ARENA_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, menagerie.templateX + 6, menagerie.templateZ + 6, 0))
+                add(ZoneLoc(ARENA_MAT_SPACE, LocShape.GROUND_DECOR, 0, menagerie.templateX + 6, menagerie.templateZ + 3, 0))
+                // The scratching post's and pet list's spaces (made up).
+                add(ZoneLoc(SCRATCHING_POST_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, menagerie.templateX + 2, menagerie.templateZ + 6, 0))
+                add(ZoneLoc(PET_LIST_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, menagerie.templateX + 6, menagerie.templateZ, 0))
+                // Both menageries' doors all round, and the indoor one's pet house space where the outdoor one has it.
+                doors(menagerie.templateX, menagerie.templateZ, listOf(0, 1, 2, 3)).forEach(::add)
+                doors(indoors.templateX, indoors.templateZ, listOf(0, 1, 2, 3)).forEach(::add)
+                add(ZoneLoc(PET_HOUSE_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, indoors.templateX + 4, indoors.templateZ + 4, 0))
                 // A costume room's treasure chest space, one tile.
                 add(ZoneLoc(CHEST_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, costume.templateX + 4, costume.templateZ + 4, 0))
                 // A chapel's icon, altar and statue spaces, one tile each in a row.
@@ -451,6 +484,7 @@ class HeadlessHouseTest {
                     RoomType.BEDROOM.id to listOf(beds),
                     RoomType.FORMAL_GARDEN.id to listOf(gazebos, emptyList(), hedges, emptyList(), emptyList(), sunflowers),
                     RoomType.SUPERIOR_GARDEN.id to listOf(emptyList(), emptyList(), pools, themes),
+                    RoomType.MENAGERIE_OUTDOORS.id to listOf(petHouses, emptyList(), habitats, scratchingPosts, arenas, petLists, feeders),
                 ),
             ),
             // The treasure chest's first three lists, a set of one item each (the cache's hold reward sets).
@@ -515,6 +549,16 @@ class HeadlessHouseTest {
         FurnitureOption(5977, "Restoration pool", 20639, listOf(OAK_PLANK to 2), level = 65),
         FurnitureOption(5978, "Revitalisation pool", 20640, listOf(TEAK_PLANK to 2), level = 70, upgradeFrom = 1),
     )
+    /** The menagerie's first two pet houses (each an upgrade, as the cache has them), grassland habitat and oak feeder (materials made up). */
+    private val petHouses = listOf(
+        FurnitureOption(5949, "Oak house", 12704, listOf(OAK_PLANK to 1), level = 37, upgradeFrom = 1),
+        FurnitureOption(5950, "Teak house", 12705, listOf(TEAK_PLANK to 1), level = 48, upgradeFrom = 1),
+    )
+    private val habitats = listOf(FurnitureOption(5965, "Grassland habitat", 12710, listOf(MAHOGANY_PLANK to 1), level = 37))
+    private val scratchingPosts = listOf(FurnitureOption(5955, "Oak scratching post", 12713, listOf(OAK_PLANK to 1), level = 37))
+    private val petLists = listOf(FurnitureOption(5961, "Pet list", 12715, listOf(OAK_PLANK to 1), level = 37))
+    private val arenas = listOf(FurnitureOption(5958, "Simple arena", 12714, listOf(OAK_PLANK to 1), level = 37))
+    private val feeders = listOf(FurnitureOption(5962, "Oak feeder", 12722, listOf(OAK_PLANK to 1), level = 37))
     private val themes = listOf(FurnitureOption(5982, "Zen theme", 20644, listOf(MAHOGANY_PLANK to 2), level = 65))
     private val trees = listOf(FurnitureOption(DEAD_TREE_ROW, "Tree", 8173, listOf(BAGGED_DEAD_TREE to 1), level = 5))
     private val smallPlants = listOf(FurnitureOption(PLANT_ROW, "Plant", 8180, listOf(BAGGED_PLANT_1 to 1), level = 1))
@@ -2599,6 +2643,174 @@ class HeadlessHouseTest {
         }
     }
 
+
+    @Test
+    fun `a menagerie's pet house is built and upgraded, its habitat covers the ground all round with a stump, and its feeder counts for the house`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("mira").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("mira")!!
+                val mx = House.STARTER_X + 1
+                val mz = House.STARTER_Z
+                server.onTick { player.house!!.rooms += HouseRoom(RoomType.MENAGERIE_OUTDOORS, mx, mz) }
+                client.command("setlevel construction 48")
+                for ((obj, count) in listOf(OAK_PLANK to 2, TEAK_PLANK to 1, MAHOGANY_PLANK to 1, HAMMER to 1, SAW to 1, WATERING_CAN_8 to 1)) client.command("item $obj $count")
+                client.await("the materials") { if (client.count(MAHOGANY_PLANK) == 1 && client.count(WATERING_CAN_8) == 1) Unit else null }
+                val xp = client.await("level 48") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.level == 48 } }.xp
+                val at = client.goIn(House.BUILD_MODE)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val rx = instance.baseX + (mx shl 3)
+                val rz = instance.baseZ + (mz shl 3)
+                fun pick(loc: Int, x: Int, z: Int, op: Int) {
+                    client.locOp(loc, x, z, op)
+                    client.await("the creation menu on $loc") { if (Furniture.MENU in client.openInterfaces()) Unit else null }
+                    client.resumePause(Furniture.MENU, Furniture.MENU_CONTENTS, 1)
+                }
+
+                pick(PET_HOUSE_SPACE, rx + 4, rz + 4, House.BUILD)
+                client.await("the oak house") { if (client.shown(OAK_PET_HOUSE, rx + 4, rz + 4)) Unit else null }
+                pick(OAK_PET_HOUSE, rx + 4, rz + 4, Furniture.UPGRADE)
+                client.await("the teak house") { if (client.shown(OAK_PET_HOUSE + 1, rx + 4, rz + 4)) Unit else null }
+                client.await("both houses' XP") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.xp == xp + 240 + 360 } }
+
+                pick(HABITAT_MIDDLE_SPACE, rx + 1, rz + 1, House.BUILD)
+                client.await("the grassland") { if (client.shown(GRASSLAND, rx + 1, rz + 1)) Unit else null }
+                assertNotNull(server.world.locs.find(STUMP, rx + 4, rz + 1, at.level), "the stump on the feature space")
+                assertNotNull(server.world.locs.find(GRASSLAND + 12, rx, rz, at.level), "the grass's corner")
+
+                assertTrue(!server.world.houses.feederFor(player))
+                pick(FurnitureBuilds.PET_FEEDER_SPACE, rx, rz + 6, House.BUILD)
+                client.await("the feeder") { if (client.shown(OAK_FEEDER, rx, rz + 6)) Unit else null }
+                client.await("all the XP") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.xp == xp + 240 + 360 + 37 + 182 } }
+                assertTrue(server.world.houses.feederFor(player))
+                val room = player.house!!.rooms.first { it.type == RoomType.MENAGERIE_OUTDOORS }
+                assertEquals(
+                    mapOf(
+                        PET_HOUSE_SPACE to OAK_PET_HOUSE + 1, HABITAT_MIDDLE_SPACE to GRASSLAND, HABITAT_FEATURE_SPACE to STUMP, HABITAT_SIDE_SPACE to GRASSLAND + 6,
+                        HABITAT_CORNER_SPACE to GRASSLAND + 12, FurnitureBuilds.PET_FEEDER_SPACE to OAK_FEEDER,
+                    ),
+                    room.built.toMap(),
+                )
+                // An indoor menagerie takes the same pieces, as its save does.
+                val saves = osrsps.game.skill.construction.HouseSaves
+                val copy = saves.fromJson(saves.toJson(player.house!!))
+                copy.rooms.removeAll { it.type == RoomType.MENAGERIE_OUTDOORS }
+                copy.rooms += HouseRoom(RoomType.MENAGERIE_INDOORS, mx, mz).also { it.built[PET_HOUSE_SPACE] = OAK_PET_HOUSE + 1 }
+                assertEquals(mapOf(PET_HOUSE_SPACE to OAK_PET_HOUSE + 1), saves.fromJson(saves.toJson(copy)).rooms.first { it.type == RoomType.MENAGERIE_INDOORS }.built.toMap())
+
+                // The simple arena: its ring and the mat in it, one build and one removal (Codex review on #1114).
+                client.command("item $OAK_PLANK 1")
+                client.await("the plank") { if (client.count(OAK_PLANK) == 1) Unit else null }
+                val before = client.stat(Skill.CONSTRUCTION.id)!!.xp
+                pick(ARENA_SPACE, rx + 6, rz + 6, House.BUILD)
+                client.await("the ring") { if (client.shown(SIMPLE_ARENA, rx + 6, rz + 6)) Unit else null }
+                client.await("the mat") { if (client.shown(ARENA_MAT, rx + 6, rz + 3)) Unit else null }
+                client.await("the arena's XP") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.xp == before + 139 } }
+                assertEquals(0, client.count(OAK_PLANK))
+                assertEquals(SIMPLE_ARENA to ARENA_MAT, room.built[ARENA_SPACE] to room.built[ARENA_MAT_SPACE])
+                client.locOp(SIMPLE_ARENA, rx + 6, rz + 6, Furniture.REMOVE)
+                client.menu("construction.remove_furniture_yes", "construction.remove_furniture_no")
+                client.chooseOption(1)
+                client.await("both spaces back") { if (client.shown(ARENA_SPACE, rx + 6, rz + 6) && client.shown(ARENA_MAT_SPACE, rx + 6, rz + 3)) Unit else null }
+                assertTrue(ARENA_SPACE !in room.built && ARENA_MAT_SPACE !in room.built, "both gone from the save")
+
+                // The oak scratching post and the pet list: built for their XP and saved, then removed (Codex review on #1114).
+                fun buildAndRemove(space: Int, piece: Int, px: Int, pz: Int, gain: Int) {
+                    client.command("item $OAK_PLANK 1")
+                    client.await("the plank for $piece") { if (client.count(OAK_PLANK) == 1) Unit else null }
+                    val was = client.stat(Skill.CONSTRUCTION.id)!!.xp
+                    pick(space, px, pz, House.BUILD)
+                    client.await("$piece built") { if (client.shown(piece, px, pz)) Unit else null }
+                    client.await("$piece's XP") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.xp == was + gain } }
+                    assertEquals(0, client.count(OAK_PLANK))
+                    assertEquals(piece, room.built[space])
+                    client.locOp(piece, px, pz, Furniture.REMOVE)
+                    client.menu("construction.remove_furniture_yes", "construction.remove_furniture_no")
+                    client.chooseOption(1)
+                    client.await("$space back") { if (client.shown(space, px, pz)) Unit else null }
+                    assertTrue(space !in room.built, "$piece gone from the save")
+                }
+                buildAndRemove(SCRATCHING_POST_SPACE, OAK_SCRATCHING_POST, rx + 2, rz + 6, 124)
+                buildAndRemove(PET_LIST_SPACE, PET_LIST, rx + 6, rz, 198)
+
+                // A kitten following here, two ticks off both warnings: the feeder feeds and fusses it at them, with no
+                // warning given (Codex review on #1114).
+                val cats = server.world.cats
+                client.command("item $KITTEN_OBJ 1")
+                val kittenSlot = client.await("the kitten") { client.slotOf(KITTEN_OBJ).takeIf { it >= 0 } }
+                client.ifButton(InventoryTab.INTERFACE, InventoryTab.ITEMS, DROP_BUTTON_OP, kittenSlot, KITTEN_OBJ)
+                client.await("the kitten out") { cats.follower(player) }
+                fun nearlyNeedy() = client.command("varp ${CustomVars.CAT_CARE} ${(1 shl 30) or (Cats.HUNGRY_AT + 2) or ((Cats.ATTENTION_AT + 2) shl 12)}")
+                nearlyNeedy()
+                client.await("fed and fussed") { if (cats.hungerLeft(player) > Cats.HUNGER_TICKS - 10 && cats.attentionLeft(player) > Cats.WOOL_TICKS - 10) Unit else null }
+                assertTrue(client.messages().none { it.text.contains("[${CatLines.HUNGRY.key}]") || it.text.contains("[${CatLines.ATTENTION.key}]") }, "no warning")
+
+                // Out of the house it warns, and its care runs on down.
+                client.command("tele $AGENT_X $AGENT_Z 0")
+                client.await("out of the house") { if (server.world.houses.houseAt(player.x, player.z) == null && player.x == AGENT_X) Unit else null }
+                nearlyNeedy()
+                client.await("the hunger warning") { client.messages().firstOrNull { it.text.contains("[${CatLines.HUNGRY.key}]") } }
+                client.await("the attention warning") { client.messages().firstOrNull { it.text.contains("[${CatLines.ATTENTION.key}]") } }
+                assertTrue(cats.hungerLeft(player) <= Cats.HUNGRY_AT && cats.attentionLeft(player) <= Cats.ATTENTION_AT, "not fed")
+            }
+        }
+    }
+
+
+    @Test
+    fun `the other menagerie built on a doorway moves the one there is, with its pet house, for nothing, in a full house`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("nell").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("nell")!!
+                // The indoor menagerie north of the parlour, its teak pet house built; no coins at all. Level 37's 26 rooms
+                // all built (parlours east, three of them upstairs), and the menagerie as far north as the house's five
+                // cells go: a move south of the garden fits only once it has left (Codex review on #1114).
+                val mx = House.STARTER_X
+                val mz = House.STARTER_Z + 4
+                server.onTick {
+                    val rooms = player.house!!.rooms
+                    rooms += HouseRoom(RoomType.MENAGERIE_INDOORS, mx, mz).also { it.built[PET_HOUSE_SPACE] = OAK_PET_HOUSE + 1 }
+                    for (x in House.STARTER_X + 1..House.STARTER_X + 4) for (z in House.STARTER_Z - 1..House.STARTER_Z + 3) rooms += HouseRoom(RoomType.PARLOUR, x, z)
+                    for (x in House.STARTER_X + 1..House.STARTER_X + 3) rooms += HouseRoom(RoomType.PARLOUR, x, House.STARTER_Z - 1, House.UPPER)
+                }
+                assertEquals(House.maxRooms(37), server.onTick { player.house!!.rooms.size })
+                client.command("setlevel construction 37")
+                client.await("level 37") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.level == 37 } }
+                val at = client.goIn(House.BUILD_MODE)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val gx = instance.baseX + (House.STARTER_X shl 3)
+                val gz = instance.baseZ + (House.STARTER_Z shl 3)
+                fun pickOutdoors(doorX: Int, doorZ: Int) {
+                    client.locOp(House.DOOR_HOTSPOT_LEFT, doorX, doorZ, House.BUILD)
+                    client.await("the add-room menu") { if (House.ADD_ROOM in client.openInterfaces()) Unit else null }
+                    client.resumePause(House.ADD_ROOM, House.ADD_ROOM_LIST, RoomType.MENAGERIE_OUTDOORS.id)
+                }
+
+                // Not through the menagerie's own doorway: the moved room would join nothing.
+                pickOutdoors(gx + 7, gz + (4 shl 3) + 3)
+                client.await("the refusal") { client.messages().firstOrNull { it.text == "[${ConstructionLines.ROOM_ONE_MENAGERIE.key}]" } }
+
+                // South of the garden: built, the indoor one goes back to yard and the outdoor one has its pet house.
+                pickOutdoors(gx + 3, gz)
+                client.menu("construction.rotate_clockwise", "construction.rotate_anticlockwise", "construction.build_room", "construction.cancel_room")
+                client.chooseOption(3)
+                client.await("the moved menagerie") { player.house!!.rooms.firstOrNull { it.type == RoomType.MENAGERIE_OUTDOORS } }
+                val rooms = player.house!!.rooms
+                assertTrue(rooms.none { it.type == RoomType.MENAGERIE_INDOORS }, "the indoor one gone")
+                assertNull(player.house!!.room(mx, mz), "yard where it was")
+                val moved = rooms.single { it.type == RoomType.MENAGERIE_OUTDOORS }
+                assertEquals(House.STARTER_X to House.STARTER_Z - 1, moved.x to moved.z)
+                assertEquals(mapOf(PET_HOUSE_SPACE to OAK_PET_HOUSE + 1), moved.built.toMap())
+                assertEquals(0, client.count(EstateAgent.COINS))
+                client.await("its pet house shown") { if (client.shown(OAK_PET_HOUSE + 1, gx + 4, gz - 8 + 4)) Unit else null }
+            }
+        }
+    }
+
+
     @Test
     fun `a staircase goes up from a hall, builds a hall at its top, and the upper floor keeps to the Wiki's rules`(@TempDir dir: Path) {
         server(dir).use { server ->
@@ -3664,6 +3876,23 @@ class HeadlessHouseTest {
         const val MAKEOVER_TEMP = 3787
         const val FORMAL_CENTREPIECE = 15368
         const val POOL_SPACE = 29122
+        const val PET_HOUSE_SPACE = 26296
+        const val HABITAT_FEATURE_SPACE = 26833
+        const val HABITAT_MIDDLE_SPACE = 26839
+        const val HABITAT_SIDE_SPACE = 26845
+        const val HABITAT_CORNER_SPACE = 26851
+        const val OAK_PET_HOUSE = 26297
+        const val GRASSLAND = 26840
+        const val STUMP = 26834
+        const val OAK_FEEDER = 26870
+        const val ARENA_SPACE = 26861
+        const val SCRATCHING_POST_SPACE = 26857
+        const val OAK_SCRATCHING_POST = 26858
+        const val PET_LIST_SPACE = 26867
+        const val PET_LIST = 26868
+        const val ARENA_MAT_SPACE = 26865
+        const val SIMPLE_ARENA = 26862
+        const val ARENA_MAT = 26866
         const val THEME_FEATURE_SPACE = 29130
         const val THEME_OUTER_SPACE = 29123
         const val THEME_EDGE_SPACE = 29125
@@ -3744,6 +3973,9 @@ class HeadlessHouseTest {
         const val PORTAL_Z = 3222
         val OUTSIDE = House.RIMMINGTON_OUTSIDE
         const val AGENT_X = 3240
+        const val KITTEN_OBJ = 1555
+        const val KITTEN_NPC = 5591
+        const val DROP_BUTTON_OP = 7
         const val AGENT_Z = 3476
     }
 }

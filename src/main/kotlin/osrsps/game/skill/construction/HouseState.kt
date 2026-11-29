@@ -96,6 +96,8 @@ enum class RoomType(
     val base: RoomType get() = when (this) {
         SKILL_HALL_STAIRS -> SKILL_HALL
         QUEST_HALL_STAIRS -> QUEST_HALL
+        // The two menageries are one room with the same spaces, built indoors or out (the Menagerie page).
+        MENAGERIE_INDOORS -> MENAGERIE_OUTDOORS
         else -> this
     }
 
