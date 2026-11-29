@@ -8,6 +8,7 @@ import osrsps.game.content.Destination
 import osrsps.game.content.KaramjaShips
 import osrsps.game.content.KaramjaVolcano
 import osrsps.game.content.MorUlRek
+import osrsps.game.content.ShiloGemMine
 import osrsps.map.RouteFinder
 import osrsps.map.RouteTarget
 
@@ -19,7 +20,7 @@ class KaramjaClimbsAuditTest {
     @Test
     fun `each Karamja climb is placed once, on its own tile`() {
         val loaded = RealMap.load()
-        val expected = KaramjaVolcano.PLACED + MorUlRek.PLACED + KaramjaShips.PLANKS_AT
+        val expected = KaramjaVolcano.PLACED + MorUlRek.PLACED + KaramjaShips.PLANKS_AT + ShiloGemMine.PLACED
         val found = HashMap<Int, MutableList<Destination>>()
         for (square in loaded.squares) for (level in 0..3) for (zx in 0 until 8) for (zz in 0 until 8) {
             loaded.map.locs.forEachInZone((square.x shl 6) + zx * 8, (square.z shl 6) + zz * 8, level) { loc ->

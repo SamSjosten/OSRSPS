@@ -57,8 +57,9 @@ class Smithing(private val world: World) {
     }
 
     /**
-     * Furnaces that charge for each bar, by loc type: [FurnaceFee.pay] takes the fee before each bar and says false when
-     * the player can't pay, and [FurnaceFee.refuse] tells them so (Shilo Village's, [osrsps.game.content.ShiloFurnace]).
+     * Furnaces that charge for each use, by loc type: [FurnaceFee.pay] takes the fee for each bar, cannonball batch,
+     * jewellery or molten glass made, [FurnaceFee.refuse] tells the player they can't pay (Shilo Village's,
+     * [osrsps.game.content.ShiloFurnace]; the Wiki's Shilo Village page says "each use", R70A-1).
      */
     val fees = HashMap<Int, FurnaceFee>()
 

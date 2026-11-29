@@ -284,6 +284,9 @@ class CraftingData(
  * Sources and guesses are in crafting.json's about.
  */
 class Crafting(private val world: World, val data: CraftingData) {
+    /** The fee of the furnace each player last opened a jewellery interface at, when it charges. */
+    private val jewelleryFees = java.util.WeakHashMap<osrsps.game.Player, Smithing.FurnaceFee>()
+
     fun register() {
         for (wheel in wheels(world)) {
             val option = wheel.ops.indexOfFirst { it == SPIN } + 1
@@ -307,7 +310,7 @@ class Crafting(private val world: World, val data: CraftingData) {
         }
         val opens = data.jewellery.flatMap { it.moulds + it.bar }.toSet()
         for (furnace in Smithing.FURNACES) {
-            for (obj in opens) world.handlers.onObjOnLoc(furnace, obj) { openJewellery(obj) }
+            for (obj in opens) world.handlers.onObjOnLoc(furnace, obj) { openJewellery(obj, furnace) }
         }
         for (furnace in data.jewellery) {
             for (component in furnace.items.keys) {
@@ -327,7 +330,9 @@ class Crafting(private val world: World, val data: CraftingData) {
         }
         data.moltenGlass?.let { molten ->
             for (furnace in Smithing.FURNACES) {
-                for (input in molten.inputs) world.handlers.onObjOnLoc(furnace, input.obj) { world.making.choose(this, listOf(molten)) }
+                for (input in molten.inputs) {
+                    world.handlers.onObjOnLoc(furnace, input.obj) { world.making.choose(this, listOf(molten), fee = world.smithing.fees[furnace]) }
+                }
             }
             world.handlers.onObjOnObj(data.pipe, molten.product) { world.making.choose(this, data.blown) }
         }
@@ -376,7 +381,11 @@ class Crafting(private val world: World, val data: CraftingData) {
      * A bar or a mould used on a furnace: the interface for that bar, or for a mould only silver uses; for a mould both
      * use, gold's unless the player holds silver and no gold (guessed). It draws itself from the inventory.
      */
-    private fun ScriptContext.openJewellery(used: Int) {
+    private suspend fun ScriptContext.openJewellery(used: Int, loc: Int) {
+        // A furnace that charges (Shilo Village's, R70A-1) refuses before the interface opens and charges for each item.
+        val fee = world.smithing.fees[loc]
+        if (fee != null && !fee.canPay(player)) return fee.refuse(this)
+        if (fee == null) jewelleryFees.remove(player) else jewelleryFees[player] = fee
         val (gold, silver) = data.jewellery
         val furnace = when {
             used == gold.bar -> gold
@@ -395,7 +404,7 @@ class Crafting(private val world: World, val data: CraftingData) {
         // Guessed, as at the anvil: a quantity of 0 (X cancelled) makes one.
         val quantity = player.vars[Smithing.VARP_QUANTITY].takeIf { it > 0 } ?: 1
         world.interfaces.closeModals(player)
-        world.making.start(this, recipe, quantity)
+        world.making.start(this, recipe, quantity, fee = jewelleryFees[player])
     }
 
     companion object {

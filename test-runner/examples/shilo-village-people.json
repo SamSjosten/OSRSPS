@@ -1,5 +1,5 @@
 {
-  "name": "Karamja step K4.3b: Kaleb Paramaya selling a jug of wine, Yohnus's coffer taking 40 of 50 coins, and his furnace smelting two bronze bars out of it, Yanni Salika's talk, and Seravel's 25-coin ship ticket (::keys on)",
+  "name": "Karamja step K4.3b: Kaleb Paramaya selling a jug of wine, Yohnus's coffer taking 40 of 50 coins, his furnace smelting two bronze bars out of it and refusing molten glass when the fee can't be paid, Yanni Salika's talk, and Seravel's 25-coin ship ticket (::keys on)",
   "account": "test",
   "steps": [
     {"step": "waitForLogin"},
@@ -38,6 +38,12 @@
     {"step": "clickWidget", "interfaceId": 270, "component": 15, "comment": "the bronze bar, first in the box, as smithing-lumbridge.json picks it"},
     {"step": "assertInventory", "item": "Bronze bar", "count": 2, "timeoutMs": 20000},
     {"step": "assertInventory", "item": "Coins", "count": 10, "comment": "paid out of the coffer"},
+    {"step": "command", "text": "::item 1783", "expectMessage": "Added 1 x Bucket of sand"},
+    {"step": "command", "text": "::item 1781", "expectMessage": "Added 1 x Soda ash"},
+    {"step": "useItemOnLoc", "item": "Bucket of sand", "locId": 29662, "x": 2856, "y": 2967, "comment": "R70A-1: molten glass costs the fee too, and the coffer is empty with 10 coins held"},
+    {"step": "assertDialogue", "contains": "[yohnus.fee]"},
+    {"step": "continueDialogue"},
+    {"step": "assertInventory", "item": "Bucket of sand", "count": 1, "timeoutMs": 3000},
 
     {"step": "command", "text": "::tele 2835 2984 0", "expectMessage": "Teleported to 2835, 2984, 0", "comment": "in Yanni's house (he wanders within 2 of 2835,2985)"},
     {"step": "waitTicks", "ticks": 3},
