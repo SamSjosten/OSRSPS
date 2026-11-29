@@ -94,6 +94,8 @@ class PlayerSave(
     val friendsChatOwner: String? = null,
     /** Run went off because energy ran out, so the energy threshold setting may still turn it back on; see [Movement]. */
     val runRanOut: Boolean = false,
+    /** A Bounty Hunter skip penalty's half-points kill still owed ([osrsps.game.content.BountyState.penaltyKillPending]; R71B-2, Codex review on #1107). */
+    val bountyPenaltyKill: Boolean = false,
     /** Ticks left of the player's skull ([osrsps.game.combat.Skulls]), counted while logged in only; 0 for none. */
     val skullTicks: Int = 0,
     /** The players they attacked unprovoked and the ticks each may still hit back unskulled ([Player.attackedFirst]). */
@@ -107,6 +109,7 @@ class PlayerSave(
     val customVars: Map<String, Int> = emptyMap(),
     /** The Fractured Archive's loot not yet claimed, by slot ([osrsps.game.raid.ArchiveChestWindow]). */
     val archiveChest: Map<Int, InvObj> = emptyMap(),
+    val lootingBag: Map<Int, InvObj> = emptyMap(),
     /** The farming patches and clock ([osrsps.game.skill.farming.FarmingState]), a copy of the player's. */
     val farming: FarmingState = FarmingState(),
     /** The player's house ([osrsps.game.skill.construction.HouseState]), a copy of theirs; null until they buy one. */
@@ -179,6 +182,7 @@ class PlayerSave(
         player.archiveChest.clear()
         player.collectionLog.clear()
         player.costumes.clear()
+        player.lootingBag.clear()
         for (key in player.lootKeys) key.clear()
         player.charges.clear()
         player.sessionCharges.clear()
@@ -195,6 +199,7 @@ class PlayerSave(
     private fun applyState(player: Player) {
         player.runEnergy = runEnergy
         player.runRanOut = runRanOut
+        player.bounty.penaltyKillPending = bountyPenaltyKill
         player.skullTicks = skullTicks
         // Saves from before exploit review 36 key these by the lowercased name ("some player"); now by save key
         // ("some_player"), as pvpDamage is. A key already a save key (with % escapes) is kept as it is.
@@ -233,6 +238,7 @@ class PlayerSave(
         for ((slot, obj) in archiveChest) player.archiveChest[slot] = obj
         player.collectionLog.putAll(collectionLog)
         player.costumes.putAll(costumes)
+        for ((slot, obj) in lootingBag) player.lootingBag[slot] = obj
         for ((key, objs) in lootKeys) for ((slot, obj) in objs) player.lootKeys[key][slot] = obj
         // Pick timers older saves kept, now in Player.sessionCharges, are left behind.
         for ((name, count) in charges) if (name !in NO_LONGER_SAVED) player.charges[name] = count
@@ -318,6 +324,7 @@ class PlayerSave(
         }
         put("runEnergy", runEnergy)
         if (runRanOut) put("runRanOut", true)
+        if (bountyPenaltyKill) put("bountyPenaltyKill", true)
         if (skullTicks > 0) put("skullTicks", skullTicks)
         if (attackedFirst.isNotEmpty()) putJsonObject("attackedFirst") { for ((name, ticks) in attackedFirst) put(name, ticks) }
         putJsonObject("skills") {
@@ -342,6 +349,7 @@ class PlayerSave(
         if (archiveChest.isNotEmpty()) putJsonArray("archiveChest") { putObjs(archiveChest) }
         if (collectionLog.isNotEmpty()) putJsonObject("collectionLog") { for ((item, count) in collectionLog) put(item.toString(), count) }
         if (costumes.isNotEmpty()) putJsonObject("costumes") { for ((item, count) in costumes) put(item.toString(), count) }
+        if (lootingBag.isNotEmpty()) putJsonArray("lootingBag") { putObjs(lootingBag) }
         if (lootKeys.isNotEmpty()) putJsonObject("lootKeys") { for ((key, objs) in lootKeys.toSortedMap()) putJsonArray(key.toString()) { putObjs(objs) } }
         if (charges.isNotEmpty()) putJsonObject("charges") { for ((name, count) in charges) put(name, count) }
         if (!farming.isUntouched) put("farming", FarmingSaves.toJson(farming))
@@ -457,11 +465,13 @@ class PlayerSave(
                 player.friendsChat,
                 player.friendsChatOwner,
                 runRanOut = player.runRanOut,
+                bountyPenaltyKill = player.bounty.penaltyKillPending,
                 skullTicks = player.skullTicks,
                 attackedFirst = player.attackedFirst.toMap(),
                 geSellLimits = player.ge.sellLimits.values.toList(),
                 customVars = customVars,
                 archiveChest = player.archiveChest.contents().toMap(),
+                lootingBag = player.lootingBag.contents().toMap(),
                 lootKeys = player.lootKeys.withIndex().filter { !it.value.isEmpty() }.associate { (key, inv) -> key to inv.contents().toMap() },
                 farming = FarmingState().apply { replaceWith(player.farming) },
                 house = player.house?.copy(),
@@ -548,11 +558,13 @@ class PlayerSave(
                     root["lastTrade"]?.jsonPrimitive?.contentOrNull,
                     readFriendsChat(root), root["friendsChatOwner"]?.jsonPrimitive?.contentOrNull,
                     runRanOut = state.runRanOut,
+                    bountyPenaltyKill = state.bountyPenaltyKill,
                     skullTicks = state.skullTicks,
                     attackedFirst = state.attackedFirst,
                     geSellLimits = state.geSellLimits,
                     customVars = state.customVars,
                     archiveChest = state.archiveChest,
+                    lootingBag = state.lootingBag,
                     lootKeys = state.lootKeys,
                     farming = state.farming,
                     house = state.house,
@@ -643,6 +655,8 @@ class PlayerSave(
                 geOffers = geOffers, geLimits = geLimits, geHistory = geHistory, geSellLimits = geSellLimits,
                 // Optional: saves from before the energy threshold setting, and saves with run not waiting on it, have none.
                 runRanOut = root["runRanOut"]?.jsonPrimitive?.boolean ?: false,
+                // Optional: saves without a Bounty Hunter penalty kill owed have none.
+                bountyPenaltyKill = root["bountyPenaltyKill"]?.jsonPrimitive?.boolean ?: false,
                 // Optional: saves from before skulls, and saves of players without one, have none.
                 skullTicks = (root["skullTicks"]?.jsonPrimitive?.int ?: 0).coerceIn(0, osrsps.game.combat.Skulls.TICKS),
                 // Optional, as skullTicks.
@@ -652,6 +666,7 @@ class PlayerSave(
                 customVars = customVars,
                 // Optional: saves from before the Archive's loot, and saves with none waiting, have none.
                 archiveChest = root.objs("archiveChest", "Archive chest", osrsps.game.raid.ArchiveChestWindow.SLOTS),
+                lootingBag = root.objs("lootingBag", "Looting bag", osrsps.game.content.LootingBag.CAPACITY),
                 // Optional: saves from before loot keys, and saves of players holding none, have none.
                 lootKeys = root["lootKeys"]?.jsonObject.orEmpty().entries.associate { (name, _) ->
                     val key = name.toIntOrNull()?.takeIf { it in 0 until osrsps.game.content.LootKeys.MAX } ?: throw IllegalArgumentException("No loot key '$name'")

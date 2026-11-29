@@ -3,6 +3,7 @@ package osrsps.testclient
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.io.TempDir
 import osrsps.game.GameRandom
@@ -99,23 +100,18 @@ class HeadlessRevenantDropsTest {
                 client.objOp(RevenantDrops.ETHER, ether.first, rows[3], TAKE)
                 client.await("the ether taken") { Unit.takeIf { abe.inventory.count(RevenantDrops.ETHER) > 0 } }
 
-                // Last, one only in abe's grave: skulled, so the bag is lost with the rest (exploit review R65B-7).
+                // Last, a death with one in the backpack: the bag itself goes with it (Wilderness step N12), not into the
+                // grave, so it no longer counts as owned and a new one may drop.
                 abe.bank.clear()
                 abe.inventory.add(bag, 1)
                 client.commandReply("god off") { it.startsWith("You can") }
                 client.commandReply("skull on") { it.startsWith("You're skulled") }
                 client.commandReply("hit 99 me") { it.startsWith("Hit yourself") }
                 client.keepAlive()
-                client.await("the bag in the grave", timeoutMillis = 15_000) {
-                    Unit.takeIf { !abe.dead && (world.deaths.graveOf(abe)?.items?.count(RevenantDrops.LOOTING_BAG) ?: 0L) > 0L }
-                }
+                client.await("the grave", timeoutMillis = 15_000) { Unit.takeIf { !abe.dead && world.deaths.graveOf(abe) != null } }
+                assertEquals(0L, world.deaths.graveOf(abe)!!.items.count(RevenantDrops.LOOTING_BAG), "not in the grave")
                 assertEquals(0L, abe.inventory.count(RevenantDrops.LOOTING_BAG))
-                assertTrue(RevenantDrops.ownsBag(world, abe), "owned through the grave alone")
-                client.commandReply("god on") { it.startsWith("You can") }
-                client.command("tele 3200 10100 0")
-                client.await("back") { client.position?.takeIf { it == Coord(3200, 10100, 0) } }
-                killRow(rows[4])
-                assertEquals(0, lying(rows[4], RevenantDrops.LOOTING_BAG), "a bag in the grave")
+                assertFalse(RevenantDrops.ownsBag(world, abe), "gone with the death")
             }
         }
     }

@@ -184,6 +184,9 @@ class CustomVars(
     /** How many levels above theirs a Bounty Hunter target may be: 5, 10 or 15 (0 for the default 5); the Emblem Trader sets it. */
     val bountyRangeVarp: Int = firstVarp + 30
 
+    /** The looting bag's Settings: how many an item used on it stores, 0 to ask, 1 one, 2 five, 3 all ([LootingBag]). */
+    val lootingBagStoreVarp: Int = firstVarp + 31
+
     /** Every varbit of ours, by id. */
     val varbits: Map<Int, VarbitType> = Lodestones.SITES.associate { lodestoneVarbit(it) to VarbitType(lodestonesVarp, it.index, it.index) } +
         (lodestonePreviousVarbit to VarbitType(lodestonesVarp, Lodestones.PREVIOUS_LOW_BIT, Lodestones.PREVIOUS_HIGH_BIT))
@@ -193,10 +196,10 @@ class CustomVars(
         lodestonesVarp, harlanClaimVarp, giantLairsVarp, lairVisitVarp, fightCaveVarp, infernoVarp, whiteTreeVarp, bananaCrateVarp,
         morUlRekAccessVarp, logStorageVarp, logStorageMagicVarp, championsVarp, brutusDeathsVarp, brutusBestVarp, togVisitVarp, togVisitXpVarp,
         brutusDemonicDeathsVarp, brutusDemonicBestVarp, tbwCleanupVarp, catVarp, catCareVarp, revenantFeeVarp, lootKeysVarp, lootKeyThresholdVarp, lootKeysClaimedVarp, lootValueClaimedVarp,
-        lootValueDestroyedVarp, wildernessKillsVarp, wildernessDeathsVarp, bountyCofferVarp, bountyRangeVarp,
+        lootValueDestroyedVarp, wildernessKillsVarp, wildernessDeathsVarp, bountyCofferVarp, bountyRangeVarp, lootingBagStoreVarp,
     )
 
-    /** The varps by name, for `::varp name`: [LODESTONES], [HARLAN_CLAIMED], [GIANT_LAIRS], [LAIR_VISIT], [FIGHT_CAVE], [INFERNO], [WHITE_TREE], [BANANA_CRATE], [MOR_UL_REK_ACCESS], [LOG_STORAGE], [LOG_STORAGE_MAGIC], [CHAMPIONS], [BRUTUS_DEATHS], [BRUTUS_BEST], [TOG_VISIT], [TOG_VISIT_XP], [BRUTUS_DEMONIC_DEATHS], [BRUTUS_DEMONIC_BEST], [TBW_CLEANUP], [CAT], [CAT_CARE], [REVENANT_FEE], [LOOT_KEYS], [LOOT_KEY_THRESHOLD], [LOOT_KEYS_CLAIMED], [LOOT_VALUE_CLAIMED], [LOOT_VALUE_DESTROYED], [WILDERNESS_KILLS], [WILDERNESS_DEATHS], [BOUNTY_COFFER] and [BOUNTY_RANGE]. */
+    /** The varps by name, for `::varp name`: [LODESTONES], [HARLAN_CLAIMED], [GIANT_LAIRS], [LAIR_VISIT], [FIGHT_CAVE], [INFERNO], [WHITE_TREE], [BANANA_CRATE], [MOR_UL_REK_ACCESS], [LOG_STORAGE], [LOG_STORAGE_MAGIC], [CHAMPIONS], [BRUTUS_DEATHS], [BRUTUS_BEST], [TOG_VISIT], [TOG_VISIT_XP], [BRUTUS_DEMONIC_DEATHS], [BRUTUS_DEMONIC_BEST], [TBW_CLEANUP], [CAT], [CAT_CARE], [REVENANT_FEE], [LOOT_KEYS], [LOOT_KEY_THRESHOLD], [LOOT_KEYS_CLAIMED], [LOOT_VALUE_CLAIMED], [LOOT_VALUE_DESTROYED], [WILDERNESS_KILLS], [WILDERNESS_DEATHS], [BOUNTY_COFFER], [BOUNTY_RANGE] and [LOOTING_BAG_STORE]. */
     val varpNames: Map<String, Int> = mapOf(
         LODESTONES to lodestonesVarp, HARLAN_CLAIMED to harlanClaimVarp, GIANT_LAIRS to giantLairsVarp, LAIR_VISIT to lairVisitVarp,
         FIGHT_CAVE to fightCaveVarp, INFERNO to infernoVarp, WHITE_TREE to whiteTreeVarp, BANANA_CRATE to bananaCrateVarp,
@@ -205,7 +208,7 @@ class CustomVars(
         BRUTUS_DEMONIC_DEATHS to brutusDemonicDeathsVarp, BRUTUS_DEMONIC_BEST to brutusDemonicBestVarp, TBW_CLEANUP to tbwCleanupVarp, CAT to catVarp, CAT_CARE to catCareVarp, REVENANT_FEE to revenantFeeVarp,
         LOOT_KEYS to lootKeysVarp, LOOT_KEY_THRESHOLD to lootKeyThresholdVarp, LOOT_KEYS_CLAIMED to lootKeysClaimedVarp, LOOT_VALUE_CLAIMED to lootValueClaimedVarp,
         LOOT_VALUE_DESTROYED to lootValueDestroyedVarp, WILDERNESS_KILLS to wildernessKillsVarp, WILDERNESS_DEATHS to wildernessDeathsVarp, BOUNTY_COFFER to bountyCofferVarp,
-        BOUNTY_RANGE to bountyRangeVarp,
+        BOUNTY_RANGE to bountyRangeVarp, LOOTING_BAG_STORE to lootingBagStoreVarp,
     )
 
     /** The varbits by name, for `::varbit name`: each site's line key (`lodestone.lumbridge`, `lodestone.al_kharid`) and [LODESTONE_PREVIOUS]. */
@@ -264,6 +267,7 @@ class CustomVars(
         const val WILDERNESS_DEATHS = "wilderness.deaths"
         const val BOUNTY_COFFER = "bounty_hunter.coffer"
         const val BOUNTY_RANGE = "bounty_hunter.range"
+        const val LOOTING_BAG_STORE = "looting_bag.store"
 
         /** Luthas's banana crate's varp's name. */
         const val BANANA_CRATE = "banana_crate"
