@@ -208,6 +208,7 @@ import osrsps.game.content.SinglesPlus
 import osrsps.game.content.registerRevenantCaves
 import osrsps.game.content.registerRevenants
 import osrsps.game.content.registerEmblemTrader
+import osrsps.game.content.LootKeys
 import osrsps.game.content.registerSkully
 import osrsps.game.content.registerMaledictus
 import osrsps.game.content.registerDeepWildernessDungeon
@@ -603,7 +604,12 @@ class World(
         words = ::textFor,
         dropsStayPrivate = { archiveRaids.isDown(it) },
         // A raid member's supplies picked up, their own or another's: the allowance first, so the saves have it (R26A-1).
-        taken = { taker, owner, obj -> archiveRaids.supplies.pickedUp(taker, owner, findPlayer(owner), obj.id, obj.count) },
+        taken = { taker, owner, obj ->
+            archiveRaids.supplies.pickedUp(taker, owner, findPlayer(owner), obj.id, obj.count)
+            // A loot key left on the floor for its killer is "dropped" by them, so no hand-over saves them: saved here,
+            // so a crash can't leave the key's loot with no key to open it (Codex review on #1086).
+            if (LootKeys.isKey(obj.id) && owner == taker.saveKey) save(taker)
+        },
     )
 
     val equipment = Equipment(objTypes, wearRequirements)
@@ -650,8 +656,9 @@ class World(
     )
 
     /** The bank's rules and the bank interface; see [BankScreen]. */
-    // The Gravedigger's coffins can't be banked: the graveyard's mausoleum is a deposit box (Codex review on #890).
-    val bank = Bank(objTypes, notBankable = osrsps.game.content.randomevents.Gravedigger.COFFINS.toSet())
+    // The Gravedigger's coffins can't be banked: the graveyard's mausoleum is a deposit box (Codex review on #890). Nor
+    // can loot keys (the Wiki's Loot key page).
+    val bank = Bank(objTypes, notBankable = osrsps.game.content.randomevents.Gravedigger.COFFINS.toSet() + LootKeys.KEYS)
 
     val bankScreen = BankScreen(
         bank, objTypes, scripts, interfaces::openModal,
@@ -938,6 +945,18 @@ class World(
         },
         // Saved with the lost items out, before they go down for the killer (see dropForKiller).
         saveNow = ::save,
+        takeLootKeys = LootKeys::takeAll,
+        handOver = { victim, killer, loot, keys, x, z, level ->
+            LootKeys.handOver(this, victim, killer, loot, keys, x, z, level) { obj ->
+                groundObjs.addPrivate(
+                    objTypes[obj.id] ?: ObjType(obj.id), obj.count, x, z, level, killer, Deaths.PVP_LOOT_PRIVATE_TICKS,
+                    Deaths.PVP_LOOT_DESPAWN_TICKS, neverPublic = false, droppedBy = victim.saveKey, merge = false,
+                )
+            }
+            // A key goes straight to the killer, with no pickup to save them (the floor's hand-over does): saved now,
+            // after the victim (saveNow, above), so a crash can't lose the loot from both (Codex review on #1086).
+            playerBySaveKey(killer)?.let(::save)
+        },
     )
 
     /**
@@ -1163,6 +1182,7 @@ class World(
     val hangman = osrsps.game.skill.construction.Hangman(this, houses)
     val jester = osrsps.game.skill.construction.Jester(this, houses, collision)
     val treasureHunt = osrsps.game.skill.construction.TreasureHunt(this, houses)
+    val elementalBalance = osrsps.game.skill.construction.ElementalBalance(this, houses)
     val study = osrsps.game.skill.construction.Study(this, houses)
     val portalChamber = osrsps.game.skill.construction.PortalChamber(this, houses)
     val costumeRoom = osrsps.game.skill.construction.CostumeRoom(this, houses, costumeData)
@@ -1570,6 +1590,7 @@ class World(
         hangman.register()
         jester.register()
         treasureHunt.register()
+        elementalBalance.register()
         study.register()
         portalChamber.register()
         costumeRoom.register()

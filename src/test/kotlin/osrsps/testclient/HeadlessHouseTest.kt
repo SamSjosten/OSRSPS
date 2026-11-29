@@ -23,6 +23,8 @@ import osrsps.game.skill.construction.GamesRoom
 import osrsps.game.skill.construction.Hangman
 import osrsps.game.skill.construction.Jester
 import osrsps.game.skill.construction.TreasureHunt
+import osrsps.game.skill.construction.ElementalBalance
+import osrsps.game.combat.Spells
 import osrsps.game.content.Emotes
 import osrsps.game.combat.PvpInteraction
 import osrsps.game.VarTypes
@@ -82,6 +84,12 @@ class HeadlessHouseTest {
     /** The Hangman game's mannequin, its ten stages (poh_hangman_armour1 to _armour10). */
     private val hangmen = (Hangman.STAGES + Hangman.LOST_STAGE).map { id ->
         NpcType(id, "Hangman game", ops = listOf(if (id == Hangman.LOST_STAGE) "Reset" else "Guess-letter", null, "Banish", null, null), internalName = "poh_hangman_armour${id - 143}")
+    }
+    /** The lesser elemental balance's sphere in each look, as the cache numbers them (green6 is 3401). */
+    private val spheres = (listOf("" to 3370) + listOf("red", "blue", "green", "cyan").flatMapIndexed { c, colour ->
+        (1..6).map { shade -> "_$colour$shade" to listOf(3371, 3377, 3383, 3402)[c] + shade - 1 }
+    }.map { (look, id) -> look to if (look == "_green6") 3401 else id }).map { (look, id) ->
+        NpcType(id, "Elemental balance", ops = listOf(null, "Banish", null, null, null), internalName = "poh_elemental_balance_1$look")
     }
     private val treasureFairy = NpcType(TreasureHunt.FAIRY, "Treasure fairy", internalName = "poh_treasure_hunt_fairy")
     private val jackyJester = NpcType(Jester.JESTER, "Jacky Jester", ops = listOf("Banish", null, null, null, null), internalName = "poh_mimic")
@@ -159,6 +167,7 @@ class HeadlessHouseTest {
         LocType(TEAK_TREASURE_CHEST, "Treasure chest", ops = listOf("Open", null, null, "Upgrade", "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(OAK_TREASURE_CHEST + 1, "Treasure chest", ops = listOf("Search", "Close", null, null, null), collision = LocCollisionType(width = 1, length = 1)),
         LocType(Hangman.GAME, "Hangman game", ops = listOf("Activate", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(ElementalBalance.GAMES.first(), "Elemental balance", ops = listOf("Activate", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(TreasureHunt.GAME, "Treasure Hunt Fairy House", ops = listOf("Activate", null, null, null, "Remove"), collision = LocCollisionType(width = 2, length = 2)),
         LocType(TreasureHunt.OPEN, "Treasure Hunt Fairy House", ops = listOf("Activate", null, null, null, "Remove"), collision = LocCollisionType(width = 2, length = 2)),
         LocType(Jester.GAME, "Jacky Jester", ops = listOf("Activate", null, null, null, "Remove"), collision = LocCollisionType(width = 2, length = 2)),
@@ -189,6 +198,13 @@ class HeadlessHouseTest {
         objs[BRONZE_ARROW] = ObjType(BRONZE_ARROW, "Bronze arrow", stackable = true, iops = listOf(null, "Wield", null, null, "Drop"), wearpos1 = WearPos.AMMO, params = mapOf(12 to 7), internalName = "bronze_arrow")
         for (id in listOf(AIR_STAFF, FIRE_STAFF, AIR_BATTLESTAFF, FIRE_BATTLESTAFF, MYSTIC_AIR_STAFF)) objs[id] = ObjType(id, "Staff", iops = listOf(null, "Wield", null, null, "Drop"), wearpos1 = WearPos.WEAPON)
         objs[FIRE_RUNE] = ObjType(FIRE_RUNE, "Fire rune", stackable = true)
+        objs[AIR_RUNE] = ObjType(AIR_RUNE, "Air rune", stackable = true)
+        objs[MIND_RUNE] = ObjType(MIND_RUNE, "Mind rune", stackable = true)
+        // As HeadlessMagicTest's: Fire Strike's obj as the cache has it, for the elemental balance.
+        objs[FIRE_STRIKE_OBJ] = ObjType(
+            FIRE_STRIKE_OBJ, "Fire Strike", internalName = "13_fire_strike",
+            params = mapOf(601 to "Fire Strike", 604 to 13, 596 to (218 shl 16 or FIRE_STRIKE), 365 to MIND_RUNE, 366 to 1, 367 to FIRE_RUNE, 368 to 3, 369 to AIR_RUNE, 370 to 2, 1935 to 8),
+        )
         objs[TreasureHunt.STONE] = ObjType(TreasureHunt.STONE, "Treasure stone", iops = listOf("Feel", null, null, null, "Drop"), internalName = "poh_treasure_hunt_stone")
         objs[PLANK] = ObjType(PLANK, "Plank")
         objs[Study.SOFT_CLAY] = ObjType(Study.SOFT_CLAY, "Soft clay")
@@ -233,7 +249,7 @@ class HeadlessHouseTest {
         val hallTop = RoomType.SKILL_HALL_STAIRS
         val combat = RoomType.COMBAT_ROOM
         val costume = RoomType.COSTUME_ROOM
-        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy)
+        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, *spheres.toTypedArray())
         World(
             crcs,
             CollisionMap().apply {
@@ -243,6 +259,7 @@ class HeadlessHouseTest {
             },
             objTypes = ObjTypes(objs),
             rangedWeapons = osrsps.game.combat.RangedWeapons.load(ObjTypes(objs), osrsps.game.SeqNames.NONE, osrsps.game.SpotanimNames.NONE),
+            spells = osrsps.game.combat.Spells.load(ObjTypes(objs), osrsps.game.SeqNames.NONE, osrsps.game.SpotanimNames.NONE),
             npcTypes = npcTypes,
             // The combat stones' entry from the resources (the dummies' too), so Hit fights them as live.
             npcCombat = osrsps.game.combat.NpcCombat.load(npcTypes, osrsps.game.SeqNames.NONE),
@@ -1363,6 +1380,63 @@ class HeadlessHouseTest {
     }
 
     @Test
+    fun `the elemental balance's sphere takes spells in turn, each moving its colour, and whoever turns it white wins`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("wren").use { client ->
+                client.ready()
+                client.buyHouse()
+                val wren = server.world.playerNamed("wren")!!
+                val at = client.goIn(House.HOME)
+                val game = ZoneLoc(ElementalBalance.GAMES.first(), LocShape.CENTREPIECE_STRAIGHT, 0, at.x + 1, at.z, House.GROUND)
+                server.onTick {
+                    wren.house!!.room(House.STARTER_X, House.STARTER_Z)!!.built[-1] = game.id
+                    server.world.locs.add(game)
+                }
+                client.await("the game") { if (client.shown(game.id, at.x + 1, at.z)) Unit else null }
+                client.commandReply("setlevel magic 13") { it.contains("Magic") }
+                client.command("item $FIRE_RUNE 100")
+                client.command("item $AIR_RUNE 100")
+                client.command("item $MIND_RUNE 100")
+                client.await("the runes") { if (client.count(MIND_RUNE) == 100) Unit else null }
+
+                client.locOp(game.id, at.x + 1, at.z, ElementalBalance.ACTIVATE)
+                val sphere = client.await("the sphere") { client.npcs().firstOrNull { it.id in spheres.map { s -> s.id } } }
+                fun npc() = server.world.npcs[sphere.index]!!
+                assertTrue(server.onTick { server.world.elementalBalance.stateOf(npc()) }!!.let { (air, water) -> (air == 0) != (water == 0) && maxOf(kotlin.math.abs(air), kotlin.math.abs(water)) in 1..ElementalBalance.SHADES })
+
+                // Blue at its second shade: Fire Strike takes it down one, paying its runes.
+                server.onTick { server.world.elementalBalance.setState(npc(), 0, 2) }
+                client.await("blue 2") { client.npcs().firstOrNull { it.index == sphere.index && it.id == 3378 } }
+                client.npcTarget(sphere.index, Spells.SPELLBOOK, FIRE_STRIKE)
+                // Her turn is taken as the spell is released, before it lands: one cast from further away can land after a
+                // nearer one cast later (Codex review on #1087).
+                client.await("her turn taken in flight") {
+                    server.onTick { server.world.elementalBalance.lastOf(npc()) to server.world.elementalBalance.stateOf(npc()) }
+                        .takeIf { (last, state) -> last == "wren" && state == (0 to 2) }
+                }
+                client.await("blue 1") { client.npcs().firstOrNull { it.index == sphere.index && it.id == 3377 } }
+                assertEquals(99, client.count(MIND_RUNE))
+
+                // Not twice in a row: another player casts between.
+                client.npcTarget(sphere.index, Spells.SPELLBOOK, FIRE_STRIKE)
+                client.await("not her turn") { client.messages().firstOrNull { it.text == "[construction_elemental_balance.not_your_turn]" } }
+                assertEquals(99, client.count(MIND_RUNE))
+                assertEquals(0 to 1, server.onTick { server.world.elementalBalance.stateOf(npc()) })
+
+                // White wins, and it starts again at a colour.
+                server.onTick { server.world.elementalBalance.setState(npc(), 0, 1) }
+                client.npcTarget(sphere.index, Spells.SPELLBOOK, FIRE_STRIKE)
+                client.await("the win") { client.messages().firstOrNull { it.text == "[construction_elemental_balance.won name=wren]" } }
+                assertTrue(server.onTick { server.world.elementalBalance.stateOf(npc()) } != (0 to 0))
+
+                // Banish: the sphere goes and the balance is back.
+                client.npcOp(sphere.index, ElementalBalance.BANISH)
+                client.await("the game back") { if (client.npcs().none { it.index == sphere.index } && server.onTick { server.world.locs.exists(game) }) Unit else null }
+            }
+        }
+    }
+
+    @Test
     fun `a tree or plant needs a watering can but no hammer or saw, gives Farming XP too, and the only exit portal stays`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("jade").use { client ->
@@ -2378,6 +2452,10 @@ class HeadlessHouseTest {
         const val FIRE_BATTLESTAFF = 1393
         const val MYSTIC_AIR_STAFF = 1405
         const val FIRE_RUNE = 554
+        const val AIR_RUNE = 556
+        const val MIND_RUNE = 558
+        const val FIRE_STRIKE_OBJ = 3279
+        const val FIRE_STRIKE = 19
         const val ELEMENTAL_SPHERE = 13660
         const val MAHOGANY_TELESCOPE = 13658
         const val TEAK_EAGLE_LECTERN = 13645

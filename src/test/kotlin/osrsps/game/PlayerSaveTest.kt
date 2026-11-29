@@ -308,6 +308,27 @@ class PlayerSaveTest {
     }
 
     @Test
+    fun `loot keys' loot is saved by key, and a save without any loads with none`() {
+        val player = world.loadPlayer(1, "Test")
+        player.lootKeys[0][0] = InvObj(995, 5_000)
+        player.lootKeys[3][27] = InvObj(4151, 1)
+        assertTrue(world.save(player))
+        val loaded = world.loadPlayer(2, "test")
+        assertEquals(listOf(0 to InvObj(995, 5_000)), loaded.lootKeys[0].contents())
+        assertEquals(listOf(27 to InvObj(4151, 1)), loaded.lootKeys[3].contents())
+        assertTrue(loaded.lootKeys[1].isEmpty())
+
+        val none = PlayerSave(3222, 3218, 0, 10_000, emptyMap(), emptyMap()).toJson("none")
+        assertTrue("lootKeys" !in none)
+        saves.write("none", none)
+        assertTrue(world.loadPlayer(3, "none").lootKeys.all { it.isEmpty() })
+        val sixth = PlayerSave(3222, 3218, 0, 10_000, emptyMap(), emptyMap(), lootKeys = mapOf(5 to mapOf(0 to InvObj(995, 1)))).toJson("test")
+        assertFailsWith<IllegalArgumentException> { PlayerSave.fromJson(sixth) }
+        val past = PlayerSave(3222, 3218, 0, 10_000, emptyMap(), emptyMap(), lootKeys = mapOf(0 to mapOf(28 to InvObj(995, 1)))).toJson("test")
+        assertFailsWith<IllegalArgumentException> { PlayerSave.fromJson(past) }
+    }
+
+    @Test
     fun `a save from before equipment loads with nothing worn`() {
         val text = PlayerSave(3222, 3218, 0, 10_000, emptyMap(), emptyMap()).toJson("test")
         saves.write("test", text.replace(Regex(",\\s*\"equipment\": \\[\\s*]"), ""))
