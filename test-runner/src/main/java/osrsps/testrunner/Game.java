@@ -207,6 +207,15 @@ interface Game
 	String itemOption(String name, int id, String option);
 
 	/**
+	 * (0.31.1) What the last {@link #itemOption} that clicked sent: the op, the slot, and the slot's actions and the
+	 * item's iops it read them from, for the step's result. Null when there is nothing to say.
+	 */
+	default String lastItemClick()
+	{
+		return null;
+	}
+
+	/**
 	 * The item worn in a slot (a wearpos, 0 for the head to 13 for ammo), as the worn inventory has it: its id, or -1 when
 	 * the slot is empty. A client that has had nothing worn since login has no worn inventory at all (the client makes
 	 * one only once an item is in it), which is every slot empty.
