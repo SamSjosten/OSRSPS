@@ -95,6 +95,8 @@ class HeadlessBountyHunterRulesTest {
                     if (skulled) bo.skullTicks = 500
                     client.commandReply("hit 99 me") { it.startsWith("Hit yourself") }
                     client.await("[combat.dead] $deaths") { Unit.takeIf { client.messages().count { it.text == "[combat.dead]" } == deaths } }
+                    // The skull running out while the player lies there: they fell skulled, so it's still 10,000 (Codex review on #1096).
+                    if (skulled) bo.skullTicks = 0
                     client.await("the respawn", timeoutMillis = 10_000) { Unit.takeIf { !bo.dead && bo.deathTick < 0 } }
                     assertEquals(expected, BountyHunter.coffer(world, bo))
                 }

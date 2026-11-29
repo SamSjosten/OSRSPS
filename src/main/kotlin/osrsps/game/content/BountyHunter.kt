@@ -121,8 +121,8 @@ object BountyHunter {
     /** Whether [player] is in the arena: the crater outside its fort, where players fight at level 5. */
     fun inArena(player: Player): Boolean = Wilderness.inCrater(player.x, player.z) && !Wilderness.inCraterFort(player.x, player.z)
 
-    /** The coffer's fee for a death in the arena: the minimum, or [SKULLED_FEE] when skulled. */
-    fun deathFee(player: Player): Int = if (player.skullTicks > 0) SKULLED_FEE else minimum(player.skills.combatLevel)
+    /** The coffer's fee for a death in the arena: the minimum, or [SKULLED_FEE] when skulled as the player fell. */
+    fun deathFee(player: Player): Int = if (player.deathSkulled) SKULLED_FEE else minimum(player.skills.combatLevel)
 
     /**
      * Takes [deathFee] from the coffer of [player], who died in the arena losing items (step N6, the Wiki's Bounty Hunter

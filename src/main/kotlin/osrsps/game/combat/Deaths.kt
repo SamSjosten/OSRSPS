@@ -226,6 +226,8 @@ class Deaths(
         // Protect Item counts if it is on as they fall; the prayers then go off (guessed: as they fall, not at the respawn).
         // A skull keeps none of the three (OSRS Wiki, Items Kept on Death); the skull then goes (guessed).
         player.deathKeptItems = (if (player.skullTicks > 0) 0 else KEPT_ITEMS) + if (protectItem(player)) 1 else 0
+        // The skull can run out while the player lies there, so a fee charged at the respawn reads this (Codex review on #1096).
+        player.deathSkulled = player.skullTicks > 0
         // The skull and the hit-back rights go at the respawn, and only with a death that loses items (respawn).
         player.deathKiller = if (pvpDeath(player)) killerOf(player) else null
         prayersOff(player)
