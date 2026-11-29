@@ -2782,6 +2782,8 @@ class World(
         lodestones.login(player)
         fightCaves.login(player)
         collectionLog.login(player)
+        // Bounty Hunter's timers and penalty from before a relog, its target gone (exploit review R71B-2).
+        keptBounty.remove(player.saveKey)?.let { player.bounty = it.apply { target = null } }
         inferno.login(player)
         tearsOfGuthix.login(player)
         cats.login(player)
@@ -4104,6 +4106,19 @@ class World(
         (player.attackedByPlayerTick >= 0 && tick - player.attackedByPlayerTick < LOGOUT_COMBAT_TICKS) || pvpCombat.incoming(player)
 
     /** Saves and removes a player who logged out or whose wait for a reconnect is over. */
+    /**
+     * Bounty Hunter's states of players who logged out with a timer or the penalty still running, by save key: a relog
+     * no longer clears a skip penalty, the half-points kill, the skip window or exclusion, or a post-kill cooldown
+     * (exploit review round 71, R71B-2). Kept for this run of the server only; ones run out are dropped as others go in.
+     */
+    private val keptBounty = HashMap<String, osrsps.game.content.BountyState>()
+
+    /** Keeps [player]'s Bounty Hunter state for their next login, if anything in it still runs. */
+    internal fun keepBounty(player: Player) {
+        keptBounty.values.removeIf { !it.running(tick) }
+        if (player.bounty.running(tick)) keptBounty[player.saveKey] = player.bounty
+    }
+
     private fun remove(player: Player) {
         try {
             // Nobody is saved dead: a leaver's death finishes now, grave and all.
@@ -4114,6 +4129,7 @@ class World(
             fightCaves.leaving(player)
             inferno.leaving(player)
             trades.leave(player)
+            keepBounty(player)
             // Once a trade's offer is back in the backpack: saved at the instance's exit, out of any raid run, so its
             // supplies stay in it (R26A-1; Codex review on #636).
             archiveRaids.settleSupplies(player)

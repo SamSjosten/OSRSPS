@@ -47,6 +47,11 @@ class BountyState {
     var skipped: String? = null
     var skippedUntil: Long = 0
 
+    /** Whether a timer or the penalty is still running at [tick]: what a relog must not wipe (exploit review R71B-2). */
+    fun running(tick: Long): Boolean =
+        penaltyKillPending || cooldownUntil > tick || penaltyUntil > tick || skippedUntil > tick ||
+            skips.any { tick - it < BountyHunterTargets.SKIP_WINDOW }
+
     fun clear() {
         target = null
         cooldownUntil = 0

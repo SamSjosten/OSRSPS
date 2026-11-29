@@ -153,6 +153,19 @@ class HeadlessBountyHunterTargetsTest {
                     assertTrue(eve.bounty.penaltyUntil - world.tick in 2_900..BountyHunterTargets.PENALTY)
                     a.awaitTicks(3 * BountyHunterTargets.MATCH_EVERY)
                     assertNull(BountyHunterTargets.target(world, eve), "blocked from targets")
+                    val until = eve.bounty.penaltyUntil
+
+                    // A relog keeps the penalty and the half-points kill (exploit review R71B-2).
+                    a.ifButton(World.LOGOUT_TAB, World.LOGOUT_BUTTON, 1)
+                    a.await("the logout") { a.packets().firstOrNull { it.prot.name == "LOGOUT" } }
+                    b.await("eve gone") { Unit.takeIf { world.playerNamed("eve") == null } }
+                    server.login("eve").use { again ->
+                        val back = again.await("eve again") { world.playerNamed("eve") }
+                        assertTrue(back !== eve)
+                        assertEquals(until, back.bounty.penaltyUntil, "the penalty kept")
+                        assertTrue(back.bounty.penaltyKillPending, "the half-points kill kept")
+                        assertNull(back.bounty.target)
+                    }
                 }
             }
         }
