@@ -116,7 +116,8 @@ class FairyRingCodes(val all: List<FairyRingCode>) {
  * Block page blocks "most forms of teleportation" without naming them, and its Fairy ring page doesn't say. No code in
  * the cache's table lands in the Wilderness and no ring stands in it, so the rings need no Wilderness check.
  * Not built yet: Zanaris's own content (its people, shops and doors), the elite Lumbridge & Draynor Diary freeing the
- * rings and the shed from the staff (no diaries yet), the house's spiritual fairy tree, the log's search box (the
+ * rings and the shed from the staff (no diaries yet), DIQ landing in a house's ring (step CON10b built the
+ * house's fairy ring and spirit tree & fairy ring, which dial out like any other: the Fairy ring (Construction) page), the log's search box (the
  * client's own).
  */
 class FairyRings(private val world: World, val codes: FairyRingCodes) {
@@ -141,6 +142,12 @@ class FairyRings(private val world: World, val codes: FairyRingCodes) {
         world.handlers.onButton(INTERFACE, CONFIRM) { confirm() }
         world.interfaces.onClose(INTERFACE) { player -> dialling.remove(player) }
         for (ring in RINGS) world.handlers.onLoc(ring, FAVOURITES) { op -> favourite(op.loc ?: return@onLoc, op.sub) }
+        // A house's fairy ring has a minor hub's options; its spirit tree & fairy ring has them one along, after Tree, with
+        // no Favourites (step CON10b).
+        world.handlers.onLoc(HOUSE_RING, ZANARIS) { op -> zanaris(op.loc ?: return@onLoc) }
+        world.handlers.onLoc(HOUSE_SPIRIT_RING, ZANARIS + 1) { op -> zanaris(op.loc ?: return@onLoc) }
+        world.handlers.onLoc(HOUSE_SPIRIT_RING, CONFIGURE + 1) { op -> configure(op.loc ?: return@onLoc) }
+        world.handlers.onLoc(HOUSE_SPIRIT_RING, LAST_DESTINATION + 1) { op -> lastDestination(op.loc ?: return@onLoc) }
         for (code in codes.all) {
             if (code.textComponent >= 0) {
                 world.handlers.onButton(LOG, code.textComponent) { op -> if (op.option == 1) useCode(code) else addFavourite(code) }
@@ -358,7 +365,11 @@ class FairyRings(private val world: World, val codes: FairyRingCodes) {
         /** `fairyring_homehub`: Zanaris's ring, BKS. */
         const val HOME_HUB = 29560
 
-        val RINGS = listOf(MINOR_HUB, HOME_HUB)
+        /** A house's fairy ring (`poh_fairy_ring`) and spirit tree & fairy ring (`poh_spirit_ring`), 2 by 2 (step CON10b). */
+        const val HOUSE_RING = 29228
+        const val HOUSE_SPIRIT_RING = 29229
+
+        val RINGS = listOf(MINOR_HUB, HOME_HUB, HOUSE_RING)
 
         const val ZANARIS = 1
         const val CONFIGURE = 2
@@ -453,8 +464,12 @@ class FairyRings(private val world: World, val codes: FairyRingCodes) {
 
         fun hasStaff(player: Player): Boolean = player.equipment[WearPos.WEAPON]?.id in STAVES
 
-        /** Whether [player] stands within a tile of [ring], which a 1 by 1 loc is used from. */
-        fun beside(player: Player, ring: ZoneLoc): Boolean =
-            player.level == ring.level && maxOf(kotlin.math.abs(player.x - ring.x), kotlin.math.abs(player.z - ring.z)) <= 1
+        /** Whether [player] stands within a tile of [ring], which a 1 by 1 loc (a house's, 2 by 2) is used from. */
+        fun beside(player: Player, ring: ZoneLoc): Boolean {
+            val far = if (ring.id == HOUSE_RING || ring.id == HOUSE_SPIRIT_RING) 1 else 0
+            val dx = if (player.x < ring.x) ring.x - player.x else maxOf(0, player.x - ring.x - far)
+            val dz = if (player.z < ring.z) ring.z - player.z else maxOf(0, player.z - ring.z - far)
+            return player.level == ring.level && maxOf(dx, dz) <= 1
+        }
     }
 }

@@ -437,7 +437,8 @@ class Houses(private val world: World) {
         for (dx in 0 until 8) {
             for (dz in 0 until 8) {
                 for (loc in world.locs.at(baseX + dx, baseZ + dz, room.floor)) {
-                    if (world.locs.types[loc.id]?.ops?.getOrNull(House.BUILD - 1) != House.BUILD_OP) continue
+                    // The superior garden's theme spaces have no Build (the theme is built on its feature space) but take its ground (CON10b).
+                    if (world.locs.types[loc.id]?.ops?.getOrNull(House.BUILD - 1) != House.BUILD_OP && loc.id !in FurnitureBuilds.HOTSPOTS) continue
                     house.hotspots[slot(loc.x, loc.z, loc.level, loc.layer)] = loc
                     val built = room.built[loc.id]
                     val shows = when {

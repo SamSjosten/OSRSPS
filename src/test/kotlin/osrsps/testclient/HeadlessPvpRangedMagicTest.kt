@@ -149,6 +149,11 @@ class HeadlessPvpRangedMagicTest {
                     a.playerOp(b.index, PlayerOps.ATTACK)
                     b.await("the first arrow") { Unit.takeIf { b.hitpoints() == 99 - max } }
                     assertEquals(Coord(3090, Z, 0), a.position, "five tiles off is in range")
+                    // Both sides are in PvP combat, the shooter though never hit (the house pools go by it; Codex review on #1113).
+                    val quin = server.world.playerNamed("quin")!!
+                    val rosa = server.world.playerNamed("rosa")!!
+                    assertEquals(-1L, quin.lastPvpHitTick)
+                    assertTrue(quin.lastPvpCombatTick >= 0 && rosa.lastPvpCombatTick >= 0)
                     a.await("the Ranged XP") { Unit.takeIf { a.stat(RANGED)!!.xp == rangedXp + 4 * max } }
                     assertTrue(a.inventory(WORN)[WearPos.AMMO]!!.count < ARROWS)
                 }

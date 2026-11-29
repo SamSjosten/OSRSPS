@@ -398,13 +398,21 @@ class PvpCombat(
         player.skills.addTenths(Skill.HITPOINTS, CombatMath.hitpointsXpTenths(damage))
     }
 
+    /** Queues [hit], and marks both players as in PvP combat now, landed or not ([Player.lastPvpCombatTick]). */
+    private fun queue(hit: Hit) {
+        hits += hit
+        val tick = currentTick()
+        hit.attacker.lastPvpCombatTick = tick
+        hit.target.lastPvpCombatTick = tick
+    }
+
     private fun swing(player: Player, target: Player, tick: Long) {
         val matchup = combat.pvpMatchup(player, target) ?: return
         player.nextAttackTick = tick + combat.attackSpeed(player)
         player.effects.anim(combat.anims(player).attack(matchup.style), 0)
         val damage = dealt(target, matchup.style.type, roll(player, matchup.attackRoll, matchup.defenceRoll, matchup.maxHit) ?: 0)
         styleXp(player, matchup.style, damage)
-        hits += Hit(player, target, damage, tick + late(target, tick), arena = arenaHitQueued(player, target), ring = inArena(player))
+        queue(Hit(player, target, damage, tick + late(target, tick), arena = arenaHitQueued(player, target), ring = inArena(player)))
         fought(player, target, tick)
     }
 
@@ -423,7 +431,7 @@ class PvpCombat(
             ranged.flyAt(player, target, travel, delay.toLong(), shot)
             val damage = dealt(target, AttackType.RANGED, roll(player, matchup.attackRoll, matchup.defenceRoll, matchup.maxHit) ?: 0)
             styleXp(player, matchup.style, damage)
-            hits += Hit(player, target, damage, tick + delay, landed = { ranged.landAmmo(player, spent, target.x, target.z, target.level) }, ring = inArena(player))
+            queue(Hit(player, target, damage, tick + delay, landed = { ranged.landAmmo(player, spent, target.x, target.z, target.level) }, ring = inArena(player)))
         }
         // The last one thrown: the fight ends rather than going on bare-handed (guessed, as at an NPC).
         return weapon.thrown && player.equipment[WearPos.WEAPON] == null
@@ -481,7 +489,7 @@ class PvpCombat(
             player.skills.addTenths(Skill.MAGIC, CombatMath.spellDamageXpTenths(damage))
         }
         player.skills.addTenths(Skill.HITPOINTS, CombatMath.hitpointsXpTenths(damage))
-        hits += Hit(player, target, damage, landTick, spell, hit = rolled != null, ring = inArena(player))
+        queue(Hit(player, target, damage, landTick, spell, hit = rolled != null, ring = inArena(player)))
         return rolled != null
     }
 
@@ -678,6 +686,7 @@ class PvpCombat(
         Teleblock.clear(player)
         player.pvpDamage.clear()
         player.lastPvpHitTick = -1
+        player.lastPvpCombatTick = -1
     }
 
     /**

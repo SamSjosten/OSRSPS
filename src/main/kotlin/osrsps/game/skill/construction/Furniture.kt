@@ -82,6 +82,16 @@ object FurnitureBuilds {
     private const val BIG = "big"
     private const val SMALL = "small"
     private const val END = "end"
+    private const val OUTER = "outer"
+    private const val INNER = "inner"
+    private const val EDGE = "edge"
+    private const val PATH_1 = "path1"
+    private const val PATH_2 = "path2"
+    private const val PATH_3 = "path3"
+    private const val PATH_CORNER = "path_corner"
+    private const val POST = "post"
+    private const val POST_M = "post_m"
+    private const val RIGHT = "right"
     private const val STAIRS = "stairs"
     private const val TOP = "top"
 
@@ -156,6 +166,29 @@ object FurnitureBuilds {
         15374 to Hotspot(RoomType.FORMAL_GARDEN, 4),
         15375 to Hotspot(RoomType.FORMAL_GARDEN, 5, SMALL),
         15376 to Hotspot(RoomType.FORMAL_GARDEN, 6, SMALL),
+        // poh_superior_garden_hotspot_*: the superior garden's (step CON10b), in its menu's order (teleport, topiary, pool,
+        // theme, fence, seating twice). The theme is built on its feature space (_theme_feature, the only theme space
+        // with Build) and lays its ground over the other theme spaces by their shape (outer and inner corners, edges,
+        // paths and the path's corner), as a rug does. Fence middles and posts. INFERRED: seating a (_a_left and
+        // _a_right, one bench's two halves) is the first seating place, b the second.
+        29120 to Hotspot(RoomType.SUPERIOR_GARDEN, 0),
+        29121 to Hotspot(RoomType.SUPERIOR_GARDEN, 1),
+        29122 to Hotspot(RoomType.SUPERIOR_GARDEN, 2),
+        29130 to Hotspot(RoomType.SUPERIOR_GARDEN, 3),
+        29123 to Hotspot(RoomType.SUPERIOR_GARDEN, 3, OUTER),
+        29124 to Hotspot(RoomType.SUPERIOR_GARDEN, 3, INNER),
+        29125 to Hotspot(RoomType.SUPERIOR_GARDEN, 3, EDGE),
+        29126 to Hotspot(RoomType.SUPERIOR_GARDEN, 3, PATH_1),
+        29127 to Hotspot(RoomType.SUPERIOR_GARDEN, 3, PATH_2),
+        29128 to Hotspot(RoomType.SUPERIOR_GARDEN, 3, PATH_3),
+        29129 to Hotspot(RoomType.SUPERIOR_GARDEN, 3, PATH_CORNER),
+        29131 to Hotspot(RoomType.SUPERIOR_GARDEN, 4),
+        29132 to Hotspot(RoomType.SUPERIOR_GARDEN, 4, POST),
+        29133 to Hotspot(RoomType.SUPERIOR_GARDEN, 4, POST_M),
+        29136 to Hotspot(RoomType.SUPERIOR_GARDEN, 5),
+        29137 to Hotspot(RoomType.SUPERIOR_GARDEN, 5, RIGHT),
+        29138 to Hotspot(RoomType.SUPERIOR_GARDEN, 6),
+        29139 to Hotspot(RoomType.SUPERIOR_GARDEN, 6, RIGHT),
         // poh_hall1_1_middle, _side, _corner (the rug) and _stairs_up or _stairs_top (the stair space): the skill hall's
         // first place, one rug or one staircase. The quest hall's (poh_hall2_1_*) are the same.
         15377 to Hotspot(RoomType.SKILL_HALL, 0, MIDDLE),
@@ -317,6 +350,17 @@ object FurnitureBuilds {
 
     /** A formal garden flower: [big] on a big plant space, [small] on a small one. */
     private fun flower(big: Int, small: Int, xp: Int) = Build(big, xp, mapOf(SMALL to small), farmingXp = xp)
+
+    /**
+     * A superior garden theme: [hero] on the feature space, and its ground on the other theme spaces by their shape. One
+     * [path] loc on all three path spaces, but the volcanic theme's three (`poh_theme_tzhaar_path_1` to `_3`). [farmingXp]
+     * as the theme's page has it: the Zen theme's equals its Construction XP, the others give none (Codex review on #1113).
+     */
+    private fun theme(hero: Int, outer: Int, inner: Int, edge: Int, path: List<Int>, pathCorner: Int, xp: Int, farmingXp: Int = 0) = Build(
+        hero, xp,
+        mapOf(OUTER to outer, INNER to inner, EDGE to edge, PATH_1 to path[0], PATH_2 to path[1 % path.size], PATH_3 to path[2 % path.size], PATH_CORNER to pathCorner),
+        farmingXp = farmingXp,
+    )
 
     private fun withStool(loc: Int, stool: Int, xp: Int) = Build(loc, xp, mapOf(STOOL to stool))
 
@@ -500,6 +544,35 @@ object FurnitureBuilds {
         // _small 5144 (the Daffodils page lists them the other way round).
         5918 to flower(5146, 5149, 70), 5919 to flower(5147, 5150, 100), 5920 to flower(5148, 5151, 122),
         5921 to flower(5140, 5143, 70), 5922 to flower(5141, 5144, 100), 5923 to flower(5142, 5145, 122),
+        // The superior garden (step CON10b; the Superior garden page's XP, each piece's page's loc id). The spirit tree,
+        // fairy ring, spirit tree & fairy ring and obelisk (poh_spirit_tree, poh_fairy_ring, poh_spirit_ring,
+        // poh_wilderness_obelisk); the trees give as much Farming XP (the page). Left out: the Raging Echoes trees
+        // (hidden rows, a League's scrolls).
+        5970 to Build(29227, 350, farmingXp = 350),
+        5971 to Build(29228, 535),
+        5972 to Build(29229, 885, farmingXp = 885),
+        5973 to Build(31554, 3_000),
+        5976 to Build(29230, 141, farmingXp = 141),
+        // The pools (poh_pool_restoration to _regeneration), each the upgrade of the one before.
+        5977 to Build(29237, 706),
+        5978 to Build(29238, 850),
+        5979 to Build(29239, 900),
+        5980 to Build(29240, 1_950),
+        5981 to Build(29241, 3_107),
+        // The Zen, Otherworldly (poh_theme_zanaris_*) and Volcanic (poh_theme_tzhaar_*) themes. INFERRED: the volcanic
+        // theme, with no _path_corner, has its fourth path (_path_4, 29257) on the path's corner space.
+        5982 to theme(29247, 29246, 29245, 29244, listOf(29242), 29243, 474, farmingXp = 474),
+        5983 to theme(29253, 29252, 29251, 29250, listOf(29248), 29249, 316),
+        5984 to theme(29261, 29260, 29259, 29258, listOf(29254, 29255, 29256), 29257, 4_464),
+        // Redwood and obsidian fences, middles and posts (poh_redwood_fence_*, poh_obsidian_fence_*); the marble wall is the
+        // formal garden's row, one loc on every fence space.
+        5985 to Build(29262, 240, mapOf(POST to 29263, POST_M to 29264)),
+        5986 to Build(29267, 2_741, mapOf(POST to 29268, POST_M to 29269)),
+        // Teak, gnome, marble and obsidian benches, left and right halves (poh_garden_bench_*_left and _right).
+        5987 to Build(29270, 540, mapOf(RIGHT to 29271)),
+        5988 to Build(29272, 840, mapOf(RIGHT to 29273)),
+        5989 to Build(29274, 3_000, mapOf(RIGHT to 29275)),
+        5990 to Build(29276, 2_331, mapOf(RIGHT to 29277)),
         // The staircases, by the order of their locs' names (inferred): oak, teak and marble are poh_stairs_3 to 5 and
         // their poh_stairstop_3 to 5; the limestone and marble spirals are poh_spiralstairs and _2, the same loc at the
         // top. XP is the Stair Space page's.
@@ -745,6 +818,13 @@ object FurnitureBuilds {
         (RoomType.FORMAL_GARDEN to 4) to listOf(5921, 5922, 5923, 6023, 6024, 6025),
         (RoomType.FORMAL_GARDEN to 5) to 5918..5920,
         (RoomType.FORMAL_GARDEN to 6) to 5921..5923,
+        (RoomType.SUPERIOR_GARDEN to 0) to 5970..5973,
+        (RoomType.SUPERIOR_GARDEN to 1) to listOf(5976),
+        (RoomType.SUPERIOR_GARDEN to 2) to 5977..5981,
+        (RoomType.SUPERIOR_GARDEN to 3) to 5982..5984,
+        (RoomType.SUPERIOR_GARDEN to 4) to listOf(5985, 5910, 5986),
+        (RoomType.SUPERIOR_GARDEN to 5) to 5987..5990,
+        (RoomType.SUPERIOR_GARDEN to 6) to 5987..5990,
         (RoomType.SKILL_HALL to 0) to listOf(5525, 5526, 5644, 5647, 5650, 5651, 5654, 5527, 5528),
         (RoomType.QUEST_HALL to 0) to listOf(5525, 5526, 5644, 5647, 5650, 5651, 5654, 5527, 5528),
         (RoomType.COMBAT_ROOM to 0) to 5633..5637,
@@ -794,11 +874,19 @@ object FurnitureBuilds {
     /** The staircases' rows (the Stair Space page). */
     val STAIRCASES: Set<Int> = setOf(5644, 5647, 5650, 5651, 5654)
 
-    /** The bagged trees and plants, planted with a watering can with water in it (the Garden page's footnotes; Codex on #979), and the formal garden's hedges and flowers (its page's footnote). */
-    val NEEDS_WATERING_CAN: Set<Int> = (5880..5898).toSet() + (5911..5923)
+    /**
+     * The bagged trees and plants, planted with a watering can with water in it (the Garden page's footnotes; Codex on
+     * #979), the formal garden's hedges and flowers (its page's footnote), and the superior garden's spirit tree, fairy
+     * ring, spirit tree & fairy ring, topiary bush and themes (its page's footnotes).
+     */
+    val NEEDS_WATERING_CAN: Set<Int> = (5880..5898).toSet() + (5911..5923) + (5970..5972) + 5976 + (5982..5984)
 
-    /** The gardens' trees, plants, hedges and flowers, planted without a hammer and saw (the Garden and Formal garden pages: those are for the rest). */
-    val PLANTED: Set<Int> = (5880..5898).toSet() + (5911..5923)
+    /**
+     * The gardens' trees, plants, hedges and flowers, planted without a hammer and saw (the Garden and Formal garden pages:
+     * those are for the rest), and the superior garden's natural teleports and topiary bush (its page: no saw; the
+     * Topiary bush page's tools). GUESSED: its themes, with no tools given, need the hammer and saw as the rest do.
+     */
+    val PLANTED: Set<Int> = (5880..5898).toSet() + (5911..5923) + (5970..5972) + 5976
 
     /** Watering cans with water, (1) to (8) (`watering_can_1` to `_8`), and Gricoller's can. */
     val WATERING_CANS: List<Int> = (5333..5340).toList() + 13353
@@ -845,7 +933,7 @@ object FurnitureBuilds {
      * fancy dress boxes, magic wardrobes and treasure chests short of the top one (step CON7d; the toy boxes have none).
      * Each opens the creation menu with what builds over it.
      */
-    val UPGRADABLE: Set<Int> = setOf(6786, 6787, 6788, 6789, 6793, 6794, 6796, 6797, 6798, 29336, 29337) +
+    val UPGRADABLE: Set<Int> = setOf(6786, 6787, 6788, 6789, 6793, 6794, 6796, 6797, 6798, 29336, 29337) + (29237..29240) +
         setOf(18778, 18780, 18766, 18767, 18768, 18769, 18770, 18772, 18774, 18784, 18786, 18788, 18790, 18792, 18794, 18804, 18806)
 
     /**

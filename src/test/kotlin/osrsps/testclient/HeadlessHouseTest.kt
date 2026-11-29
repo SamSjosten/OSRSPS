@@ -35,6 +35,8 @@ import osrsps.game.skill.construction.Jester
 import osrsps.game.skill.construction.TreasureHunt
 import osrsps.game.skill.construction.ElementalBalance
 import osrsps.game.skill.construction.PrizeChest
+import osrsps.game.skill.construction.SuperiorGarden
+import osrsps.game.skill.construction.SuperiorGardenLines
 import osrsps.game.combat.Spells
 import osrsps.game.content.Emotes
 import osrsps.game.combat.PvpInteraction
@@ -136,6 +138,20 @@ class HeadlessHouseTest {
         hotspot(TABLE_SPACE, "Table space"), hotspot(DECORATION_SPACE, "Decoration space"),
         hotspot(FORMAL_CENTREPIECE, "Centrepiece space"), hotspot(HEDGE_END_SPACE, "Hedging"), hotspot(SMALL_FLOWER_SPACE, "Small plant"),
         built(GAZEBO, "Gazebo"), built(THORNY_HEDGE_END, "Thorny hedge"), built(SMALL_SUNFLOWER, "Sunflower"),
+        hotspot(POOL_SPACE, "Pool space", 2), hotspot(THEME_FEATURE_SPACE, "Theme space", 2),
+        LocType(THEME_EDGE_SPACE, "Theme space", collision = LocCollisionType(width = 1, length = 1, interactType = 0)),
+        LocType(THEME_OUTER_SPACE, "Theme space", collision = LocCollisionType(width = 1, length = 1, interactType = 0)),
+        LocType(THEME_PATH_CORNER_SPACE, "Theme space", collision = LocCollisionType(width = 1, length = 1, interactType = 0)),
+        LocType(RESTORATION_POOL, "Pool of Restoration", ops = listOf("Drink", null, null, "Upgrade", "Remove"), collision = LocCollisionType(width = 2, length = 2)),
+        LocType(RESTORATION_POOL + 2, "Pool of Rejuvenation", ops = listOf("Drink", null, null, "Upgrade", "Remove"), collision = LocCollisionType(width = 2, length = 2)),
+        LocType(SuperiorGarden.OBELISK, "Obelisk", ops = listOf("Activate", "Teleport to destination", "Set destination", null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(osrsps.game.content.SpiritTrees.HOUSE_TREE, "Spirit tree", ops = listOf("Travel", null, "Last-destination", null, "Remove"), collision = LocCollisionType(width = 2, length = 2)),
+        LocType(osrsps.game.content.FairyRings.HOUSE_RING, "Fairy ring", ops = listOf("Zanaris", "Configure", "Last-destination", null, "Remove"), collision = LocCollisionType(width = 2, length = 2)),
+        LocType(RESTORATION_POOL + 1, "Pool of Revitalisation", ops = listOf("Drink", null, null, "Upgrade", "Remove"), collision = LocCollisionType(width = 2, length = 2)),
+        LocType(ZEN_THEME, "Zen theme", ops = listOf(null, null, null, null, "Remove"), collision = LocCollisionType(width = 2, length = 2)),
+        LocType(ZEN_THEME - 3, "Zen garden", collision = LocCollisionType(width = 1, length = 1, interactType = 0)),
+        LocType(ZEN_THEME - 1, "Zen garden", collision = LocCollisionType(width = 1, length = 1, interactType = 0)),
+        LocType(ZEN_THEME - 4, "Zen garden", collision = LocCollisionType(width = 1, length = 1, interactType = 0)),
         built(WOOD_TABLE, "Table"), built(GREENMAN, "Greenman carving"),
         hotspot(STOVE_SPACE, "Stove space"), hotspot(SHELF_SPACE, "Shelf space"), hotspot(CROCKERY_SPACE, "Shelf space"), hotspot(SINK_SPACE, "Sink space"),
         built(FIREPIT, "Firepit"), built(PUMP, "Pump and drain"),
@@ -274,6 +290,7 @@ class HeadlessHouseTest {
         objs[BAGGED_DEAD_TREE] = ObjType(BAGGED_DEAD_TREE, "Bagged dead tree")
         objs[BAGGED_PLANT_1] = ObjType(BAGGED_PLANT_1, "Bagged plant 1")
         objs[WATERING_CAN_8] = ObjType(WATERING_CAN_8, "Watering can(8)")
+        objs[osrsps.game.content.LumbridgeSwamp.DRAMEN_STAFF] = ObjType(osrsps.game.content.LumbridgeSwamp.DRAMEN_STAFF, "Dramen staff", iops = listOf(null, "Wield", null, null, "Drop"), wearpos1 = WearPos.WEAPON, internalName = "dramen_staff")
         objs[KNIFE] = ObjType(KNIFE, "Knife")
         objs[BONES] = ObjType(BONES, "Bones", iops = listOf("Bury", null, null, null, "Drop"), certlink = NOTED_BONES, category = ServantJobs.BONES_CATEGORY)
         objs[NOTED_BONES] = ObjType(NOTED_BONES, "Bones", stackable = true, certlink = BONES, certtemplate = 799)
@@ -304,20 +321,27 @@ class HeadlessHouseTest {
         val combat = RoomType.COMBAT_ROOM
         val costume = RoomType.COSTUME_ROOM
         val formal = RoomType.FORMAL_GARDEN
+        val superior = RoomType.SUPERIOR_GARDEN
         val chapel = RoomType.CHAPEL
         val bedroom = RoomType.BEDROOM
-        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, rick, demonButler, cook, *spheres.toTypedArray())
+        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, NpcType(osrsps.game.content.SpiritTrees.SMALL_HEAD, "Spirit tree"), rick, demonButler, cook, *spheres.toTypedArray())
         World(
             crcs,
             CollisionMap().apply {
                 markLoaded(garden.templateX shr 6, garden.templateZ shr 6)
                 markLoaded(PORTAL_X shr 6, PORTAL_Z shr 6)
                 markLoaded(AGENT_X shr 6, AGENT_Z shr 6)
+                // Where the superior garden's teleports go.
+                markLoaded(ZANARIS_RING.x shr 6, ZANARIS_RING.z shr 6)
+                osrsps.game.content.SpiritTreeSpot.GRAND_EXCHANGE.landing!!.let { markLoaded(it.x shr 6, it.z shr 6) }
+                for (o in osrsps.game.content.WildernessObelisks.ALL) markLoaded(o.x shr 6, o.z shr 6)
             },
             objTypes = ObjTypes(objs),
             rangedWeapons = osrsps.game.combat.RangedWeapons.load(ObjTypes(objs), osrsps.game.SeqNames.NONE, osrsps.game.SpotanimNames.NONE),
             spells = osrsps.game.combat.Spells.load(ObjTypes(objs), osrsps.game.SeqNames.NONE, osrsps.game.SpotanimNames.NONE),
             npcTypes = npcTypes,
+            // Zanaris's code, as HeadlessFairyRingsTest's (the log's line a stand-in).
+            fairyRingCodes = osrsps.game.content.FairyRingCodes(listOf(osrsps.game.content.FairyRingCode(321, 57, osrsps.game.content.FairyRings.ZANARIS_CODE, ZANARIS_RING, description = "<br>bks line", textComponent = 60, faveIconComponent = 61))),
             // The combat stones' entry from the resources (the dummies' too), so Hit fights them as live.
             npcCombat = osrsps.game.combat.NpcCombat.load(npcTypes, osrsps.game.SeqNames.NONE),
             // Rick stands beside the estate agent as if at the Servants' Guild (outside any house is all hiring needs).
@@ -367,6 +391,13 @@ class HeadlessHouseTest {
                 add(ZoneLoc(FORMAL_CENTREPIECE, LocShape.CENTREPIECE_STRAIGHT, 0, formal.templateX + 3, formal.templateZ + 3, 0))
                 add(ZoneLoc(HEDGE_END_SPACE, LocShape.CENTREPIECE_STRAIGHT, 3, formal.templateX, formal.templateZ + 2, 0))
                 add(ZoneLoc(SMALL_FLOWER_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, formal.templateX + 1, formal.templateZ + 5, 0))
+                // A superior garden's pool and theme feature spaces, 2 by 2 where the cache has them, and three of the theme
+                // spaces the theme lays its ground on (an outer corner, an edge and the path's corner).
+                add(ZoneLoc(POOL_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, superior.templateX + 6, superior.templateZ, 0))
+                add(ZoneLoc(THEME_FEATURE_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, superior.templateX + 6, superior.templateZ + 6, 0))
+                add(ZoneLoc(THEME_OUTER_SPACE, LocShape.GROUND_DECOR, 2, superior.templateX, superior.templateZ, 0))
+                add(ZoneLoc(THEME_EDGE_SPACE, LocShape.GROUND_DECOR, 3, superior.templateX, superior.templateZ + 2, 0))
+                add(ZoneLoc(THEME_PATH_CORNER_SPACE, LocShape.GROUND_DECOR, 0, superior.templateX + 1, superior.templateZ + 1, 0))
                 // A costume room's treasure chest space, one tile.
                 add(ZoneLoc(CHEST_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, costume.templateX + 4, costume.templateZ + 4, 0))
                 // A chapel's icon, altar and statue spaces, one tile each in a row.
@@ -419,6 +450,7 @@ class HeadlessHouseTest {
                     RoomType.CHAPEL.id to listOf(icons, altars, emptyList(), windows, emptyList(), statues),
                     RoomType.BEDROOM.id to listOf(beds),
                     RoomType.FORMAL_GARDEN.id to listOf(gazebos, emptyList(), hedges, emptyList(), emptyList(), sunflowers),
+                    RoomType.SUPERIOR_GARDEN.id to listOf(emptyList(), emptyList(), pools, themes),
                 ),
             ),
             // The treasure chest's first three lists, a set of one item each (the cache's hold reward sets).
@@ -478,6 +510,12 @@ class HeadlessHouseTest {
     private val gazebos = listOf(FurnitureOption(5900, "Gazebo", 8192, listOf(MAHOGANY_PLANK to 8, STEEL_BAR to 4), level = 65))
     private val hedges = listOf(FurnitureOption(5911, "Thorny hedge", 8203, listOf(BAGGED_THORNY_HEDGE to 1), level = 56))
     private val sunflowers = listOf(FurnitureOption(5918, "Sunflower", 8213, listOf(BAGGED_SUNFLOWER to 1), level = 66))
+    /** The superior garden's first two pools, the second an upgrade of the first, and its Zen theme (materials made up). */
+    private val pools = listOf(
+        FurnitureOption(5977, "Restoration pool", 20639, listOf(OAK_PLANK to 2), level = 65),
+        FurnitureOption(5978, "Revitalisation pool", 20640, listOf(TEAK_PLANK to 2), level = 70, upgradeFrom = 1),
+    )
+    private val themes = listOf(FurnitureOption(5982, "Zen theme", 20644, listOf(MAHOGANY_PLANK to 2), level = 65))
     private val trees = listOf(FurnitureOption(DEAD_TREE_ROW, "Tree", 8173, listOf(BAGGED_DEAD_TREE to 1), level = 5))
     private val smallPlants = listOf(FurnitureOption(PLANT_ROW, "Plant", 8180, listOf(BAGGED_PLANT_1 to 1), level = 1))
 
@@ -2412,6 +2450,156 @@ class HeadlessHouseTest {
     }
 
     @Test
+    fun `a superior garden's pool is built, upgraded and drunk from, and its theme lays its ground over the theme spaces`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("lena").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("lena")!!
+                val gx = House.STARTER_X + 1
+                val gz = House.STARTER_Z
+                server.onTick { player.house!!.rooms += HouseRoom(RoomType.SUPERIOR_GARDEN, gx, gz) }
+                client.command("setlevel construction 70")
+                for ((obj, count) in listOf(OAK_PLANK to 2, TEAK_PLANK to 2, MAHOGANY_PLANK to 2, HAMMER to 1, SAW to 1, WATERING_CAN_8 to 1)) client.command("item $obj $count")
+                client.await("the materials") { if (client.count(MAHOGANY_PLANK) == 2 && client.count(WATERING_CAN_8) == 1) Unit else null }
+                val xp = client.await("level 70") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.level == 70 } }.xp
+                val at = client.goIn(House.BUILD_MODE)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val rx = instance.baseX + (gx shl 3)
+                val rz = instance.baseZ + (gz shl 3)
+                fun pick(loc: Int, x: Int, z: Int, op: Int) {
+                    client.locOp(loc, x, z, op)
+                    client.await("the creation menu on $loc") { if (Furniture.MENU in client.openInterfaces()) Unit else null }
+                    client.resumePause(Furniture.MENU, Furniture.MENU_CONTENTS, 1)
+                }
+
+                pick(POOL_SPACE, rx + 6, rz, House.BUILD)
+                client.await("the restoration pool") { if (client.shown(RESTORATION_POOL, rx + 6, rz)) Unit else null }
+                // Upgrade offers the revitalisation pool, which takes its place.
+                pick(RESTORATION_POOL, rx + 6, rz, Furniture.UPGRADE)
+                client.await("the revitalisation pool") { if (client.shown(RESTORATION_POOL + 1, rx + 6, rz)) Unit else null }
+                client.await("both pools' XP") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.xp == xp + 706 + 850 } }
+
+                // Drink fills special attack and run energy.
+                server.onTick {
+                    server.world.specialAttacks.setEnergy(player, 0)
+                    player.runEnergy = 0
+                }
+                client.locOp(RESTORATION_POOL + 1, rx + 6, rz, SuperiorGarden.DRINK)
+                client.await("the drink") { if (server.world.specialAttacks.energy(player) == 1000 && player.runEnergy == osrsps.game.Movement.MAX_ENERGY) Unit else null }
+
+                // The Zen theme: its tree on the feature space, its sand and grass over the rest.
+                val farming = client.await("Farming") { client.stat(Skill.FARMING.id) }.xp
+                pick(THEME_FEATURE_SPACE, rx + 6, rz + 6, House.BUILD)
+                client.await("the Zen theme") { if (client.shown(ZEN_THEME, rx + 6, rz + 6)) Unit else null }
+                client.await("the theme's XP") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.xp == xp + 706 + 850 + 474 } }
+                // As much Farming XP (the Zen theme's page).
+                client.await("the theme's Farming XP") { client.stat(Skill.FARMING.id)?.takeIf { it.xp == farming + 474 } }
+                val room = player.house!!.rooms.first { it.type == RoomType.SUPERIOR_GARDEN }
+                // Every theme space takes its shape's piece: outer corner, inner corner, edge, the three paths, the path's corner.
+                assertEquals(
+                    mapOf(
+                        POOL_SPACE to RESTORATION_POOL + 1, THEME_FEATURE_SPACE to ZEN_THEME, THEME_OUTER_SPACE to ZEN_THEME - 1, THEME_OUTER_SPACE + 1 to ZEN_THEME - 2,
+                        THEME_EDGE_SPACE to ZEN_THEME - 3, THEME_EDGE_SPACE + 1 to ZEN_THEME - 5, THEME_EDGE_SPACE + 2 to ZEN_THEME - 5, THEME_EDGE_SPACE + 3 to ZEN_THEME - 5,
+                        THEME_PATH_CORNER_SPACE to ZEN_THEME - 4,
+                    ),
+                    room.built.toMap(),
+                )
+                assertNotNull(server.world.locs.find(ZEN_THEME - 3, rx, rz + 2, at.level), "the grass on the edge space")
+                assertNotNull(server.world.locs.find(ZEN_THEME - 4, rx + 1, rz + 1, at.level), "the sand on the path's corner")
+                val back = osrsps.game.skill.construction.HouseSaves.fromJson(osrsps.game.skill.construction.HouseSaves.toJson(player.house!!))
+                assertEquals(room.built.toMap(), back.rooms.first { it.type == RoomType.SUPERIOR_GARDEN }.built.toMap())
+            }
+        }
+    }
+
+    @Test
+    fun `a superior garden's obelisk, spirit tree and fairy ring travel, and its pools refuse after PvP combat on either side and reset the prayer drain`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("mira").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("mira")!!
+                val gx = House.STARTER_X + 1
+                val gz = House.STARTER_Z
+                server.onTick { player.house!!.rooms += HouseRoom(RoomType.SUPERIOR_GARDEN, gx, gz) }
+                val at = client.goIn(House.HOME)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val rx = instance.baseX + (gx shl 3)
+                val rz = instance.baseZ + (gz shl 3)
+                // The garden's pieces, built there as far as the house knows (Codex review on #1113).
+                val pool = ZoneLoc(RESTORATION_POOL + 2, LocShape.CENTREPIECE_STRAIGHT, 0, rx + 6, rz, at.level)
+                val obelisk = ZoneLoc(SuperiorGarden.OBELISK, LocShape.CENTREPIECE_STRAIGHT, 0, rx + 1, rz + 1, at.level)
+                val tree = ZoneLoc(osrsps.game.content.SpiritTrees.HOUSE_TREE, LocShape.CENTREPIECE_STRAIGHT, 0, rx + 3, rz + 5, at.level)
+                val ring = ZoneLoc(osrsps.game.content.FairyRings.HOUSE_RING, LocShape.CENTREPIECE_STRAIGHT, 0, rx + 3, rz + 2, at.level)
+                server.onTick {
+                    val room = player.house!!.room(gx, gz)!!
+                    for ((i, loc) in listOf(pool, obelisk, tree, ring).withIndex()) {
+                        room.built[-1 - i] = loc.id
+                        server.world.locs.add(loc)
+                    }
+                }
+                client.await("the pieces") { if (listOf(pool, obelisk, tree, ring).all { client.shown(it.id, it.x, it.z) }) Unit else null }
+                fun home() {
+                    client.goIn(House.HOME)
+                    server.onTick { for (loc in listOf(pool, obelisk, tree, ring)) if (!server.world.locs.exists(loc)) server.world.locs.add(loc) }
+                    client.await("the pieces back") { if (listOf(pool, obelisk, tree, ring).all { client.shown(it.id, it.x, it.z) }) Unit else null }
+                }
+
+                // The pools refuse soon after PvP combat, the attacker's as much as the one attacked.
+                server.onTick {
+                    server.world.specialAttacks.setEnergy(player, 0)
+                    player.lastPvpCombatTick = server.world.tick
+                }
+                client.locOp(pool.id, pool.x, pool.z, SuperiorGarden.DRINK)
+                client.await("the refusal") { client.messages().firstOrNull { it.text == "[${SuperiorGardenLines.POOL_COMBAT.key}]" } }
+                assertEquals(0, server.onTick { server.world.specialAttacks.energy(player) })
+                // Later, rejuvenation restores prayer and starts the fractional drain afresh.
+                server.onTick {
+                    player.lastPvpCombatTick = -1
+                    player.skills.setCurrentLevel(Skill.PRAYER, 0)
+                    player.prayerDrainCounter = 50
+                }
+                client.locOp(pool.id, pool.x, pool.z, SuperiorGarden.DRINK)
+                client.await("the drink") { if (server.onTick { server.world.specialAttacks.energy(player) } == 1000) Unit else null }
+                assertEquals(0, server.onTick { player.prayerDrainCounter })
+                assertEquals(server.onTick { player.skills.baseLevel(Skill.PRAYER) }, server.onTick { player.skills.currentLevel(Skill.PRAYER) })
+
+                // The obelisk: one of the six Wilderness obelisks. (No Tele Block reaches a house: it ends outside the
+                // Wilderness, so the handler's check has nothing to test here.)
+                client.locOp(obelisk.id, obelisk.x, obelisk.z, SuperiorGarden.ACTIVATE)
+                client.await("a Wilderness obelisk") { osrsps.game.content.WildernessObelisks.ALL.firstOrNull { it.x == player.x && it.z == player.z } }
+                client.await("the arrival message") { client.messages().firstOrNull { it.text == "[${osrsps.game.content.WildernessObeliskLines.TELEPORTED.key}]" } }
+
+                // The spirit tree: Your house is where it is; the Grand Exchange is a trip.
+                home()
+                client.locOp(tree.id, tree.x, tree.z, osrsps.game.content.SpiritTrees.TRAVEL)
+                client.await("the travel menu") { if (osrsps.game.content.SpiritTrees.MENU in client.openInterfaces()) Unit else null }
+                client.resumePause(osrsps.game.content.SpiritTrees.MENU, osrsps.game.content.SpiritTrees.MENU_ENTRIES, osrsps.game.content.SpiritTreeSpot.YOUR_HOUSE.ordinal)
+                client.chats("spirit_tree.already_here")
+                client.awaitClosed()
+                client.locOp(tree.id, tree.x, tree.z, osrsps.game.content.SpiritTrees.TRAVEL)
+                client.await("the travel menu again") { if (osrsps.game.content.SpiritTrees.MENU in client.openInterfaces()) Unit else null }
+                client.resumePause(osrsps.game.content.SpiritTrees.MENU, osrsps.game.content.SpiritTrees.MENU_ENTRIES, osrsps.game.content.SpiritTreeSpot.GRAND_EXCHANGE.ordinal)
+                client.awaitDialogue("the bark box") { it is DialogueView.Message && it.text == "[${osrsps.game.content.SpiritTreeLines.BARK.key}]" }
+                client.continueDialogue()
+                val ge = osrsps.game.content.SpiritTreeSpot.GRAND_EXCHANGE.landing!!
+                client.await("at the Grand Exchange", timeoutMillis = 10_000) { if (player.x == ge.x && player.z == ge.z) Unit else null }
+
+                // The fairy ring: Zanaris with a staff.
+                client.command("item ${osrsps.game.content.LumbridgeSwamp.DRAMEN_STAFF}")
+                val slot = client.await("the staff") { client.slotOf(osrsps.game.content.LumbridgeSwamp.DRAMEN_STAFF).takeIf { it >= 0 } }
+                client.ifButton(InventoryTab.INTERFACE, InventoryTab.ITEMS, 3, slot, osrsps.game.content.LumbridgeSwamp.DRAMEN_STAFF)
+                client.await("the staff worn") { if (server.onTick { player.equipment[WearPos.WEAPON]?.id } == osrsps.game.content.LumbridgeSwamp.DRAMEN_STAFF) Unit else null }
+                home()
+                client.locOp(ring.id, ring.x, ring.z, osrsps.game.content.FairyRings.ZANARIS)
+                val zanaris = ZANARIS_RING
+                client.await("in Zanaris", timeoutMillis = 10_000) { if (player.x == zanaris.x && player.z == zanaris.z) Unit else null }
+            }
+        }
+    }
+
+    @Test
     fun `a staircase goes up from a hall, builds a hall at its top, and the upper floor keeps to the Wiki's rules`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("kira").use { client ->
@@ -3475,6 +3663,15 @@ class HeadlessHouseTest {
         const val OAK_LOGS = 1521
         const val MAKEOVER_TEMP = 3787
         const val FORMAL_CENTREPIECE = 15368
+        const val POOL_SPACE = 29122
+        const val THEME_FEATURE_SPACE = 29130
+        const val THEME_OUTER_SPACE = 29123
+        const val THEME_EDGE_SPACE = 29125
+        const val THEME_PATH_CORNER_SPACE = 29129
+        const val RESTORATION_POOL = 29237
+        /** Zanaris's ring, BKS's landing. */
+        val ZANARIS_RING = osrsps.game.content.Destination(2412, 4434, 0)
+        const val ZEN_THEME = 29247
         const val HEDGE_END_SPACE = 15370
         const val SMALL_FLOWER_SPACE = 15375
         const val GAZEBO = 6748
