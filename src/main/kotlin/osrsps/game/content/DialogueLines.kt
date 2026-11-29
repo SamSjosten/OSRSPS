@@ -77,6 +77,7 @@ import osrsps.game.skill.construction.ServantFetchLines
 import osrsps.game.skill.construction.ServantServingLines
 import osrsps.game.skill.construction.SuperiorGardenLines
 import osrsps.game.skill.construction.DungeonLines
+import osrsps.game.skill.construction.OublietteLines
 import osrsps.game.skill.construction.CostumeLines
 import osrsps.game.skill.construction.EstateAgentLines
 import osrsps.game.skill.SlayerLines
@@ -218,6 +219,7 @@ object DialogueLines {
         ServantServingLines,
         SuperiorGardenLines,
         DungeonLines,
+        OublietteLines,
         CostumeLines,
         CookLines,
         CookingLines,

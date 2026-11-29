@@ -63,6 +63,7 @@ import osrsps.game.skill.construction.CostumeList
 import osrsps.game.skill.construction.CostumeRoom
 import osrsps.game.skill.construction.CostumeSet
 import osrsps.game.skill.construction.Dungeon
+import osrsps.game.skill.construction.Oubliette
 import osrsps.game.skill.construction.EstateAgent
 import osrsps.game.skill.construction.Furniture
 import osrsps.game.skill.construction.FurnitureBuilds
@@ -195,6 +196,12 @@ class HeadlessHouseTest {
         hotspot(DUNGEON_TRAP_SPACE, "Trap space"), hotspot(DUNGEON_DOOR_SPACE, "Door space"), hotspot(DUNGEON_DOOR_SPACE + 1, "Door space"), hotspot(LEVER_SPACE, "Lever space"),
         LocType(OAK_LEVER, "Lever", ops = listOf("Pull", "Challenge-mode", null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         built(SPIKE_TRAP, "Spike trap"), built(SPIKE_TRAP + 5, "Spike hidden"),
+        hotspot(PIT_FLOOR_SPACE, "Floor space"), hotspot(CAGE_DOOR_SPACE, "Prison space"), hotspot(LADDER_SPACE, "Ladder space"), hotspot(TRAPDOOR_SPACE, "Trapdoor space"),
+        built(FLAME_PIT, "Fire"), door(OAK_CAGE_DOOR + 1, "Close"),
+        LocType(OAK_CAGE_DOOR, "Door", ops = listOf("Open", "Pick-lock", "Force", null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(OAK_TRAPDOOR, "Oak trapdoor", ops = listOf("Open", null, null, "Remove-room", "Remove"), collision = LocCollisionType(width = 1, length = 1, interactType = 0)),
+        LocType(OAK_TRAPDOOR + 3, "Oak trapdoor", ops = listOf("Go-down", "Close", null, "Remove-room", "Remove"), collision = LocCollisionType(width = 1, length = 1, interactType = 0)),
+        LocType(OAK_LADDER, "Ladder", ops = listOf("Climb", null, null, "Remove-room", "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(OAK_DUNGEON_DOOR, "Door", ops = listOf("Open", "Pick-lock", "Force", null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(OAK_DUNGEON_DOOR + 1, "Door", ops = listOf("Open", "Pick-lock", "Force", null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         door(OAK_DUNGEON_DOOR + 6, "Close"), door(OAK_DUNGEON_DOOR + 7, "Close"),
@@ -440,6 +447,13 @@ class HeadlessHouseTest {
                 add(ZoneLoc(DUNGEON_DOOR_SPACE, LocShape.WALL_STRAIGHT, 1, corridorRoom.templateX + 3, corridorRoom.templateZ + 6, 0))
                 add(ZoneLoc(DUNGEON_DOOR_SPACE + 1, LocShape.WALL_STRAIGHT, 1, corridorRoom.templateX + 4, corridorRoom.templateZ + 6, 0))
                 add(ZoneLoc(LEVER_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, RoomType.THRONE_ROOM.templateX + 5, RoomType.THRONE_ROOM.templateZ + 5, 0))
+                // The throne room's trapdoor space at 1,6, and the oubliette's ladder space under it, a pit floor tile at 3,3
+                // and its cage door at 3,5, where the cache has them.
+                add(ZoneLoc(TRAPDOOR_SPACE, LocShape.GROUND_DECOR, 0, RoomType.THRONE_ROOM.templateX + 1, RoomType.THRONE_ROOM.templateZ + 6, 0))
+                val oubliette = RoomType.OUBLIETTE
+                add(ZoneLoc(LADDER_SPACE, LocShape.CENTREPIECE_STRAIGHT, 2, oubliette.templateX + 1, oubliette.templateZ + 6, 0))
+                add(ZoneLoc(PIT_FLOOR_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, oubliette.templateX + 3, oubliette.templateZ + 3, 0))
+                add(ZoneLoc(CAGE_DOOR_SPACE, LocShape.WALL_STRAIGHT, 1, oubliette.templateX + 3, oubliette.templateZ + 5, 0))
                 // A formal garden's centrepiece, a hedge's end and a small plant, where the cache has them.
                 add(ZoneLoc(FORMAL_CENTREPIECE, LocShape.CENTREPIECE_STRAIGHT, 0, formal.templateX + 3, formal.templateZ + 3, 0))
                 add(ZoneLoc(HEDGE_END_SPACE, LocShape.CENTREPIECE_STRAIGHT, 3, formal.templateX, formal.templateZ + 2, 0))
@@ -3393,6 +3407,65 @@ class HeadlessHouseTest {
     }
 
     @Test
+    fun `a throne room trapdoor leads its owner down to the oubliette and its ladder back up, the flame pit burns in challenge mode, and the owner opens the cage`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("orla").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("orla")!!
+                val hx = House.STARTER_X + 1
+                val hz = House.STARTER_Z
+                server.onTick {
+                    player.house!!.rooms += HouseRoom(RoomType.THRONE_ROOM, hx, hz, built = hashMapOf(LEVER_SPACE to OAK_LEVER, TRAPDOOR_SPACE to OAK_TRAPDOOR))
+                    player.house!!.rooms += HouseRoom(
+                        RoomType.OUBLIETTE, hx, hz, House.DUNGEON,
+                        built = hashMapOf(PIT_FLOOR_SPACE to FLAME_PIT, CAGE_DOOR_SPACE to OAK_CAGE_DOOR, LADDER_SPACE to OAK_LADDER),
+                    )
+                }
+                client.await("the rooms") { if (player.house!!.room(hx, hz, House.DUNGEON) != null) Unit else null }
+                client.tele(OUTSIDE.x, OUTSIDE.z)
+                client.locOp(House.RIMMINGTON_PORTAL, PORTAL_X, PORTAL_Z, House.ENTER)
+                client.menu("construction.enter_house", "construction.enter_building", "construction.enter_friend", "construction.enter_nothing")
+                client.chooseOption(1)
+                val at = client.await("the house") { client.position?.takeIf { it.x >= 6400 && it.level == House.GROUND } }
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val rx = instance.baseX + (hx shl 3)
+                val rz = instance.baseZ + (hz shl 3)
+
+                // The trapdoor opens, and Go-down lands on the same tile in the oubliette.
+                client.command("tele ${rx + 2} ${rz + 6} 1")
+                client.await("the throne room") { client.position?.takeIf { it == Coord(rx + 2, rz + 6, House.GROUND) } }
+                client.locOp(OAK_TRAPDOOR, rx + 1, rz + 6, Oubliette.OPEN)
+                client.await("the trapdoor open") { if (server.world.locs.at(rx + 1, rz + 6, House.GROUND).any { it.id == OAK_TRAPDOOR + 3 }) Unit else null }
+                client.locOp(OAK_TRAPDOOR + 3, rx + 1, rz + 6, Oubliette.GO_DOWN)
+                client.await("the oubliette") { client.position?.takeIf { it == Coord(rx + 1, rz + 6, House.DUNGEON) } }
+
+                // The ladder climbs back up.
+                client.locOp(OAK_LADDER, rx + 1, rz + 6, Oubliette.CLIMB)
+                client.await("back up") { client.position?.takeIf { it == Coord(rx + 1, rz + 6, House.GROUND) } }
+
+                // In challenge mode, with the lever above, the flame pit burns whoever stands in it.
+                server.onTick { server.world.houses.houseAt(rx, rz)!!.challenge = true }
+                client.command("tele ${rx + 3} ${rz + 3} 0")
+                client.await("the pit") { client.position?.takeIf { it == Coord(rx + 3, rz + 3, House.DUNGEON) } }
+                assertTrue(server.onTick { server.world.houseOubliette.inside(server.world.houses.houseAt(rx, rz)!!, player) })
+                client.await("the flames") { client.messages().firstOrNull { it.text == "[construction_oubliette.flames]" } }
+
+                // Its owner's Force on the cage door, from inside, just opens it: no roll and no XP (as R73A-2's doors).
+                client.command("tele ${rx + 3} ${rz + 4} 0")
+                client.await("by the door") { client.position?.takeIf { it == Coord(rx + 3, rz + 4, House.DUNGEON) } }
+                val strength = server.onTick { player.skills.xp(osrsps.game.Skill.STRENGTH) }
+                client.locOp(OAK_CAGE_DOOR, rx + 3, rz + 5, Oubliette.FORCE)
+                client.await("the door open") {
+                    val near = (rx + 2..rx + 4).flatMap { x -> (rz + 4..rz + 6).flatMap { z -> server.world.locs.at(x, z, House.DUNGEON).map { it.id } } }
+                    if (OAK_CAGE_DOOR + 1 in near) Unit else null
+                }
+                assertEquals(strength, server.onTick { player.skills.xp(osrsps.game.Skill.STRENGTH) })
+            }
+        }
+    }
+
+    @Test
     fun `a boxing ring is built over its whole space, its rope climbed both ways, and the rack's gloves stay in the house`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("lena").use { client ->
@@ -4284,6 +4357,14 @@ class HeadlessHouseTest {
         const val LEVER_SPACE = 15435
         const val OAK_LEVER = 13674
         const val SPIKE_TRAP = 13356
+        const val PIT_FLOOR_SPACE = 15350
+        const val CAGE_DOOR_SPACE = 15353
+        const val LADDER_SPACE = 15356
+        const val TRAPDOOR_SPACE = 15438
+        const val FLAME_PIT = 13337
+        const val OAK_CAGE_DOOR = 13314
+        const val OAK_TRAPDOOR = 13675
+        const val OAK_LADDER = 13328
         const val OAK_DUNGEON_DOOR = 13344
         const val LIT_CANDLE = 33
         const val TREE_SPACE = 15363

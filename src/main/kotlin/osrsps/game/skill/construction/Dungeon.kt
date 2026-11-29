@@ -52,7 +52,7 @@ object DungeonLines : Lines("construction_dungeon", "Player-owned house dungeon"
  *   (Mod Ash's 12% at level 1, 47% at 50 and 82% at 99), a dodge giving 5, 7.5, 10, 15 or 20 Agility XP. A spike trap
  *   hurts 3 to 5 and throws the player back; a man trap hurts 9 to 11; a tangle vine holds them (about five seconds,
  *   the Dungeon page); a marble trap lowers Agility by a twentieth of its level, plus one; a teleport trap sends them up
- *   to twenty tiles away (there is no oubliette yet: with one, it would send them there, step CON10h).
+ *   to twenty tiles away, or into the oubliette's pit where the dungeon has one (step CON10h, [Oubliette.pit]).
  * - Out of building mode a trap shows its hidden form (`poh_trap_1_hidden` to `_5_hidden`).
  *
  * Construction step CON10g: the dungeon's guards, from the Wiki's Guard space page and each guard's page (read
@@ -246,7 +246,9 @@ class Dungeon(private val world: World, private val houses: Houses) {
             }
             Trap.TELEPORT -> {
                 world.message(player, DungeonLines.TELEPORT_TRAP)
-                landing(house, player)?.let { world.teleport(player, it.x, it.z, House.DUNGEON) }
+                // Into the oubliette's pit, where there is one (step CON10h).
+                val state = world.playerBySaveKey(house.owner)?.house ?: player.house
+                (state?.let { world.houseOubliette.pit(house, it) } ?: landing(house, player))?.let { world.teleport(player, it.x, it.z, House.DUNGEON) }
             }
         }
         logger.info { "${player.username} sprang a ${trap.name.lowercase()} trap at ${loc.x}, ${loc.z}" }
@@ -280,8 +282,11 @@ class Dungeon(private val world: World, private val houses: Houses) {
             Door(13348, 13349, 13354, 13355, 2 to 50, 52 to 50, 200),
         )
 
-        /** By the guard's built loc, its monster: skeleton, guard dog, hobgoblin, baby red dragon, huge spider, troll, hellhound. */
-        val GUARDS = mapOf(13366 to 130, 13367 to 131, 13368 to 132, 13372 to 137, 13370 to 134, 13369 to 133, 2715 to 135)
+        /**
+         * By the guard's built loc, its monster: skeleton, guard dog, hobgoblin, baby red dragon, huge spider, troll,
+         * hellhound; and the oubliette's Rocnar (step CON10h: `poh_oub_monster1`, the loc and the NPC, built in its pit).
+         */
+        val GUARDS = mapOf(13366 to 130, 13367 to 131, 13368 to 132, 13372 to 137, 13370 to 134, 13369 to 133, 2715 to 135, 13373 to 143)
         val GUARD_NPCS: Set<Int> = GUARDS.values.toSet()
 
         /** The throne room's levers: `poh_lever_oak_4`, `_teak_4`, `_mag_4`. */
