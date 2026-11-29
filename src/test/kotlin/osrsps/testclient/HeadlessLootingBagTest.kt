@@ -116,6 +116,61 @@ class HeadlessLootingBagTest {
     }
 
     @Test
+    fun `Destroy asks first, and in the Wilderness what it held goes down for everyone but the food`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("dee").use { client ->
+                client.ready("item ${LootingBag.ITEM}")
+                client.tele(3090, 3700)
+                val world = server.world
+                val dee = world.playerNamed("dee")!!
+                dee.lootingBag.add(rune, 50)
+                dee.lootingBag.add(lobster, 1)
+                client.iop(LootingBag.ITEM, 5)
+                client.awaitDialogue("the warning") { it is DialogueView.Menu && LootingBagLines.DESTROY_FULL.key in it.title }
+                client.chooseOption(2)
+                client.awaitTicks(2)
+                assertTrue(client.slot(LootingBag.ITEM) >= 0, "kept on No")
+                assertEquals(50, dee.lootingBag.count(554))
+
+                client.iop(LootingBag.ITEM, 5)
+                client.awaitDialogue("the warning again") { it is DialogueView.Menu && LootingBagLines.DESTROY_FULL.key in it.title }
+                client.chooseOption(1)
+                client.await("the bag gone") { Unit.takeIf { client.slot(LootingBag.ITEM) < 0 } }
+                assertTrue(dee.lootingBag.isEmpty())
+                val floor = client.await("the runes down") { world.groundObjs.visibleAt(dee, 3090, 3700, 0).takeIf { it.any { o -> o.id == 554 } } }
+                assertTrue(floor.none { it.id == lobster.id }, "the food is gone: $floor")
+                // For everyone from the start: another player sees them.
+                server.login("eli").use { other ->
+                    other.await("the login rebuild") { other.position }
+                    other.tele(3090, 3701)
+                    val eli = world.playerNamed("eli")!!
+                    other.await("eli sees the runes") { world.groundObjs.visibleAt(eli, 3090, 3700, 0).firstOrNull { it.id == 554 } }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `Destroy outside the Wilderness leaves nothing`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("fio").use { client ->
+                client.ready("item ${LootingBag.ITEM}")
+                val world = server.world
+                val fio = world.playerNamed("fio")!!
+                fio.lootingBag.add(rune, 50)
+                val at = client.position!!
+                client.iop(LootingBag.ITEM, 5)
+                client.awaitDialogue("the warning") { it is DialogueView.Menu && LootingBagLines.DESTROY_FULL.key in it.title }
+                client.chooseOption(1)
+                client.await("the bag gone") { Unit.takeIf { client.slot(LootingBag.ITEM) < 0 } }
+                assertTrue(fio.lootingBag.isEmpty())
+                client.awaitTicks(2)
+                assertTrue(world.groundObjs.visibleAt(fio, at.x, at.z, 0).none { it.id == 554 }, "nothing to pick back up")
+            }
+        }
+    }
+
+    @Test
     fun `a Wilderness PvM death puts what it held in the grave, but not the food`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("cal").use { client ->

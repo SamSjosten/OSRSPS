@@ -44,7 +44,7 @@ object LootingBagLines : Lines("looting_bag", "Looting bag") {
  *
  * - **Drop**: any monster killed in the Wilderness, but aviansies, abyssal demons and black chinchompas, drops one for
  *   its killer at 1 in 15 to combat level 10, 1 in 3 from 50, and level in 150 between ([chance]), unless they own one
- *   already (one in the backpack or the bank, open or closed).
+ *   already ([RevenantDrops.ownsBag]: backpack, bank, floor or grave, open or closed).
  * - **Open / Close** swap [ITEM] and [OPEN]; an open bag takes what its owner picks up in the Wilderness, tradeable and
  *   fitting, before the backpack does.
  * - **Check** shows the bag, `wilderness_lootingbag` (81) beside the game screen, through clientscript 495 in mode 0;
@@ -87,8 +87,6 @@ object LootingBag {
     fun chance(level: Int): Int = level.coerceIn(10, 50)
 
     private val EXCLUDED = listOf("aviansie", "abyssal demon", "black chinchompa")
-
-    fun owns(player: Player): Boolean = BAGS.any { player.inventory.count(it) > 0 || player.bank.count(it) > 0 }
 
     /** Where items may go in: the Wilderness, Ferox Enclave included. */
     fun canStore(player: Player): Boolean = Wilderness.inside(player.x, player.z) || Wilderness.inFerox(player.x, player.z)
