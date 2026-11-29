@@ -101,6 +101,7 @@ class HeadlessHouseTest {
         NpcType(id, "Elemental balance", ops = listOf(null, "Banish", null, null, null), internalName = "poh_elemental_balance_1$look")
     }
     private val rick = NpcType(Servants.Servant.RICK.npc, "Rick", ops = listOf("Talk-to", null, null, null, null), internalName = "poh_servant_dogsbody")
+    private val demonButler = NpcType(Servants.Servant.DEMON_BUTLER.npc, "Demon butler", ops = listOf("Talk-to", null, null, null, null), internalName = "poh_servant_demon")
     private val treasureFairy = NpcType(TreasureHunt.FAIRY, "Treasure fairy", internalName = "poh_treasure_hunt_fairy")
     private val jackyJester = NpcType(Jester.JESTER, "Jacky Jester", ops = listOf("Banish", null, null, null, null), internalName = "poh_mimic")
     private val ornateDummyNpc = NpcType(ORNATE_DUMMY_NPC, "<col=00ffff>Ornate undead combat dummy</col>", ops = listOf(null, "Attack", "Detach", "Swap", "Remove"), internalName = "poh_combat_dummy_upgraded_undeadslayer_npc")
@@ -268,7 +269,8 @@ class HeadlessHouseTest {
         objs[BAGGED_PLANT_1] = ObjType(BAGGED_PLANT_1, "Bagged plant 1")
         objs[WATERING_CAN_8] = ObjType(WATERING_CAN_8, "Watering can(8)")
         objs[KNIFE] = ObjType(KNIFE, "Knife")
-        objs[BONES] = ObjType(BONES, "Bones", iops = listOf("Bury", null, null, null, "Drop"))
+        objs[BONES] = ObjType(BONES, "Bones", iops = listOf("Bury", null, null, null, "Drop"), certlink = NOTED_BONES, category = ServantJobs.BONES_CATEGORY)
+        objs[NOTED_BONES] = ObjType(NOTED_BONES, "Bones", stackable = true, certlink = BONES, certtemplate = 799)
         objs[TINDERBOX] = ObjType(TINDERBOX, "Tinderbox")
         objs[MARRENTILL] = ObjType(MARRENTILL, "Marrentill")
         objs[SLAYER_HELMET] = ObjType(SLAYER_HELMET, "Slayer helmet", wearpos1 = WearPos.HEAD)
@@ -290,7 +292,7 @@ class HeadlessHouseTest {
         val costume = RoomType.COSTUME_ROOM
         val chapel = RoomType.CHAPEL
         val bedroom = RoomType.BEDROOM
-        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, rick, *spheres.toTypedArray())
+        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, rick, demonButler, *spheres.toTypedArray())
         World(
             crcs,
             CollisionMap().apply {
@@ -2003,6 +2005,71 @@ class HeadlessHouseTest {
     }
 
     @Test
+    fun `a servant un-notes notes up to what they carry, banks noted bones instead, and the Demon butler won't take bones`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("yul").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("yul")!!
+                server.onTick {
+                    val house = player.house!!
+                    house.rooms += HouseRoom(RoomType.BEDROOM, House.STARTER_X + 1, House.STARTER_Z).also { it.built[BED_SPACE] = OAK_BED }
+                    house.rooms += HouseRoom(RoomType.BEDROOM, House.STARTER_X + 1, House.STARTER_Z + 1).also { it.built[BED_SPACE] = OAK_BED }
+                    house.servant = Servants.Servant.RICK
+                }
+                client.command("item $NOTED_BANANA 10")
+                client.command("item $NOTED_BONES 2")
+                client.command("item $BONES 1")
+                client.await("the items") { if (client.count(NOTED_BANANA) == 10 && client.count(NOTED_BONES) == 2 && client.count(BONES) == 1) Unit else null }
+                val at = client.goIn(House.HOME)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                fun servant(id: Int) = client.await("the servant") { client.npcs().firstOrNull { it.id == id && it.coord.x >= instance.baseX } }
+                fun prompts() = client.clientScripts().count { it.id == osrsps.game.script.ScriptContext.MESLAYER_MODE7 }
+                fun amount(before: Int, count: Int) {
+                    client.await("the amount prompt") { if (prompts() > before) Unit else null }
+                    client.resumeCount(count)
+                }
+
+                // Noted bananas used on Rick: un-noted, six of the ten (what he carries a trip).
+                client.npcTarget(servant(Servants.Servant.RICK.npc).index, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(NOTED_BANANA), NOTED_BANANA)
+                client.menu("construction_servant_jobs.unnote_option", "construction_servant_jobs.bank_option")
+                var before = prompts()
+                client.chooseOption(1)
+                amount(before, 10)
+                client.chats("construction_servant_jobs.rick_very_good")
+                client.awaitClosed()
+                assertEquals(4, client.count(NOTED_BANANA))
+                client.awaitDialogue("Rick back", timeoutMillis = 20_000) { it is DialogueView.Chat && it.text == "[construction_servant_jobs.rick_returned]" }
+                client.continueDialogue()
+                client.await("six bananas") { if (client.count(TeleportObjs.BANANA) == 6) Unit else null }
+                client.awaitClosed()
+
+                // Noted bones aren't offered un-noting: they go to the bank.
+                client.npcTarget(servant(Servants.Servant.RICK.npc).index, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(NOTED_BONES), NOTED_BONES)
+                before = prompts()
+                amount(before, 2)
+                client.chats("construction_servant_jobs.rick_very_good")
+                client.awaitClosed()
+                assertEquals(0, client.count(NOTED_BONES))
+                assertEquals(2L, server.onTick { player.bank.count(BONES) + player.bank.count(NOTED_BONES) })
+                client.awaitDialogue("Rick back", timeoutMillis = 20_000) { it is DialogueView.Chat && it.text == "[construction_servant_jobs.rick_deposited]" }
+                client.continueDialogue()
+                client.awaitClosed()
+
+                // The Demon butler won't touch bones.
+                server.onTick {
+                    player.house!!.servant = Servants.Servant.DEMON_BUTLER
+                    server.world.servants.settle(server.world.houses.houseAt(at.x, at.z)!!, player.house!!)
+                }
+                client.npcTarget(servant(Servants.Servant.DEMON_BUTLER.npc).index, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(BONES), BONES)
+                client.chats("construction_servant_jobs.demon_butler_bones")
+                client.awaitClosed()
+                assertEquals(1, client.count(BONES))
+            }
+        }
+    }
+
+    @Test
     fun `the servant's money bag takes coins in hundreds by its Use and by coins used on it, and gives them back`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("yul").use { client ->
@@ -3170,6 +3237,7 @@ class HeadlessHouseTest {
         const val OAK_BURNER = 13208
         const val WOODEN_TORCHES = 13200
         const val BONES = 526
+        const val NOTED_BONES = 527
         const val TINDERBOX = 590
         const val MARRENTILL = 251
         const val ZAMORAK_SYMBOL_ROW = 5719

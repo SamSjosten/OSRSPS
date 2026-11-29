@@ -305,6 +305,15 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
                 bankAll(player)
                 continue
             }
+            // A bed or bedroom removed while they were away: they don't come back into service, and what they carry
+            // goes to the bank (Codex review on #1106).
+            val state = player.house
+            val house = houses.houseAt(npc.x, npc.z)
+            if (state == null || house == null || !servants.hasServantRoom(state)) {
+                if (house != null && state != null) servants.settle(house, state) else world.removeNpc(npc)
+                bankAll(player)
+                continue
+            }
             if (player.level == npc.level) beside(player)?.let { (x, z) -> world.npcs.teleport(npc, x, z) }
             world.show(npc)
             world.scripts.start(player) { world.dialogues.start(this, npc) { back(trip) } }
