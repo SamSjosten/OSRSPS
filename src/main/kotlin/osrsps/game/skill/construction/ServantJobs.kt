@@ -6,7 +6,6 @@ import osrsps.game.Inventory
 import osrsps.game.Player
 import osrsps.game.World
 import osrsps.game.bank.Bank
-import osrsps.game.content.Bones
 import osrsps.game.content.Ned
 import osrsps.game.content.arriveDelay
 import osrsps.game.content.message
@@ -114,13 +113,10 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
         data class Unnote(override val obj: Int, override val count: Int) : Task
     }
 
-    /** A servant away on [task] until tick [back], carrying [held]. */
-    private class Trip(val npc: Npc, val servant: Servants.Servant, val task: Task, val back: Long, val held: MutableList<InvObj>)
+    /** A servant away on [task] until tick [back]; what they carry is in the house's [HouseState.servantHeld]. */
+    private class Trip(val npc: Npc, val servant: Servants.Servant, val task: Task, val back: Long)
 
     private val trips = HashMap<Player, Trip>()
-
-    /** What a servant back from the bank still carries for its owner: unpaid, or with no room for it yet. */
-    private val holding = HashMap<Player, MutableList<InvObj>>()
 
     /** Each owner's last bank task this visit to the house, offered again ("Repeat last task?"; GUESSED: forgotten on leaving). */
     private val last = HashMap<Player, Task>()
@@ -161,8 +157,7 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
     internal suspend fun Dialogue.settle(servant: Servants.Servant, npc: Npc): Boolean {
         val state = player.house ?: return false
         if (state.servantUses >= USES && !wages(servant, due = true)) return false
-        val held = holding[player]
-        if (!held.isNullOrEmpty()) {
+        if (state.servantHeld.isNotEmpty()) {
             chatNpc(ChatAnim.HAPPY, ServantJobLines.of(servant, "returned"))
             give(player)
             return false
@@ -226,7 +221,8 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
         if (!settle(servant, npc)) return@with
         val type = world.objTypes[obj] ?: return@with
         if (obj == Servants.COINS) return@with
-        val bones = Bones.XP_TENTHS.containsKey(obj) || (type.isCert && Bones.XP_TENTHS.containsKey(type.certlink))
+        // Every bone the cache files as bones, not only those with burial XP built (Codex review on #1106).
+        val bones = type.category == BONES_CATEGORY || (type.isCert && world.objTypes[type.certlink]?.category == BONES_CATEGORY)
         if (bones && servant == Servants.Servant.DEMON_BUTLER) return@with chatNpc(ChatAnim.NEUTRAL, of(servant, "bones"))
         // A note may be un-noted, never bones' (the Wiki's Servant page).
         val unnote = type.isCert && !bones && when (choice(UNNOTE_OPTION, BANK_OPTION, title = text(of(servant, "offer")))) {
@@ -251,10 +247,11 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
     /** [servant] sets off on [task]: what it takes goes now, and they are gone for their trip time. */
     private suspend fun Dialogue.send(servant: Servants.Servant, npc: Npc, task: Task) {
         val player = player
-        if (trips[player] != null || player.house?.servant != servant) return
+        val state = player.house ?: return
+        if (trips[player] != null || state.servant != servant) return
         val bank = player.bank
         val tabs = world.bankScreen.tabs(player)
-        val held = ArrayList<InvObj>()
+        val held = state.servantHeld
         var count = 0
         when (task) {
             is Task.Fetch -> {
@@ -287,7 +284,7 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
         }
         if (count <= 0) return
         last[player] = task
-        trips[player] = Trip(npc, servant, task, world.tick + servant.tripTicks, held)
+        trips[player] = Trip(npc, servant, task, world.tick + servant.tripTicks)
         world.hide(npc)
         logger.info { "${player.username}'s ${servant.title} went to the bank: $task, $count taken" }
     }
@@ -300,12 +297,14 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
             trips.remove(player)
             val npc = trip.npc
             if (world.npcs[npc.index] !== npc) {
-                bankAll(player, trip.held)
+                bankAll(player)
                 continue
             }
+            // The trip counts now, whether or not the player stays for the dialogue (Codex review on #1106). A trip
+            // only starts with the fee paid, so this is at most the trip that makes it due.
+            player.house?.takeIf { it.servant == trip.servant }?.let { it.servantUses = minOf(USES, it.servantUses + 1) }
             if (player.level == npc.level) beside(player)?.let { (x, z) -> world.npcs.teleport(npc, x, z) }
             world.show(npc)
-            if (trip.held.isNotEmpty()) holding.getOrPut(player) { ArrayList() } += trip.held
             world.scripts.start(player) { world.dialogues.start(this, npc) { back(trip) } }
         }
     }
@@ -315,15 +314,13 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
             .map { (dx, dz) -> player.x + dx to player.z + dz }
             .firstOrNull { (x, z) -> world.canStand(x, z, player.level) && houses.houseAt(x, z) != null }
 
-    /** Back from [trip]: wages, the goods, and the count of trips towards the next fee. */
+    /** Back from [trip] (already counted): the goods, then the fee asked for if this trip made it due. */
     private suspend fun Dialogue.back(trip: Trip) {
         val state = player.house ?: return
         val servant = trip.servant
         if (state.servant != servant) return
-        if (state.servantUses >= USES && !wages(servant, due = true)) return
         chatNpc(ChatAnim.HAPPY, ServantJobLines.of(servant, if (trip.task is Task.Deposit) "deposited" else "returned"))
         give(player)
-        state.servantUses++
         if (state.servantUses >= USES) wages(servant, due = false)
     }
 
@@ -371,7 +368,7 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
 
     /** What the servant holds for [player], into their backpack as far as it fits; the rest is kept for later. */
     private fun give(player: Player) {
-        val held = holding[player] ?: return
+        val held = player.house?.servantHeld ?: return
         val iterator = held.listIterator()
         while (iterator.hasNext()) {
             val obj = iterator.next()
@@ -379,36 +376,43 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
             val added = player.inventory.add(type, obj.count)
             if (added >= obj.count) iterator.remove() else iterator.set(obj.copy(count = obj.count - added))
         }
-        if (held.isEmpty()) holding.remove(player)
     }
 
-    /** [items] go into [player]'s bank, as far as it has room (what doesn't fit is logged and lost). */
-    private fun bankAll(player: Player, items: List<InvObj>) {
-        if (items.isEmpty()) return
+    /**
+     * What the servant carries for [player] goes into their bank, as far as it has room. Whatever doesn't fit stays
+     * carried, and saved with the house, to be handed over or banked next time (Codex review on #1106).
+     */
+    private fun bankAll(player: Player) {
+        val held = player.house?.servantHeld ?: return
+        if (held.isEmpty()) return
         val tabs = world.bankScreen.tabs(player)
-        for (obj in items) {
+        val iterator = held.listIterator()
+        while (iterator.hasNext()) {
+            val obj = iterator.next()
             val type = world.objTypes[obj.id] ?: continue
             val carrier = Inventory(CARRIER, if (type.stackable) 1 else obj.count)
             if (carrier.add(type, obj.count) <= 0) continue
-            val result = world.bank.deposit(player.bank, tabs, carrier, 0, obj.count)
-            if (result !is Bank.Deposit.Done) logger.warn { "${player.username}'s bank had no room for their servant's ${obj.count} x ${obj.id}: $result" }
+            val banked = when (val result = world.bank.deposit(player.bank, tabs, carrier, 0, obj.count)) {
+                is Bank.Deposit.Done -> result.count
+                is Bank.Deposit.Partly -> result.count
+                else -> 0
+            }
+            if (banked >= obj.count) iterator.remove() else iterator.set(obj.copy(count = obj.count - banked))
         }
+        if (held.isNotEmpty()) logger.warn { "${player.username}'s bank had no room for what their servant carries: $held (kept)" }
     }
 
     /** [player]'s servant is fired: a trip ends, and what they carried goes to the bank. */
     fun dismissed(player: Player) {
-        trips.remove(player)?.let { bankAll(player, it.held) }
-        holding.remove(player)?.let { bankAll(player, it) }
+        trips.remove(player)
+        bankAll(player)
         last.remove(player)
     }
 
     /** [player] has left their house or logged out: a trip ends there, and what the servant carried goes to the bank. */
     fun leftHouse(player: Player) {
-        trips.remove(player)?.let { trip ->
-            bankAll(player, trip.held)
-            if (world.npcs[trip.npc.index] === trip.npc) world.show(trip.npc)
-        }
-        holding.remove(player)?.let { bankAll(player, it) }
+        trips.remove(player)?.let { trip -> if (world.npcs[trip.npc.index] === trip.npc) world.show(trip.npc) }
+        bankAll(player)
         last.remove(player)
     }
 
@@ -470,6 +474,9 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
 
         /** An inv type id for the one-slot carrier that banks what a servant held; never sent to a client. */
         private const val CARRIER = -1
+
+        /** The cache's item category of bones (category 6: every bone, babydragon and superior dragon bones too). */
+        const val BONES_CATEGORY = 6
 
         /** The fetch menu's pages: items with their option, as Transcript:Butler lists them. */
         private val FETCH_PAGES: List<List<Pair<Int, Line>>> by lazy {

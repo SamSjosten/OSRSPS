@@ -1909,6 +1909,12 @@ class HeadlessHouseTest {
                 val instance = assertNotNull(server.world.instances.at(at.x, at.z))
                 fun rick() = client.await("Rick") { client.npcs().firstOrNull { it.id == Servants.Servant.RICK.npc && it.coord.x >= instance.baseX } }
                 fun bankOaks() = server.onTick { player.bank.count(OAK_PLANK) }
+                // The amount prompt answered once it is up, not after a guessed wait (Codex review on #1106).
+                fun prompts() = client.clientScripts().count { it.id == osrsps.game.script.ScriptContext.MESLAYER_MODE7 }
+                fun amount(before: Int, count: Int) {
+                    client.await("the amount prompt") { if (prompts() > before) Unit else null }
+                    client.resumeCount(count)
+                }
 
                 // Bring something from the bank: oak planks, as many as he carries (six of the ten).
                 client.npcOp(rick().index, Servants.TALK_TO)
@@ -1922,16 +1928,21 @@ class HeadlessHouseTest {
                     "construction_servant_fetch.plank", "construction_servant_fetch.oak_plank", "construction_servant_fetch.teak_plank",
                     "construction_servant_fetch.mahogany_plank", "construction_servant_jobs.more",
                 )
+                val fetchPrompts = prompts()
                 client.chooseOption(2)
-                Thread.sleep(300)
-                client.resumeCount(10)
+                amount(fetchPrompts, 10)
                 client.chats("construction_servant_jobs.rick_very_good")
                 client.awaitClosed()
                 assertEquals(4L, bankOaks())
                 assertTrue(server.onTick { server.world.servantJobs.away(player) })
+                // What he carries is saved with the house while he's away, so a restart can't lose it (Codex review on #1106).
+                val away = server.onTick { osrsps.game.skill.construction.HouseSaves.fromJson(osrsps.game.skill.construction.HouseSaves.toJson(player.house!!)) }
+                assertEquals(listOf(osrsps.game.InvObj(OAK_PLANK, 6)), away.servantHeld)
 
                 // Back after his trip with the six; that is his eighth, so he asks for his fee, and it's put off.
                 client.awaitDialogue("Rick back", timeoutMillis = 20_000) { it is DialogueView.Chat && it.text == "[construction_servant_jobs.rick_returned]" }
+                // Counted as he comes back, so walking off from his line doesn't skip it (Codex review on #1106).
+                assertEquals(ServantJobs.USES, player.house!!.servantUses)
                 client.continueDialogue()
                 client.await("the planks") { if (client.count(OAK_PLANK) == 6) Unit else null }
                 client.chatWith("construction_servant_jobs.rick_request fee=500")
@@ -1963,9 +1974,9 @@ class HeadlessHouseTest {
                 client.npcTarget(rick().index, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(OAK_PLANK), OAK_PLANK)
                 client.chats("construction_servant_jobs.rick_offer")
                 client.menu("construction_servant_jobs.yes", "construction_servant_jobs.no")
+                val bankPrompts = prompts()
                 client.chooseOption(1)
-                Thread.sleep(300)
-                client.resumeCount(3)
+                amount(bankPrompts, 3)
                 client.chats("construction_servant_jobs.rick_very_good")
                 client.awaitClosed()
                 assertEquals(3, client.count(OAK_PLANK))
