@@ -167,11 +167,14 @@ class HeadlessHouseTest {
         hotspot(ICON_SPACE, "Icon space"),
         hotspot(ALTAR_SPACE, "Altar space"),
         hotspot(STATUE_SPACE, "Statue space"),
+        hotspot(WINDOW_SPACE, "Window space"),
         built(ZAMORAK_SYMBOL, "Zamorak symbol"),
         built(OAK_ALTAR, "Oak altar"),
         built(OAK_ALTAR + 1, "Oak altar"),
         built(SMALL_STATUE, "Small statue"),
         built(SMALL_STATUE + 6, "Small statue"),
+        built(DECORATIVE_WINDOW, "Decorative window"),
+        built(ZAMORAK_WINDOW, "Decorative window"),
         LocType(OAK_TREASURE_CHEST, "Treasure chest", ops = listOf("Open", null, null, "Upgrade", "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(TEAK_TREASURE_CHEST, "Treasure chest", ops = listOf("Open", null, null, "Upgrade", "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(OAK_TREASURE_CHEST + 1, "Treasure chest", ops = listOf("Search", "Close", null, null, null), collision = LocCollisionType(width = 1, length = 1)),
@@ -324,6 +327,9 @@ class HeadlessHouseTest {
                 add(ZoneLoc(ICON_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, chapel.templateX + 3, chapel.templateZ + 5, 0))
                 add(ZoneLoc(ALTAR_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, chapel.templateX + 3, chapel.templateZ + 3, 0))
                 add(ZoneLoc(STATUE_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, chapel.templateX + 5, chapel.templateZ + 3, 0))
+                // Two window spaces in the north wall, which one build fills.
+                add(ZoneLoc(WINDOW_SPACE, LocShape.WALL_STRAIGHT, 1, chapel.templateX + 2, chapel.templateZ + 7, 0))
+                add(ZoneLoc(WINDOW_SPACE, LocShape.WALL_STRAIGHT, 1, chapel.templateX + 5, chapel.templateZ + 7, 0))
                 doors(hallTop.templateX, hallTop.templateZ, listOf(0, 1, 2, 3)).forEach(::add)
                 // A combat room's ring cut down to one rope, on the east side of 2,3, and the mat's middle inside it at 3,3
                 // (the cache's is 6 by 6 round a 4 by 4 mat), and its storage space.
@@ -354,7 +360,7 @@ class HeadlessHouseTest {
                     RoomType.SKILL_HALL.id to listOf(staircases),
                     RoomType.COMBAT_ROOM.id to listOf(rings, emptyList(), emptyList(), racks),
                     RoomType.COSTUME_ROOM.id to List(4) { emptyList<FurnitureOption>() } + listOf(treasureChests),
-                    RoomType.CHAPEL.id to listOf(icons, altars, emptyList(), emptyList(), emptyList(), statues),
+                    RoomType.CHAPEL.id to listOf(icons, altars, emptyList(), windows, emptyList(), statues),
                 ),
             ),
             // The treasure chest's first three lists, a set of one item each (the cache's hold reward sets).
@@ -383,6 +389,7 @@ class HeadlessHouseTest {
     /** The chapel's Zamorak symbol (row 5719), oak altar (row 5726) and small statue (row 5743), with the Wiki's levels and one plank each. */
     private val icons = listOf(FurnitureOption(ZAMORAK_SYMBOL_ROW, "Zamorak symbol", 8058, listOf(OAK_PLANK to 1), level = 48))
     private val altars = listOf(FurnitureOption(OAK_ALTAR_ROW, "Oak altar", 8062, listOf(OAK_PLANK to 1), level = 45))
+    private val windows = listOf(FurnitureOption(DECORATIVE_WINDOW_ROW, "Decorative window", 8077, listOf(OAK_PLANK to 1), level = 49))
     private val statues = listOf(FurnitureOption(SMALL_STATUE_ROW, "Small statue", 8082, listOf(OAK_PLANK to 1), level = 49))
 
     /** The larder space's first choice (row 5562). */
@@ -1529,7 +1536,7 @@ class HeadlessHouseTest {
     }
 
     @Test
-    fun `a chapel's altar and statue are built as Saradomin's, turn to Zamorak's with his symbol, and back when it goes`(@TempDir dir: Path) {
+    fun `a chapel's altar, statue and windows are built as Saradomin's, turn to Zamorak's with his symbol, and back when it goes`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("vic").use { client ->
                 client.ready()
@@ -1538,8 +1545,8 @@ class HeadlessHouseTest {
                 player.house!!.rooms += HouseRoom(RoomType.CHAPEL, House.STARTER_X + 1, House.STARTER_Z + 1)
                 client.command("setlevel construction 49")
                 for (obj in listOf(HAMMER, SAW)) client.command("item $obj 1")
-                client.command("item $OAK_PLANK 3")
-                client.await("the planks") { if (client.count(OAK_PLANK) == 3) Unit else null }
+                client.command("item $OAK_PLANK 4")
+                client.await("the planks") { if (client.count(OAK_PLANK) == 4) Unit else null }
                 val at = client.goIn(House.BUILD_MODE)
                 val instance = assertNotNull(server.world.instances.at(at.x, at.z))
                 val rx = instance.baseX + ((House.STARTER_X + 1) shl 3)
@@ -1556,15 +1563,20 @@ class HeadlessHouseTest {
                 client.await("Saradomin's altar") { if (client.shown(OAK_ALTAR, rx + 3, rz + 3)) Unit else null }
                 build(STATUE_SPACE, rx + 5, rz + 3)
                 client.await("Saradomin's statue") { if (client.shown(SMALL_STATUE, rx + 5, rz + 3)) Unit else null }
+                // One build fills both window spaces with Saradomin's decorative window.
+                build(WINDOW_SPACE, rx + 2, rz + 7)
+                client.await("Saradomin's windows") { if (client.shown(DECORATIVE_WINDOW, rx + 2, rz + 7) && client.shown(DECORATIVE_WINDOW, rx + 5, rz + 7)) Unit else null }
 
-                // Zamorak's symbol turns both to his: the altar the id after (poh_altar_zamorak_1), the statue Lucien's.
+                // Zamorak's symbol turns all three to his: the altar the id after (poh_altar_zamorak_1), the statue Lucien's.
                 build(ICON_SPACE, rx + 3, rz + 5)
                 client.await("Zamorak's altar") { if (client.shown(OAK_ALTAR + 1, rx + 3, rz + 3)) Unit else null }
                 client.await("Zamorak's statue") { if (client.shown(SMALL_STATUE + 6, rx + 5, rz + 3)) Unit else null }
-                assertEquals(mapOf(ICON_SPACE to ZAMORAK_SYMBOL, ALTAR_SPACE to OAK_ALTAR + 1, STATUE_SPACE to SMALL_STATUE + 6), room.built.toMap())
+                client.await("Zamorak's windows") { if (client.shown(ZAMORAK_WINDOW, rx + 2, rz + 7) && client.shown(ZAMORAK_WINDOW, rx + 5, rz + 7)) Unit else null }
+                assertEquals(mapOf(ICON_SPACE to ZAMORAK_SYMBOL, ALTAR_SPACE to OAK_ALTAR + 1, STATUE_SPACE to SMALL_STATUE + 6, WINDOW_SPACE to ZAMORAK_WINDOW), room.built.toMap())
                 // The save check knows the god's forms as the rows that built them.
                 assertEquals(OAK_ALTAR_ROW, FurnitureBuilds.builtRow(room.built, ALTAR_SPACE, RoomType.CHAPEL))
                 assertEquals(SMALL_STATUE_ROW, FurnitureBuilds.builtRow(room.built, STATUE_SPACE, RoomType.CHAPEL))
+                assertEquals(DECORATIVE_WINDOW_ROW, FurnitureBuilds.builtRow(room.built, WINDOW_SPACE, RoomType.CHAPEL))
 
                 // Removing the symbol turns the altar and the statue back to Saradomin's.
                 client.locOp(ZAMORAK_SYMBOL, rx + 3, rz + 5, Furniture.REMOVE)
@@ -1573,6 +1585,14 @@ class HeadlessHouseTest {
                 client.await("the icon space back") { if (client.shown(ICON_SPACE, rx + 3, rz + 5)) Unit else null }
                 client.await("Saradomin's altar again") { if (client.shown(OAK_ALTAR, rx + 3, rz + 3)) Unit else null }
                 client.await("Saradomin's statue again") { if (client.shown(SMALL_STATUE, rx + 5, rz + 3)) Unit else null }
+                client.await("Saradomin's windows again") { if (client.shown(DECORATIVE_WINDOW, rx + 2, rz + 7) && client.shown(DECORATIVE_WINDOW, rx + 5, rz + 7)) Unit else null }
+                assertEquals(mapOf(ALTAR_SPACE to OAK_ALTAR, STATUE_SPACE to SMALL_STATUE, WINDOW_SPACE to DECORATIVE_WINDOW), room.built.toMap())
+
+                // Removing a window takes both down.
+                client.locOp(DECORATIVE_WINDOW, rx + 5, rz + 7, Furniture.REMOVE)
+                client.menu("construction.remove_furniture_yes", "construction.remove_furniture_no")
+                client.chooseOption(1)
+                client.await("the window spaces back") { if (client.shown(WINDOW_SPACE, rx + 2, rz + 7) && client.shown(WINDOW_SPACE, rx + 5, rz + 7)) Unit else null }
                 assertEquals(mapOf(ALTAR_SPACE to OAK_ALTAR, STATUE_SPACE to SMALL_STATUE), room.built.toMap())
             }
         }
@@ -2690,6 +2710,10 @@ class HeadlessHouseTest {
         const val OAK_ALTAR = 13179
         const val SMALL_STATUE_ROW = 5743
         const val SMALL_STATUE = 13271
+        const val WINDOW_SPACE = 13730
+        const val DECORATIVE_WINDOW_ROW = 5741
+        const val DECORATIVE_WINDOW = 13258
+        const val ZAMORAK_WINDOW = 13260
         const val OAK_TREASURE_CHEST_ROW = 5940
         const val OAK_TREASURE_CHEST = 18804
         const val TEAK_TREASURE_CHEST = 18806

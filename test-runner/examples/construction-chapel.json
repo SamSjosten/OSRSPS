@@ -1,5 +1,5 @@
 {
- "name": "Construction step CON8a: a chapel built off the garden; the oak altar (240 XP) and small statue (40 XP) are built as Saradomin's, turn to Zamorak's when his symbol (120 XP) is built, and back when it's removed (::keys on)",
+ "name": "Construction step CON8a: a chapel built off the garden; the oak altar (240 XP), small statue (40 XP) and decorative window (4 XP) are built as Saradomin's, turn to Zamorak's when his symbol (120 XP) is built, and back when it's removed (::keys on)",
  "account": "test",
  "steps": [
   {
@@ -195,6 +195,55 @@
    "comment": "and the small statue's 40"
   },
   {
+   "step": "command",
+   "text": "::setlevel construction 69",
+   "expectMessage": "69",
+   "comment": "the decorative window needs 69"
+  },
+  {
+   "step": "command",
+   "text": "::item 1775 8",
+   "expectMessage": "Molten glass",
+   "comment": "the decorative window's 8"
+  },
+  {
+   "step": "locOption",
+   "locId": 13730,
+   "option": "Build",
+   "comment": "a window space (Rimmington's); slot 2: the decorative window, on every window space"
+  },
+  {
+   "step": "assertInterface",
+   "interfaceId": 458,
+   "timeoutMs": 10000
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 458,
+   "component": 5
+  },
+  {
+   "step": "assertStat",
+   "skill": "Construction",
+   "xp": 668055,
+   "timeoutMs": 5000,
+   "comment": "level 69's XP (668,051) and the decorative window's 4"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 2
+  },
+  {
+   "step": "locOption",
+   "locId": 13258,
+   "option": "Remove",
+   "comment": "with no icon the window is Saradomin's (poh_rimmington_window_saradomin); No keeps it"
+  },
+  {
+   "step": "chooseOption",
+   "text": "[construction.remove_furniture_no]"
+  },
+  {
    "step": "locOption",
    "locId": 13179,
    "option": "Remove",
@@ -223,7 +272,7 @@
   {
    "step": "assertStat",
    "skill": "Construction",
-   "xp": 92121,
+   "xp": 668175,
    "timeoutMs": 5000,
    "comment": "and the Zamorak symbol's 120"
   },
@@ -246,6 +295,16 @@
    "locId": 13277,
    "option": "Remove",
    "comment": "and the statue Lucien's (poh_statue_lucien)"
+  },
+  {
+   "step": "chooseOption",
+   "text": "[construction.remove_furniture_no]"
+  },
+  {
+   "step": "locOption",
+   "locId": 13260,
+   "option": "Remove",
+   "comment": "and the window Zamorak's (poh_rimmington_window_zamorak)"
   },
   {
    "step": "chooseOption",
@@ -284,6 +343,31 @@
   {
    "step": "chooseOption",
    "text": "[construction.remove_furniture_no]"
+  },
+  {
+   "step": "locOption",
+   "locId": 13258,
+   "option": "Remove",
+   "comment": "the window too; Yes takes it down from every window space"
+  },
+  {
+   "step": "chooseOption",
+   "text": "[construction.remove_furniture_yes]"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 2
+  },
+  {
+   "step": "locOption",
+   "locId": 13730,
+   "option": "Build",
+   "comment": "the window spaces are back; ::reset shuts the menu"
+  },
+  {
+   "step": "assertInterface",
+   "interfaceId": 458,
+   "timeoutMs": 10000
   },
   {
    "step": "command",
