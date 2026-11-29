@@ -225,6 +225,7 @@ import osrsps.game.content.BountyHunter
 import osrsps.game.content.BountyHunterTargets
 import osrsps.game.content.BountyHunterTrader
 import osrsps.game.content.LarransKeys
+import osrsps.game.content.SlayersEnchantment
 import osrsps.game.content.registerBountyHunter
 import osrsps.game.content.registerFeroxEnclave
 import osrsps.game.content.registerKaramjaShips
@@ -1500,6 +1501,7 @@ class World(
         BountyHunterTargets.register(this)
         BountyHunterTrader.register(this)
         LarransKeys.register(this)
+        SlayersEnchantment.register(this)
         registerWildernessObelisks(this)
         registerWildernessLevers(this)
         registerStrongholdOfSecurity(this)

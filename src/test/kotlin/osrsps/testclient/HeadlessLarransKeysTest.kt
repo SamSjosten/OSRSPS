@@ -19,6 +19,7 @@ import osrsps.game.World
 import osrsps.game.combat.NpcCombat
 import osrsps.game.content.LarransKeyLines
 import osrsps.game.content.LarransKeys
+import osrsps.game.content.SlayersEnchantment
 import osrsps.game.loc.LocType
 import osrsps.game.loc.LocTypes
 import osrsps.game.loc.StaticLocs
@@ -57,7 +58,7 @@ class HeadlessLarransKeysTest {
         World(
             crcs, CollisionMap().apply { markLoaded(3090 shr 6, 3700 shr 6); markLoaded(3281 shr 6, 3659 shr 6) }, random = GameRandom(5),
             varTypes = VarTypes(6_000, mapOf(Slayer.VARBIT_MASTER to VarbitType(661, 2, 5), Slayer.VARBIT_POINTS to VarbitType(661, 6, 22), Slayer.VARBIT_STREAK to VarbitType(1077, 0, 13))),
-            objTypes = ObjTypes.of(key, *items.map { ObjType(it, "Item $it", stackable = true) }.toTypedArray()),
+            objTypes = ObjTypes.of(key, ObjType(SlayersEnchantment.ENCHANTMENT, "Slayer's enchantment"), *items.map { ObjType(it, "Item $it", stackable = true) }.toTypedArray()),
             locTypes = LocTypes(mapOf(LarransKeys.SMALL_CHEST to LocType(LarransKeys.SMALL_CHEST, "Larran's small chest", listOf("Unlock", "Check", null, null, null), LocCollisionType(width = 1, length = 1, interactType = 0)))),
             staticLocs = StaticLocs().apply { add(ZoneLoc(LarransKeys.SMALL_CHEST, LocShape.CENTREPIECE_STRAIGHT, 0, 3281, 3659, 0)) },
             npcTypes = types, npcSpawns = listOf(NpcSpawn(cow, 3092, 3700, wander = 0, source = "test")),
@@ -112,6 +113,70 @@ class HeadlessLarransKeysTest {
                 client.commandReply("kill cow") { it.startsWith("Killed") }
                 client.await("the key on the floor") {
                     world.groundObjs.visibleAt(ken, npc.x, npc.z, 0).firstOrNull { it.id == LarransKeys.KEY }
+                }
+            }
+        }
+    }
+
+    /** A seed whose first draw passes a 1 in [denominator] roll, and fails a 1 in [fails] one if given. */
+    private fun luckySeed(denominator: Int, fails: Int? = null): Long = generateSequence(0L) { it + 1 }.first {
+        GameRandom(it).chance(1, denominator) && (fails == null || !GameRandom(it).chance(1, fails))
+    }
+
+    /** On the game thread: the world's dice set to pass a 1 in [denominator] roll next, then Slayer's credit for [npc]. */
+    private fun creditWithLuck(world: World, player: osrsps.game.Player, npc: osrsps.game.npc.Npc, denominator: Int, fails: Int? = null): Boolean {
+        val done = java.util.concurrent.CompletableFuture<Boolean>()
+        world.npcScripts.later(1) {
+            world.random.reseed(luckySeed(denominator, fails))
+            val rolls = SlayersEnchantment.rolls(world, player, npc)
+            world.random.reseed(luckySeed(denominator, fails))
+            // A superior's key takes no roll, so the enchantment's is the first draw.
+            LarransKeys.credited(world, player, npc, superior = true)
+            done.complete(rolls)
+        }
+        return done.get(10, java.util.concurrent.TimeUnit.SECONDS)
+    }
+
+    @Test
+    fun `a Slayer's enchantment drops with the monster on Krystilia's task in the Wilderness alone`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("ena").use { client ->
+                client.await("the login rebuild") { client.position }
+                val world = server.world
+                val ena = world.playerNamed("ena")!!
+                val npc = world.npcs.all.first { it.type.id == cow.id }
+                val odds = SlayersEnchantment.chanceDenominator(npc.maxHitpoints)
+                client.command("tele 3090 3700 0")
+                client.await("there") { client.position?.takeIf { it == Coord(3090, 3700, 0) } }
+                client.commandReply("slayer task cows 5 vannaka") { it.startsWith("Task") }
+                assertFalse(creditWithLuck(world, ena, npc, odds), "not Krystilia's task")
+                client.commandReply("slayer task cows 5 krystilia") { it.startsWith("Task") }
+                assertTrue(creditWithLuck(world, ena, npc, odds), "Krystilia's, in the Wilderness")
+                client.commandReply("kill cow") { it.startsWith("Killed") }
+                client.await("the enchantment on the floor") {
+                    world.groundObjs.visibleAt(ena, npc.x, npc.z, 0).firstOrNull { it.id == SlayersEnchantment.ENCHANTMENT }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a Wilderness boss with group loot drops a Slayer's enchantment at 1 in 30`(@TempDir dir: Path) {
+        server(dir, groupLoot = true).use { server ->
+            server.login("bo").use { client ->
+                client.await("the login rebuild") { client.position }
+                val world = server.world
+                val bo = world.playerNamed("bo")!!
+                val npc = world.npcs.all.first { it.type.id == cow.id }
+                client.command("tele 3090 3700 0")
+                client.await("there") { client.position?.takeIf { it == Coord(3090, 3700, 0) } }
+                client.commandReply("slayer task cows 5 krystilia") { it.startsWith("Task") }
+                // The boss's 1 in 30, not the cow's own odds: a seed lucky at 30 but not at the cow's.
+                val odds = SlayersEnchantment.chanceDenominator(npc.maxHitpoints)
+                assertTrue(creditWithLuck(world, bo, npc, SlayersEnchantment.BOSS_CHANCE, fails = odds))
+                client.commandReply("kill cow") { it.startsWith("Killed") }
+                client.await("the enchantment on the floor") {
+                    world.groundObjs.visibleAt(bo, npc.x, npc.z, 0).firstOrNull { it.id == SlayersEnchantment.ENCHANTMENT }
                 }
             }
         }

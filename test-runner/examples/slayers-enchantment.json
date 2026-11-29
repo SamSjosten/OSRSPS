@@ -1,0 +1,18 @@
+{
+  "name": "Wilderness slayer step N11: a Slayer's enchantment used on a Slayer's staff makes a Slayer's staff (e) with 2,500 charges (::keys on)",
+  "account": "test",
+  "steps": [
+    {"step": "waitForLogin"},
+    {"step": "command", "text": "::keys on", "expectMessage": "Dialogue shows keys"},
+    {"step": "command", "text": "::scenario lumbridge-bare", "expectMessage": "Started scenario lumbridge-bare.", "comment": "an empty backpack; ::reset puts the account back"},
+    {"step": "command", "text": "::item 4170", "expectMessage": "Slayer's staff"},
+    {"step": "command", "text": "::item 21257", "expectMessage": "Slayer's enchantment"},
+    {"step": "assertInventory", "itemId": 21257, "count": 1, "timeoutMs": 5000},
+    {"step": "useItemOnItem", "item": "Slayer's enchantment", "onItem": "Slayer's staff"},
+    {"step": "assertMessage", "contains": "[slayers_enchantment.enchanted]", "timeoutMs": 10000},
+    {"step": "assertInventory", "itemId": 21255, "count": 1, "timeoutMs": 5000, "comment": "Slayer's staff (e)"},
+    {"step": "assertInventory", "itemId": 21257, "count": 0},
+    {"step": "command", "text": "::reset", "expectMessage": "Back to how you were"},
+    {"step": "command", "text": "::keys off", "expectMessage": "Dialogue shows words"}
+  ]
+}
