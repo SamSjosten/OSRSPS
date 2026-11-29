@@ -76,8 +76,8 @@ class WildernessBosses(private val world: World) {
         /** The shares of those logged in on the killing tick, kept for the loot that shows as the body goes. */
         var atKill: List<Share>? = null
 
-        /** The tick of the last hit counted. */
-        var lastHit = Long.MIN_VALUE
+        /** The boss's hitpoints just after the last hit counted: more by the next hit means it healed in between. */
+        var hitpointsAfter = -1
     }
 
     private val damage = HashMap<Npc, Tally>()
@@ -104,16 +104,41 @@ class WildernessBosses(private val world: World) {
     /** [player] dealt [dealt] to [npc]: counted toward its loot if it is a boss. */
     fun damaged(npc: Npc, player: Player, dealt: Int) {
         if (byType[npc.type.id] == null) return
-        // Healed back to full with no one at it ([IDLE_TICKS] without a hit): whatever regeneration, Scorpia's
-        // guardians or another heal undid no longer counts, so damage banked earlier can't take a later team's kill
-        // (exploit review R68A-2). INFERRED: the Wiki says nothing of it; this hit is the first of a fresh fight.
-        damage[npc]?.let { old ->
-            if (npc.hitpoints + dealt >= npc.maxHitpoints && world.tick - old.lastHit >= IDLE_TICKS) damage.remove(npc)
-        }
+        damage[npc]?.let { healedSince(npc, it, npc.hitpoints + dealt) }
         val tally = damage.getOrPut(npc) { Tally() }
-        tally.lastHit = world.tick
+        tally.hitpointsAfter = npc.hitpoints
         tally.damage.merge(player.saveKey, dealt, Int::plus)
         if (ironman(player)) tally.ironmen += player.saveKey
+    }
+
+    /**
+     * What regeneration, Scorpia's guardians or another heal gave back since [tally]'s last hit, the boss being at
+     * [before] now, no longer counts: back to full the tally starts over, and part way each share shrinks by its part of
+     * the heal. So damage that was healed away can't take a later team's kill, however often a hit lands (exploit review
+     * R68A-2, R70C-2). INFERRED: the Wiki says nothing of it.
+     */
+    private fun healedSince(npc: Npc, tally: Tally, before: Int) {
+        val healed = before - tally.hitpointsAfter
+        if (tally.hitpointsAfter < 0 || healed <= 0) return
+        val total = tally.damage.values.sumOf { it.toLong() }
+        if (before >= npc.maxHitpoints || healed >= total) {
+            damage.remove(npc)
+            return
+        }
+        val each = tally.damage.iterator()
+        while (each.hasNext()) {
+            val entry = each.next()
+            val kept = (entry.value * (total - healed) / total).toInt()
+            if (kept <= 0) each.remove() else entry.setValue(kept)
+        }
+    }
+
+    /**
+     * [npc] is back to full for a new form (Vet'ion's enrage), not healed: the damage dealt so far still counts toward its
+     * kill (exploit review round 70, R70C-2).
+     */
+    fun refilled(npc: Npc) {
+        damage[npc]?.hitpointsAfter = npc.hitpoints
     }
 
     /**
@@ -283,9 +308,6 @@ class WildernessBosses(private val world: World) {
 
     companion object {
         const val MAX_LOOTERS = 10
-
-        /** How long a boss back at full goes unhit before its tally starts over ([damaged]): 10 ticks, GUESSED. */
-        const val IDLE_TICKS = 10L
 
         /** How near a boss without an encounter a damage dealer must be at its death to share in it: the view distance. */
         const val PRESENT_TILES = 15

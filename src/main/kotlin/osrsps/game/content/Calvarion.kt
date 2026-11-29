@@ -307,6 +307,8 @@ class SkeletalLord(val config: Config) {
             lord.transformEnded = null
         }
         boss.hitpoints = boss.maxHitpoints
+        // A new form, not a heal: his normal form's damage still counts toward the split (exploit review R70C-2).
+        world.wildernessBosses.refilled(boss)
         // The hit that emptied his normal form sent an empty bar; the new form's is full (Codex review on #818).
         fullBar(boss)
         boss.holdsAtZero = false

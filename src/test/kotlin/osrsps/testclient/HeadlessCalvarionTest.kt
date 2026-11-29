@@ -149,6 +149,12 @@ class HeadlessCalvarionTest {
                 assertEquals(npc.maxHitpoints, npc.hitpoints)
                 // Codex review on #818: the client is shown the full bar, not the empty one the last hit sent.
                 client.await("his full health bar") { client.npcHealth(npc.index)?.takeIf { it.fill == osrsps.game.combat.MeleeCombat.healthBarFill(1, 1) } }
+
+                // His enrage is a new form, not a heal: left alone a while, his normal form's 150 still counts (exploit
+                // review R70C-2).
+                client.awaitTicks(12)
+                client.commandReply("hit 5 ${npc.index}") { it.startsWith("Hit Calvar'ion") }
+                assertEquals(mapOf(server.world.playerNamed("bo")!!.saveKey to 155), server.world.wildernessBosses.dealt(npc))
             }
         }
     }
