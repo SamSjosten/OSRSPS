@@ -416,6 +416,7 @@ class Houses(private val world: World) {
         for (room in state.rooms) furnish(house, state, room)
         open[player.saveKey] = house
         byInstance[instance] = house
+        world.servants.settle(house, state)
         setVarbit(player, House.BUILDING_MODE_VARBIT, if (buildingMode) 1 else 0)
         logger.info { "Built ${player.username}'s house (${state.rooms.size} rooms${if (buildingMode) ", building mode" else ""}) in $instance" }
         return house
@@ -608,6 +609,8 @@ class Houses(private val world: World) {
         val cell = Cell(room.x, room.z, room.floor)
         lay(house, state, if (room.floor == House.GROUND) RoomType.YARD else null, cell, 0)
         if (room.floor == House.UPPER) Stairs.strand(world, house, state, cell)
+        // A servant whose bedroom this was goes, or moves to the bedroom now second (Codex review on #1104).
+        world.servants.settle(house, state)
         logger.info { "${player.username} removed the ${room.type.key} at ${room.x}, ${room.z} on floor ${room.floor}" }
     }
 

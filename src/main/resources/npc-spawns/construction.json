@@ -1,6 +1,12 @@
 {
-  "about": "Construction step CON1: the estate agent in Varrock who sells the starter house (EstateAgent.kt). The other estate agents (Falador, Seers' Village, East Ardougne, Hosidius) wait for their towns.",
+  "about": "Construction step CON1: the estate agent in Varrock who sells the starter house (EstateAgent.kt); step CON9b: the Servants' Guild in East Ardougne (Servants.kt). The other estate agents (Falador, Seers' Village, East Ardougne, Hosidius) wait for their towns.",
   "spawns": [
-    {"npc": "poh_estate_agent", "x": 3240, "z": 3476, "wander": 0, "source": "Estate agent, Varrock. The Wiki's Estate agent page, its Locations table (x:3240,y:3476); stands still (guessed)"}
+    {"npc": "poh_estate_agent", "x": 3240, "z": 3476, "wander": 0, "source": "Estate agent, Varrock. The Wiki's Estate agent page, its Locations table (x:3240,y:3476); stands still (guessed)"},
+    {"npc": "poh_chief_servant", "x": 2667, "z": 3332, "wander": 0, "source": "Chief servant, Servants' Guild, East Ardougne (CON9b). The Wiki's Chief servant page, its map (x:2667,y:3332); stands still (guessed)"},
+    {"npc": "poh_servant_dogsbody", "x": 2666, "z": 3331, "wander": 1, "source": "Rick, Servants' Guild (CON9b). The Wiki's map puts all five round x:2667,y:3332 r6; tile and wander guessed, round the table of the guild's hall (x 2666 to 2669, z 3327 to 3332) with the Chief servant"},
+    {"npc": "poh_servant_waiter_woman", "x": 2669, "z": 3330, "wander": 1, "source": "Maid, Servants' Guild (CON9b). As Rick"},
+    {"npc": "poh_servant_cook_woman", "x": 2666, "z": 3328, "wander": 1, "source": "Cook, Servants' Guild (CON9b). As Rick"},
+    {"npc": "poh_servant_maitre_d_man", "x": 2669, "z": 3328, "wander": 1, "source": "Butler, Servants' Guild (CON9b). As Rick"},
+    {"npc": "poh_servant_demon", "x": 2668, "z": 3327, "wander": 1, "source": "Demon butler, Servants' Guild (CON9b). As Rick"}
   ]
 }
