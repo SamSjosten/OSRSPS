@@ -222,7 +222,11 @@ object FurnitureBuilds {
         // the stairs room with no traps; the treasure room has the first door space (its doors, its menu's fourth place),
         // the lighting and decoration spaces, and the oubliette the decoration space. Each door space is a double door,
         // the left leaf on _4l and _5l (west of the right one facing north, east of it facing south, as the house's own
-        // doors lie). The guard spaces wait for the guards (CON10g).
+        // doors lie). The guard spaces (poh_dungeon_1, and the stairs room's _stairs_2 and _stairs_3, its menu's second and third
+        // places) take the guards (step CON10g).
+        15323 to Hotspot(RoomType.DUNGEON_CORRIDOR, 0, also = setOf(RoomType.DUNGEON_JUNCTION)),
+        15336 to Hotspot(RoomType.DUNGEON_STAIRS, 1),
+        15337 to Hotspot(RoomType.DUNGEON_STAIRS, 2),
         15324 to Hotspot(RoomType.DUNGEON_CORRIDOR, 1, also = setOf(RoomType.DUNGEON_JUNCTION)),
         15325 to Hotspot(RoomType.DUNGEON_CORRIDOR, 2, also = setOf(RoomType.DUNGEON_JUNCTION)),
         15326 to Hotspot(RoomType.DUNGEON_CORRIDOR, 3, also = setOf(RoomType.DUNGEON_JUNCTION, RoomType.DUNGEON_STAIRS, RoomType.TREASURE_ROOM)),
@@ -701,6 +705,15 @@ object FurnitureBuilds {
         // marble and teleport traps (poh_trap_1 to _5), on both tiles of a trap space; out of building mode they show
         // their _hidden forms (Dungeon). Oak, steel-plated and marble doors (poh_dungeon_ldoor_oak and _rdoor_oak, _steel,
         // _marble), each leaf on its side.
+        // The dungeon's guards (step CON10g; the Guard space page's XP, the cache's poh_skeleton to poh_hellhound): out of
+        // building mode each stands as its monster ([Dungeon.GUARDS]).
+        5839 to Build(13366, 223),
+        5840 to Build(13367, 273),
+        5841 to Build(13368, 316),
+        5842 to Build(13372, 387),
+        5843 to Build(13370, 447),
+        5844 to Build(13369, 1_000),
+        5845 to Build(2715, 2_236),
         5855 to Build(13356, 223),
         5856 to Build(13357, 273),
         5857 to Build(13358, 316),
@@ -972,6 +985,9 @@ object FurnitureBuilds {
         (RoomType.MENAGERIE_OUTDOORS to 4) to 5958..5960,
         (RoomType.MENAGERIE_OUTDOORS to 5) to listOf(5961),
         (RoomType.MENAGERIE_OUTDOORS to 6) to 5962..5964,
+        (RoomType.DUNGEON_CORRIDOR to 0) to 5839..5845,
+        (RoomType.DUNGEON_STAIRS to 1) to 5839..5845,
+        (RoomType.DUNGEON_STAIRS to 2) to 5839..5845,
         (RoomType.DUNGEON_CORRIDOR to 1) to 5855..5859,
         (RoomType.DUNGEON_CORRIDOR to 2) to 5855..5859,
         (RoomType.DUNGEON_CORRIDOR to 3) to 5860..5862,

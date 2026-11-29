@@ -93,6 +93,8 @@ import osrsps.map.LocShape
  * do the same on the real map.
  */
 class HeadlessHouseTest {
+    /** The skeleton guard (poh_skeleton), with the Wiki's levels. */
+    private val skeletonGuard = NpcType(SKELETON_GUARD_NPC, "Skeleton", ops = listOf(null, "Attack", null, null, null), stats = osrsps.game.NpcStats(attack = 15, defence = 17, strength = 18, hitpoints = 29), combatLevel = 22, internalName = "poh_skeleton")
     private val agent = NpcType(EstateAgent.ID, "Estate agent", ops = listOf("Talk-to", null, "Relocate", "Redecorate", null), internalName = "poh_estate_agent")
     private val dummyNpc = NpcType(DUMMY_NPC, "<col=00ffff>Combat dummy</col>", ops = listOf(null, "Attack", "Detach", "Upgrade", "Remove"), internalName = "poh_combat_dummy_npc")
     private val undeadDummyNpc = NpcType(UNDEAD_DUMMY_NPC, "<col=00ffff>Undead Combat dummy</col>", ops = listOf(null, "Attack", "Detach", "Upgrade", "Remove"), internalName = "poh_combat_dummy_undeadslayer_npc")
@@ -189,6 +191,7 @@ class HeadlessHouseTest {
         hotspot(STAIR_SPACE, "Stair Space", 2), hotspot(STAIR_TOP_SPACE, "Stair Space", 2),
         hotspot(House.DUNGEON_DOOR_HOTSPOT, "Door hotspot"), hotspot(DUNGEON_LIGHTING_SPACE, "Lighting space"), built(DUNGEON_CANDLES, "Candles"),
         LocType(House.DUNGEON_WALL, "", collision = LocCollisionType(width = 1, length = 1)),
+        hotspot(GUARD_SPACE, "Guard space", 2), LocType(SKELETON_GUARD, "Bones", ops = listOf(null, null, null, null, "Remove"), collision = LocCollisionType(width = 2, length = 2, interactType = 0)),
         hotspot(DUNGEON_TRAP_SPACE, "Trap space"), hotspot(DUNGEON_DOOR_SPACE, "Door space"), hotspot(DUNGEON_DOOR_SPACE + 1, "Door space"), hotspot(LEVER_SPACE, "Lever space"),
         LocType(OAK_LEVER, "Lever", ops = listOf("Pull", "Challenge-mode", null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         built(SPIKE_TRAP, "Spike trap"), built(SPIKE_TRAP + 5, "Spike hidden"),
@@ -360,7 +363,7 @@ class HeadlessHouseTest {
         val throneRoom = RoomType.THRONE_ROOM
         val chapel = RoomType.CHAPEL
         val bedroom = RoomType.BEDROOM
-        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, NpcType(osrsps.game.content.SpiritTrees.SMALL_HEAD, "Spirit tree"), rick, kitten, demonButler, cook, *spheres.toTypedArray())
+        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, NpcType(osrsps.game.content.SpiritTrees.SMALL_HEAD, "Spirit tree"), rick, kitten, demonButler, cook, *spheres.toTypedArray(), skeletonGuard)
         World(
             crcs,
             CollisionMap().apply {
@@ -433,6 +436,7 @@ class HeadlessHouseTest {
                 // The corridor's second trap space at 3,2 and its door spaces across it at 3,6 and 4,6, and a throne room's lever space.
                 val corridorRoom = RoomType.DUNGEON_CORRIDOR
                 add(ZoneLoc(DUNGEON_TRAP_SPACE, LocShape.GROUND_DECOR, 0, corridorRoom.templateX + 3, corridorRoom.templateZ + 2, 0))
+                add(ZoneLoc(GUARD_SPACE, LocShape.CENTREPIECE_STRAIGHT, 2, corridorRoom.templateX + 3, corridorRoom.templateZ + 3, 0))
                 add(ZoneLoc(DUNGEON_DOOR_SPACE, LocShape.WALL_STRAIGHT, 1, corridorRoom.templateX + 3, corridorRoom.templateZ + 6, 0))
                 add(ZoneLoc(DUNGEON_DOOR_SPACE + 1, LocShape.WALL_STRAIGHT, 1, corridorRoom.templateX + 4, corridorRoom.templateZ + 6, 0))
                 add(ZoneLoc(LEVER_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, RoomType.THRONE_ROOM.templateX + 5, RoomType.THRONE_ROOM.templateZ + 5, 0))
@@ -3298,6 +3302,49 @@ class HeadlessHouseTest {
     }
 
     @Test
+    fun `a dungeon guard stands as its monster out of building mode, can't be fought out of challenge mode, and attacks in it for no XP`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("brea").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("brea")!!
+                val hx = House.STARTER_X + 1
+                val hz = House.STARTER_Z
+                server.onTick {
+                    player.house!!.rooms += HouseRoom(RoomType.DUNGEON_CORRIDOR, hx, hz, House.DUNGEON, built = hashMapOf(GUARD_SPACE to SKELETON_GUARD))
+                }
+                client.await("the room") { if (player.house!!.room(hx, hz, House.DUNGEON) != null) Unit else null }
+                client.tele(OUTSIDE.x, OUTSIDE.z)
+                client.locOp(House.RIMMINGTON_PORTAL, PORTAL_X, PORTAL_Z, House.ENTER)
+                client.menu("construction.enter_house", "construction.enter_building", "construction.enter_friend", "construction.enter_nothing")
+                client.chooseOption(1)
+                val at = client.await("the house") { client.position?.takeIf { it.x >= 6400 && it.level == House.GROUND } }
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val rx = instance.baseX + (hx shl 3)
+                val rz = instance.baseZ + (hz shl 3)
+
+                // The skeleton stands on its space, which shows nothing.
+                val guard = assertNotNull(server.onTick { server.world.npcs.all.firstOrNull { it.type.id == SKELETON_GUARD_NPC } })
+                assertEquals(Triple(rx + 3, rz + 3, House.DUNGEON), Triple(guard.x, guard.z, guard.level))
+                assertTrue(server.onTick { server.world.locs.at(rx + 3, rz + 3, House.DUNGEON).none { it.id == SKELETON_GUARD || it.id == GUARD_SPACE } })
+                assertTrue(!server.world.combat.paysXp(guard), "no XP for a guard")
+
+                // Out of challenge mode: it leaves the player be, and can't be attacked.
+                client.command("tele ${rx + 3} ${rz + 1} 0")
+                client.await("the dungeon") { client.position?.takeIf { it == Coord(rx + 3, rz + 1, House.DUNGEON) } }
+                client.npcOp(guard.index, 2)
+                client.await("the refusal") { client.messages().firstOrNull { it.text == "[game.cant_reach]" } }
+                client.awaitTicks(3)
+                assertNull(server.onTick { guard.target })
+
+                // In challenge mode it comes for them.
+                server.onTick { server.world.houses.houseAt(rx, rz)!!.challenge = true }
+                client.await("the guard's attack") { if (server.onTick { guard.target } === player) Unit else null }
+            }
+        }
+    }
+
+    @Test
     fun `a boxing ring is built over its whole space, its rope climbed both ways, and the rack's gloves stay in the house`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("lena").use { client ->
@@ -4182,6 +4229,9 @@ class HeadlessHouseTest {
         const val DUNGEON_LIGHTING_SPACE = 15330
         const val DUNGEON_CANDLES = 13342
         const val DUNGEON_TRAP_SPACE = 15325
+        const val GUARD_SPACE = 15323
+        const val SKELETON_GUARD = 13366
+        const val SKELETON_GUARD_NPC = 130
         const val DUNGEON_DOOR_SPACE = 15326
         const val LEVER_SPACE = 15435
         const val OAK_LEVER = 13674

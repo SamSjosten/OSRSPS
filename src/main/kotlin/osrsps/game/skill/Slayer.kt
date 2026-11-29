@@ -360,6 +360,8 @@ class Slayer(private val world: World, val data: SlayerData) {
 
     fun killed(npc: Npc, killer: Player?) {
         val dealt = damage.remove(npc)
+        // A house dungeon's guard counts for no task (OSRS Wiki, Guard space).
+        if (world.combat.noXp(npc)) return
         val topKey = dealt?.filterValues { it > 0 }?.maxByOrNull { it.value }?.key
         // A finisher who never did the monster any damage (a miss or splash before poison or venom finished it) gets
         // nothing: the top damager alone is credited (exploit review round 34, R34B-1). With no damage on record (an
