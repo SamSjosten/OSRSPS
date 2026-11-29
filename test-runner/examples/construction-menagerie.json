@@ -103,6 +103,22 @@
     {"step": "command", "text": "::varp cat.care 1079485018", "comment": "the same, with no feeder"},
     {"step": "assertMessage", "contains": "[cat.hungry]", "timeoutMs": 5000},
     {"step": "assertMessage", "contains": "[cat.attention]", "timeoutMs": 5000},
+    {"step": "locOption", "locId": 15478, "option": "Build mode", "comment": "back in for the swap to the indoor menagerie"},
+    {"step": "waitTicks", "ticks": 4},
+    {"step": "walk", "x": 6486, "y": 83, "comment": "the garden's east side (the house's instance is at 6464, 64 headless; the garden is its cell 2, 2)"},
+    {"step": "waitTicks", "ticks": 3},
+    {"step": "locOption", "locId": 15313, "option": "Build", "comment": "the garden's east doorway, onto the yard"},
+    {"step": "assertInterface", "interfaceId": 212, "timeoutMs": 10000, "comment": "poh_add_room"},
+    {"step": "clickWidget", "interfaceId": 212, "component": 54, "comment": "the indoor menagerie's button: the outdoor one moves here as it"},
+    {"step": "chooseOption", "text": "[construction.build_room]"},
+    {"step": "assertNoDialogue"},
+    {"step": "assertInventory", "item": "Coins", "count": 0, "comment": "the move is free"},
+    {"step": "locOption", "locId": 26297, "option": "Upgrade", "comment": "the oak pet house, moved with the room"},
+    {"step": "assertInterface", "interfaceId": 458, "timeoutMs": 10000, "comment": "its upgrade menu: the house is there"},
+    {"step": "walk", "x": 6483, "y": 81, "comment": "the garden's south side"},
+    {"step": "waitTicks", "ticks": 3},
+    {"step": "locOption", "locId": 15313, "option": "Build", "comment": "the garden's south doorway: yard again where the outdoor menagerie was"},
+    {"step": "assertInterface", "interfaceId": 212, "timeoutMs": 10000, "comment": "the add-room menu, not the remove prompt"},
     {"step": "command", "text": "::reset", "expectMessage": "Back to how you were"}
   ]
 }
