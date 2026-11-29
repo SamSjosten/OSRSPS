@@ -76,6 +76,7 @@ object GameFrameCheck {
             osrsps.game.content.randomevents.SurpriseExam.CACHE_NAMES,
             osrsps.game.content.randomevents.Pillory.CACHE_NAMES,
             osrsps.game.content.ClanHallFurniture.CACHE_NAMES,
+            osrsps.game.skill.construction.Hangman.CACHE_NAMES,
             osrsps.game.skill.construction.CostumeRoom.CACHE_NAMES,
         )
 

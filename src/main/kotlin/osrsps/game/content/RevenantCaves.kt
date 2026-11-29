@@ -19,15 +19,18 @@ object RevenantCavesLines : Lines("revenant_caves", "Revenant Caves") {
  * if a player is in combat with a monster, another player attacking will take priority over fighting the monster", so
  * a monster's fight bars no PvP attack ([osrsps.game.combat.PvpCombat.singleWayRefusal]). The client's single sword and
  * plus icon is `singleway_plus_indicator`, which the world sets each tick. The Wiki's list: the Revenant Caves, the
- * Wilderness Agility Course, Hunter's End, the Skeletal Tomb and the Web Chasm; only the caves are in so far (the
- * course comes with step W6.4; the three lairs were built single-way).
+ * Wilderness Agility Course, Hunter's End (Artio), the Skeletal Tomb (Calvar'ion) and the Web Chasm (Spindel), each on
+ * its own level (the lairs made singles-plus by exploit review round 68).
  *
  * INFERRED: a monster still fights only one player at a time there, as in single-way combat.
  */
 object SinglesPlus {
     const val VARBIT_INDICATOR = 5961
 
-    fun at(level: Int, x: Int, z: Int): Boolean = level == 0 && (RevenantCaves.inCaves(x, z) || WildernessAgility.onCourse(x, z))
+    fun at(level: Int, x: Int, z: Int): Boolean =
+        (level == 0 && (RevenantCaves.inCaves(x, z) || WildernessAgility.onCourse(x, z) || Artio.inLair(x, z))) ||
+            (level == Calvarion.TOMB_LEVEL && Calvarion.inTomb(x, z)) ||
+            (level == Spindel.CHASM_LEVEL && Spindel.inChasm(x, z))
 }
 
 /**
