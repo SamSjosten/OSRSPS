@@ -1408,6 +1408,12 @@ class HeadlessHouseTest {
                 server.onTick { server.world.elementalBalance.setState(npc(), 0, 2) }
                 client.await("blue 2") { client.npcs().firstOrNull { it.index == sphere.index && it.id == 3378 } }
                 client.npcTarget(sphere.index, Spells.SPELLBOOK, FIRE_STRIKE)
+                // Her turn is taken as the spell is released, before it lands: one cast from further away can land after a
+                // nearer one cast later (Codex review on #1087).
+                client.await("her turn taken in flight") {
+                    server.onTick { server.world.elementalBalance.lastOf(npc()) to server.world.elementalBalance.stateOf(npc()) }
+                        .takeIf { (last, state) -> last == "wren" && state == (0 to 2) }
+                }
                 client.await("blue 1") { client.npcs().firstOrNull { it.index == sphere.index && it.id == 3377 } }
                 assertEquals(99, client.count(MIND_RUNE))
 

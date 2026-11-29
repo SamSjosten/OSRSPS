@@ -110,6 +110,12 @@ class ElementalBalance(private val world: World, private val houses: Houses) {
             return false
         }
 
+        // The turn is taken when the spell is released, not when it lands: casts from different distances can land out
+        // of order (Codex review on #1087).
+        override fun released(player: Player, spell: CombatSpell) {
+            sphere.last = player.saveKey
+        }
+
         override fun landed(player: Player, spell: CombatSpell) = cast(npc, sphere, player, spell)
     }
 
@@ -126,7 +132,6 @@ class ElementalBalance(private val world: World, private val houses: Houses) {
             Element.FIRE -> sphere.water = (sphere.water - step).coerceAtLeast(-SHADES)
             null -> return
         }
-        sphere.last = player.saveKey
         if (sphere.air == 0 && sphere.water == 0) {
             for (other in world.onlinePlayers) if (houses.houseAt(other.x, other.z) === houses.houseAt(npc.x, npc.z)) world.message(other, ElementalBalanceLines.WON, "name" to player.username)
             logger.info { "${player.username} balanced an elemental balance (tier ${sphere.tier})" }
@@ -150,6 +155,9 @@ class ElementalBalance(private val world: World, private val houses: Houses) {
 
     /** [npc]'s air over earth and water over fire, for tests; null for no sphere. */
     internal fun stateOf(npc: Npc): Pair<Int, Int>? = spheres[npc]?.let { it.air to it.water }
+
+    /** Who cast last at [npc]'s sphere, for tests. */
+    internal fun lastOf(npc: Npc): String? = spheres[npc]?.last
 
     /**
      * Sets the colour of each sphere in [player]'s house to [air] over earth and [water] over fire (each -6 to 6), with no

@@ -120,6 +120,9 @@ class MagicCombat(
         /** Whether [player] may not cast [spell] there now; true once they have been told why. */
         fun refuses(player: Player, spell: CombatSpell): Boolean
 
+        /** [spell], cast by [player], is on its way: paid for and released, landing later. */
+        fun released(player: Player, spell: CombatSpell) {}
+
         /** [spell], cast by [player], has landed. */
         fun landed(player: Player, spell: CombatSpell)
     }
@@ -332,6 +335,7 @@ class MagicCombat(
         val landTick = tick + HitDelay.MAGIC.ticks(distance) + HitDelay.ON_NPC
         if (spell.travel >= 0) projectile(flight(player, npc.x, npc.z, npc.index + 1, spell.travel, landTick - tick))
         player.skills.addTenths(Skill.MAGIC, spell.xpTenths)
+        target.released(player, spell)
         targetFlights += landTick to {
             if (npcs[npc.index] === npc && !npc.outOfPlay) {
                 if (spell.impact >= 0) npc.effects.spotanim(0, spell.impact, IMPACT_HEIGHT)
