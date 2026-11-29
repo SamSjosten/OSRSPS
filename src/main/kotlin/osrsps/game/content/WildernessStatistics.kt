@@ -59,8 +59,14 @@ object WildernessStatistics {
 
     /** Keeps the overlay's kills and deaths varbits equal to [player]'s; sent only when they change. */
     fun sync(world: World, player: Player) {
-        player.vars.setVarbitIfKnown(VARBIT_KDR_KILLS, kills(world, player))
-        player.vars.setVarbitIfKnown(VARBIT_KDR_DEATHS, deaths(world, player))
+        set(player, VARBIT_KDR_KILLS, kills(world, player))
+        set(player, VARBIT_KDR_DEATHS, deaths(world, player))
+    }
+
+    /** At most what the varbit holds: past it setVarbit would throw every tick (exploit review R71A-1). */
+    private fun set(player: Player, varbit: Int, value: Int) {
+        val type = player.vars.types.varbit(varbit) ?: return
+        player.vars.setVarbitIfKnown(varbit, minOf(value, type.mask))
     }
 
     fun kills(world: World, player: Player): Int = player.vars[world.customVars.wildernessKillsVarp].coerceAtLeast(0)
