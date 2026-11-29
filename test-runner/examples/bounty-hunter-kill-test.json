@@ -1,0 +1,22 @@
+{
+  "name": "Bounty Hunter step N8, two players (run with bounty-hunter-kill-test2.json on the other VM at the same time): test kills its target test2 (on 1 hitpoint) in Daimon's Crater's arena with one sure punch, and the pair ends (::keys on). test2 is in a ::scenario, whose deaths are never PvP kills (exploit review 40), so no points or emblem come of it here: those are covered by HeadlessBountyHunterRewardsTest",
+  "account": "test",
+  "steps": [
+    {"step": "waitForLogin"},
+    {"step": "command", "text": "::keys on", "expectMessage": "Dialogue shows keys"},
+    {"step": "command", "text": "::scenario lumbridge-bare", "expectMessage": "Started scenario lumbridge-bare.", "comment": "combat level 3, nothing carried and no emblem; ::reset puts the account back"},
+    {"step": "command", "text": "::varp 3814 0", "expectMessage": "Varp 3814:", "comment": "bh_2023_points"},
+    {"step": "command", "text": "::varp 3815 0", "expectMessage": "Varp 3815:", "comment": "bh_2023_target_kill"},
+    {"step": "command", "text": "::sure max", "expectMessage": "Your attacks", "comment": "test2 is on 1 hitpoint, so one hit is the kill"},
+    {"step": "command", "text": "::tele 3420 4092 0", "expectMessage": "Teleported to 3420, 4092, 0", "comment": "the arena"},
+    {"step": "assertMessage", "contains": "[bounty_hunter_target.assigned name=test2]", "timeoutMs": 180000, "comment": "once test2 comes in too"},
+    {"step": "playerOption", "player": "test2", "option": "Attack", "timeoutMs": 60000},
+    {"step": "assertMessage", "contains": "[bounty_hunter_target.lost]", "timeoutMs": 30000, "comment": "test2 fell: the pair ends"},
+    {"step": "command", "text": "::varp 3815", "expectMessage": "Varp 3815 = 0", "comment": "no target kill counted: test2's death was in a scenario"},
+    {"step": "command", "text": "::sure off", "expectMessage": "Your attacks can miss again."},
+    {"step": "command", "text": "::tele 3222 3218 0", "expectMessage": "Teleported to 3222, 3218, 0"},
+    {"step": "command", "text": "::varp 3814 0", "expectMessage": "Varp 3814:"},
+    {"step": "command", "text": "::reset", "expectMessage": "Back to how you were"},
+    {"step": "command", "text": "::keys off", "expectMessage": "Dialogue shows words"}
+  ]
+}

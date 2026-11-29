@@ -1,0 +1,7 @@
+{
+  "about": "The Emblem Trader outside Daimon's Crater (emblem_trader 308, Bounty Hunter step N9): at Edgeville, from mejrs's data_osrs NPCList_OSRS.json, and at the Grand Exchange, from the Wiki's Emblem Trader map pin. Guessed: he wanders 4 at Edgeville, as the Wiki's map square has him, and stands still at the Grand Exchange.",
+  "spawns": [
+    {"npc": "emblem_trader", "x": 3096, "z": 3505, "wander": 4, "source": "Emblem Trader (emblem_trader), Edgeville. mejrs NPCList_OSRS; Wiki Emblem Trader map (r=4)"},
+    {"npc": "emblem_trader", "x": 3163, "z": 3504, "source": "Emblem Trader (emblem_trader), Grand Exchange. OSRS Wiki Emblem Trader map pin"}
+  ]
+}

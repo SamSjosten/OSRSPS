@@ -1,0 +1,21 @@
+{
+  "name": "Bounty Hunter step N8, two players (run with bounty-hunter-kill-test.json on the other VM at the same time): test2, on 1 hitpoint with a tier 3 esoteric emblem and auto retaliate off, is killed by its target test in Daimon's Crater's arena, and its emblem drops a tier (::keys on)",
+  "account": "test2",
+  "steps": [
+    {"step": "waitForLogin"},
+    {"step": "command", "text": "::keys on", "expectMessage": "Dialogue shows keys"},
+    {"step": "command", "text": "::scenario lumbridge-bare", "expectMessage": "Started scenario lumbridge-bare.", "comment": "combat level 3; ::reset puts the account back"},
+    {"step": "command", "text": "::god off", "expectMessage": "You can be hurt again.", "comment": "at the Lumbridge spawn, before the crater"},
+    {"step": "command", "text": "::item 28001", "expectMessage": "emblem", "comment": "tier 3"},
+    {"step": "command", "text": "::varp 172 1", "expectMessage": "Varp 172:", "comment": "auto retaliate off: we stand still"},
+    {"step": "command", "text": "::hit 9 me", "expectMessage": "Hit yourself for 9"},
+    {"step": "command", "text": "::tele 3421 4092 0", "expectMessage": "Teleported to 3421, 4092, 0", "comment": "the arena, beside test"},
+    {"step": "assertMessage", "contains": "[bounty_hunter_target.assigned name=test]", "timeoutMs": 180000},
+    {"step": "assertMessage", "contains": "[combat.dead]", "timeoutMs": 120000, "comment": "test's punch"},
+    {"step": "assertMessage", "contains": "[bounty_hunter_reward.emblem_down]", "timeoutMs": 20000, "comment": "tier 3 down to tier 2"},
+    {"step": "waitTicks", "ticks": 8, "comment": "the respawn"},
+    {"step": "command", "text": "::varp 172 0", "expectMessage": "Varp 172:", "comment": "auto retaliate back on"},
+    {"step": "command", "text": "::reset", "expectMessage": "Back to how you were"},
+    {"step": "command", "text": "::keys off", "expectMessage": "Dialogue shows words"}
+  ]
+}
