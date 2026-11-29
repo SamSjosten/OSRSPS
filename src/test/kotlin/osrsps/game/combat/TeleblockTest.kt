@@ -3,6 +3,8 @@ package osrsps.game.combat
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import osrsps.game.Player
+import osrsps.game.Wilderness
+import osrsps.game.content.BountyHunterLines
 import osrsps.game.content.HomeTeleportLines
 
 class TeleblockTest {
@@ -16,6 +18,15 @@ class TeleblockTest {
         Teleblock.block(target, caster, Teleblock.TICKS)
         assertEquals(listOf(PvpLines.TELEPORT_BLOCKED), Teleblock.refusal(target, 0))
         assertEquals(listOf(HomeTeleportLines.WILDERNESS, HomeTeleportLines.WILDERNESS_2), Teleblock.refusal(target, 36), "the level first")
+    }
+
+    @Test
+    fun `no teleport works anywhere in Daimon's Crater, its fort included`() {
+        for ((x, z) in listOf(3423 to 4060, 3372 to 4044, 3328 to 3968, 3519 to 4159)) {
+            val player = Player(3, "cal", x, z, 0)
+            assertEquals(listOf(BountyHunterLines.NO_TELEPORT), Teleblock.refusal(player, Wilderness.level(x, z)), "at $x, $z")
+        }
+        assertEquals(emptyList(), Teleblock.refusal(Player(3, "cal", 3140, 3619, 0), Wilderness.level(3140, 3619)), "Ferox, by the portal")
     }
 
     @Test
