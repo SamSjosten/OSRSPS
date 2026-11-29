@@ -92,6 +92,8 @@ object FurnitureBuilds {
     private const val POST = "post"
     private const val POST_M = "post_m"
     private const val RIGHT = "right"
+    private const val FEATURE = "feature"
+    private const val MAT = "mat"
     private const val STAIRS = "stairs"
     private const val TOP = "top"
 
@@ -189,6 +191,20 @@ object FurnitureBuilds {
         29137 to Hotspot(RoomType.SUPERIOR_GARDEN, 5, RIGHT),
         29138 to Hotspot(RoomType.SUPERIOR_GARDEN, 6),
         29139 to Hotspot(RoomType.SUPERIOR_GARDEN, 6, RIGHT),
+        // poh_menagerie_*_hotspot: the menagerie's (step CON10c), both kinds (the indoor one shares the outdoor one's
+        // spaces, RoomType.base), by its menu's places: the pet house, an empty place, the habitat (outdoors only: its
+        // feature, and its ground's middles, sides and corners all round, as a rug), the scratching post, the arena (its
+        // ring and the mat in it), the pet list and the pet feeder.
+        26296 to Hotspot(RoomType.MENAGERIE_OUTDOORS, 0),
+        26839 to Hotspot(RoomType.MENAGERIE_OUTDOORS, 2),
+        26833 to Hotspot(RoomType.MENAGERIE_OUTDOORS, 2, FEATURE),
+        26845 to Hotspot(RoomType.MENAGERIE_OUTDOORS, 2, SIDE),
+        26851 to Hotspot(RoomType.MENAGERIE_OUTDOORS, 2, CORNER),
+        26857 to Hotspot(RoomType.MENAGERIE_OUTDOORS, 3),
+        26861 to Hotspot(RoomType.MENAGERIE_OUTDOORS, 4),
+        26865 to Hotspot(RoomType.MENAGERIE_OUTDOORS, 4, MAT),
+        26867 to Hotspot(RoomType.MENAGERIE_OUTDOORS, 5),
+        26869 to Hotspot(RoomType.MENAGERIE_OUTDOORS, 6),
         // poh_hall1_1_middle, _side, _corner (the rug) and _stairs_up or _stairs_top (the stair space): the skill hall's
         // first place, one rug or one staircase. The quest hall's (poh_hall2_1_*) are the same.
         15377 to Hotspot(RoomType.SKILL_HALL, 0, MIDDLE),
@@ -361,6 +377,9 @@ object FurnitureBuilds {
         mapOf(OUTER to outer, INNER to inner, EDGE to edge, PATH_1 to path[0], PATH_2 to path[1 % path.size], PATH_3 to path[2 % path.size], PATH_CORNER to pathCorner),
         farmingXp = farmingXp,
     )
+
+    /** Menagerie habitat [k] (0 to 4): its ground on the middle spaces, its feature and its ground's sides and corners. */
+    private fun habitat(k: Int, xp: Int) = Build(26840 + k, xp, mapOf(FEATURE to 26834 + k, SIDE to 26846 + k, CORNER to 26852 + k))
 
     private fun withStool(loc: Int, stool: Int, xp: Int) = Build(loc, xp, mapOf(STOOL to stool))
 
@@ -573,6 +592,36 @@ object FurnitureBuilds {
         5988 to Build(29272, 840, mapOf(RIGHT to 29273)),
         5989 to Build(29274, 3_000, mapOf(RIGHT to 29275)),
         5990 to Build(29276, 2_331, mapOf(RIGHT to 29277)),
+        // The menagerie (step CON10c; the Menagerie page's XP, the cache's names for the locs). The pet feeder works
+        // (Houses.feederFor); left out: storing pets in the pet house (View: only cats follow players here yet), the pet
+        // list's Read, pets fighting in the arena, cats at the scratching post, and the cactus's Touch. Pet houses, oak to
+        // nature (poh_menagerie_pethouse_1 to _6), each the upgrade of the one before.
+        5949 to Build(26297, 240),
+        5950 to Build(26298, 360),
+        5951 to Build(26299, 560),
+        5952 to Build(26830, 1_560),
+        5953 to Build(26831, 160),
+        5954 to Build(26832, 158),
+        // Grassland, forest, desert, polar and volcanic habitats: the feature (poh_menagerie_habitat_feature_1 to _5) and
+        // the ground's middles, sides and corners (_ground_middle_1 to _5, _side_, _corner_).
+        5965 to habitat(0, 37),
+        5966 to habitat(1, 51),
+        5967 to habitat(2, 181),
+        5968 to habitat(3, 271),
+        5969 to habitat(4, 46),
+        // Oak, teak and mahogany scratching posts (poh_menagerie_scratchingpost_1 to _3).
+        5955 to Build(26858, 124),
+        5956 to Build(26859, 204),
+        5957 to Build(26860, 304),
+        // Simple, advanced and glorious arenas (poh_menagerie_combatring_1 to _3), each with the one mat in it.
+        5958 to Build(26862, 139, mapOf(MAT to 26866)),
+        5959 to Build(26863, 199, mapOf(MAT to 26866)),
+        5960 to Build(26864, 299, mapOf(MAT to 26866)),
+        5961 to Build(26868, 198),
+        // Oak, teak and mahogany feeders (poh_menagerie_petfeeder_1 to _3).
+        5962 to Build(26870, 182),
+        5963 to Build(26871, 272),
+        5964 to Build(26872, 862),
         // The staircases, by the order of their locs' names (inferred): oak, teak and marble are poh_stairs_3 to 5 and
         // their poh_stairstop_3 to 5; the limestone and marble spirals are poh_spiralstairs and _2, the same loc at the
         // top. XP is the Stair Space page's.
@@ -825,6 +874,12 @@ object FurnitureBuilds {
         (RoomType.SUPERIOR_GARDEN to 4) to listOf(5985, 5910, 5986),
         (RoomType.SUPERIOR_GARDEN to 5) to 5987..5990,
         (RoomType.SUPERIOR_GARDEN to 6) to 5987..5990,
+        (RoomType.MENAGERIE_OUTDOORS to 0) to 5949..5954,
+        (RoomType.MENAGERIE_OUTDOORS to 2) to 5965..5969,
+        (RoomType.MENAGERIE_OUTDOORS to 3) to 5955..5957,
+        (RoomType.MENAGERIE_OUTDOORS to 4) to 5958..5960,
+        (RoomType.MENAGERIE_OUTDOORS to 5) to listOf(5961),
+        (RoomType.MENAGERIE_OUTDOORS to 6) to 5962..5964,
         (RoomType.SKILL_HALL to 0) to listOf(5525, 5526, 5644, 5647, 5650, 5651, 5654, 5527, 5528),
         (RoomType.QUEST_HALL to 0) to listOf(5525, 5526, 5644, 5647, 5650, 5651, 5654, 5527, 5528),
         (RoomType.COMBAT_ROOM to 0) to 5633..5637,
@@ -871,15 +926,20 @@ object FurnitureBuilds {
     /** The balance beam's row ([CombatRoom.offBeam]). */
     const val BALANCE_BEAM = 5637
 
+    /** The menagerie's pet feeder space and its three feeders (step CON10c). */
+    const val PET_FEEDER_SPACE = 26869
+    val PET_FEEDERS: Set<Int> = setOf(26870, 26871, 26872)
+
     /** The staircases' rows (the Stair Space page). */
     val STAIRCASES: Set<Int> = setOf(5644, 5647, 5650, 5651, 5654)
 
     /**
      * The bagged trees and plants, planted with a watering can with water in it (the Garden page's footnotes; Codex on
      * #979), the formal garden's hedges and flowers (its page's footnote), and the superior garden's spirit tree, fairy
-     * ring, spirit tree & fairy ring, topiary bush and themes (its page's footnotes).
+     * ring, spirit tree & fairy ring, topiary bush and themes (its page's footnotes), and the menagerie's grassland, forest
+     * and desert habitats (its page's footnote; they need the hammer and saw too).
      */
-    val NEEDS_WATERING_CAN: Set<Int> = (5880..5898).toSet() + (5911..5923) + (5970..5972) + 5976 + (5982..5984)
+    val NEEDS_WATERING_CAN: Set<Int> = (5880..5898).toSet() + (5911..5923) + (5970..5972) + 5976 + (5982..5984) + (5965..5967)
 
     /**
      * The gardens' trees, plants, hedges and flowers, planted without a hammer and saw (the Garden and Formal garden pages:
@@ -933,7 +993,7 @@ object FurnitureBuilds {
      * fancy dress boxes, magic wardrobes and treasure chests short of the top one (step CON7d; the toy boxes have none).
      * Each opens the creation menu with what builds over it.
      */
-    val UPGRADABLE: Set<Int> = setOf(6786, 6787, 6788, 6789, 6793, 6794, 6796, 6797, 6798, 29336, 29337) + (29237..29240) +
+    val UPGRADABLE: Set<Int> = setOf(6786, 6787, 6788, 6789, 6793, 6794, 6796, 6797, 6798, 29336, 29337) + (29237..29240) + setOf(26297, 26298, 26299, 26830, 26831) +
         setOf(18778, 18780, 18766, 18767, 18768, 18769, 18770, 18772, 18774, 18784, 18786, 18788, 18790, 18792, 18794, 18804, 18806)
 
     /**

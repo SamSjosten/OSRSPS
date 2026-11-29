@@ -36,6 +36,7 @@ object ConstructionLines : Lines("construction", "Portal (Player-owned house)") 
     val REMOVE_YES = line("remove_yes", "The prompt's option removing the room (no source yet)")
     val REMOVE_NO = line("remove_no", "The prompt's option keeping the room (no source yet)")
     val ROOM_LEVEL = line("room_level", "Picking a room above the player's Construction level, {level} (no source yet)", "level")
+    val ROOM_ONE_MENAGERIE = line("room_one_menagerie", "Picking a menagerie with one in the house already (the Menagerie page: only one at a time; no source for the words)")
     val ROOM_COINS = line("room_coins", "Picking a room without its {cost} coins in the backpack (no source yet)", "cost")
     val ROOM_FLOOR = line("room_floor", "Picking a room for a floor it can't go on: a dungeon room above ground, or a garden or other ground floor room upstairs (no source yet)")
     val ROOM_NO_SUPPORT = line("room_no_support", "Adding a room upstairs with no room below it (the Player-owned house page: there must be one; no source for the words)")
@@ -529,8 +530,9 @@ class Houses(private val world: World) {
         val yard = House.yardSize(level)
         if (x !in 0 until yard || z !in 0 until yard) return world.message(player, ConstructionLines.ROOM_OUTSIDE)
         if (!supported(state, cell)) return world.message(player, ConstructionLines.ROOM_NO_SUPPORT)
-        if (state.rooms.size >= House.maxRooms(level)) return world.message(player, ConstructionLines.ROOM_LIMIT, "max" to House.maxRooms(level))
-        if (!fits(state, x, z, House.maxSize(level))) return world.message(player, ConstructionLines.ROOM_TOO_FAR, "size" to House.maxSize(level))
+        // With a menagerie built the pick may only move it (below), so the room count and size wait for the pick then.
+        val menagerieBuilt = state.rooms.any { it.type.base == RoomType.MENAGERIE_OUTDOORS }
+        if (!menagerieBuilt && !roomFits(player, state, null, x, z, level)) return
         world.interfaces.openModal(player, FrameSlot.MAINMODAL, House.ADD_ROOM)
         world.interfaces.setEvents(player, House.ADD_ROOM, House.ADD_ROOM_LIST, House.ADD_ROOM_SLOTS.first, House.ADD_ROOM_SLOTS.last, Chatbox.EVENT_PAUSE_BUTTON)
         val picked = context.pauseButton(House.ADD_ROOM, House.ADD_ROOM_LIST, House.ADD_ROOM_SLOTS)
@@ -539,8 +541,18 @@ class Houses(private val world: World) {
         val type = if (floor == House.UPPER) listed.upstairs else listed
         if (!stillHere(house, player) || state.room(x, z, floor) != null || !supported(state, cell)) return
         if (player.skills.currentLevel(Skill.CONSTRUCTION) < type.level) return world.message(player, ConstructionLines.ROOM_LEVEL, "level" to type.level)
-        if (player.inventory.count(EstateAgent.COINS) < type.cost) return world.message(player, ConstructionLines.ROOM_COINS, "cost" to type.cost)
+        // One menagerie a house, indoor or outdoor; the other kind picked moves the one there is here as that kind, with
+        // what is built in it, for nothing (the Menagerie page, step CON10c; Codex review on #1114).
+        val swap = menagerieSwap(state, type)
+        if (swap == null && player.inventory.count(EstateAgent.COINS) < type.cost) return world.message(player, ConstructionLines.ROOM_COINS, "cost" to type.cost)
         if (!type.goesOn(floor)) return world.message(player, ConstructionLines.ROOM_FLOOR)
+        if (type.base == RoomType.MENAGERIE_OUTDOORS && swap == null && state.rooms.any { it.type.base == RoomType.MENAGERIE_OUTDOORS }) {
+            return world.message(player, ConstructionLines.ROOM_ONE_MENAGERIE)
+        }
+        if (swap != null && supports(state, swap)) return world.message(player, ConstructionLines.REMOVE_SUPPORTING)
+        // GUESSED: not through the menagerie's own doorway, which would leave the moved room joined to nothing.
+        if (swap != null && beyond(x, z, facing).let { (bx, bz) -> state.room(bx, bz, floor) } === swap) return world.message(player, ConstructionLines.ROOM_ONE_MENAGERIE)
+        if (menagerieBuilt && !roomFits(player, state, swap, x, z, level)) return
         val turns = (0..3).filter { facing in sides(type, it) }
         if (turns.isEmpty()) return world.message(player, ConstructionLines.ROOM_NO_DOOR)
         var turn = 0
@@ -558,6 +570,11 @@ class Houses(private val world: World) {
                     // Checked again after the menu's waits: the coins may have gone since the room was picked, or the
                     // room below it.
                     if (state.room(x, z, floor) != null || !supported(state, cell)) return clearGhost(house, state)
+                    if (swap != null) {
+                        if (swap !in state.rooms || supports(state, swap) || menagerieSwap(state, type) !== swap) return clearGhost(house, state)
+                        return swapMenagerie(player, house, state, swap, type, cell, turns[turn])
+                    }
+                    if (type.base == RoomType.MENAGERIE_OUTDOORS && state.rooms.any { it.type.base == RoomType.MENAGERIE_OUTDOORS }) return clearGhost(house, state)
                     if (player.inventory.count(EstateAgent.COINS) < type.cost) {
                         clearGhost(house, state)
                         return world.message(player, ConstructionLines.ROOM_COINS, "cost" to type.cost)
@@ -577,13 +594,51 @@ class Houses(private val world: World) {
         }
     }
 
+    /** The menagerie of the other kind than [type] in [state]'s house, which picking [type] moves; null if none. */
+    private fun menagerieSwap(state: HouseState, type: RoomType): HouseRoom? =
+        if (type.base != RoomType.MENAGERIE_OUTDOORS) null else state.rooms.firstOrNull { it.type.base == RoomType.MENAGERIE_OUTDOORS && it.type != type }
+
+    /**
+     * [old], the house's menagerie, moved to [cell] as [type] (the other kind), turned [rotation], with what is built in
+     * it (the Menagerie page: "The contents of the current menagerie will be moved while swapping the indoor or outdoor
+     * style"). GUESSED: it costs nothing, as the page says it "can be freely changed"; an outdoor habitat stays in the
+     * room's save while it is indoors, which has no habitat space to show it, and shows again outdoors.
+     */
+    private fun swapMenagerie(player: Player, house: Open, state: HouseState, old: HouseRoom, type: RoomType, cell: Cell, rotation: Int) {
+        state.rooms.remove(old)
+        val from = Cell(old.x, old.z, old.floor)
+        lay(house, state, if (old.floor == House.GROUND) RoomType.YARD else null, from, 0)
+        if (old.floor == House.UPPER) Stairs.strand(world, house, state, from)
+        val moved = HouseRoom(type, cell.x, cell.z, cell.floor, rotation, HashMap(old.built))
+        state.rooms += moved
+        house.ghost = null
+        lay(house, state, type, cell, rotation)
+        logger.info { "${player.username} moved their ${old.type.key} from ${old.x}, ${old.z} to ${cell.x}, ${cell.z} on floor ${cell.floor} as a ${type.key}" }
+    }
+
     /** Whether a room at [cell] would stand on something: anywhere on the ground floor, upstairs over a room. */
     private fun supported(state: HouseState, cell: Cell): Boolean = cell.floor != House.UPPER || state.room(cell.x, cell.z) != null
 
     /** Whether a room at cell [x], [z] keeps [state]'s house within [size] rooms across both ways. */
-    private fun fits(state: HouseState, x: Int, z: Int, size: Int): Boolean {
-        val xs = state.rooms.map { it.x } + x
-        val zs = state.rooms.map { it.z } + z
+    /**
+     * Whether a room at [x], [z] keeps the house within the room count and size for [level], told why not if not;
+     * [moved], a menagerie moving there, leaves its own place (Codex review on #1114).
+     */
+    private fun roomFits(player: Player, state: HouseState, moved: HouseRoom?, x: Int, z: Int, level: Int): Boolean {
+        if (moved == null && state.rooms.size >= House.maxRooms(level)) {
+            world.message(player, ConstructionLines.ROOM_LIMIT, "max" to House.maxRooms(level))
+            return false
+        }
+        if (!fits(state.rooms.filter { it !== moved }, x, z, House.maxSize(level))) {
+            world.message(player, ConstructionLines.ROOM_TOO_FAR, "size" to House.maxSize(level))
+            return false
+        }
+        return true
+    }
+
+    private fun fits(rooms: List<HouseRoom>, x: Int, z: Int, size: Int): Boolean {
+        val xs = rooms.map { it.x } + x
+        val zs = rooms.map { it.z } + z
         return xs.max() - xs.min() < size && zs.max() - zs.min() < size
     }
 
@@ -634,6 +689,17 @@ class Houses(private val world: World) {
     }
 
     /** Whether [player] is still in [house], and it is still open, after a wait. */
+    /**
+     * Whether [player] stands in a house with a pet feeder built (step CON10c): it cares for a kitten following them
+     * there when it gets hungry or lonely (the Menagerie page, Mod Ash's tweet it cites).
+     */
+    fun feederFor(player: Player): Boolean {
+        val house = houseAt(player.x, player.z) ?: return false
+        return house.hotspots.values.any { spot ->
+            spot.id == FurnitureBuilds.PET_FEEDER_SPACE && world.locs[spot.x, spot.z, spot.level, spot.layer]?.id in FurnitureBuilds.PET_FEEDERS
+        }
+    }
+
     internal fun stillHere(house: Open, player: Player): Boolean =
         world.instances.all.any { it === house.instance } && house.instance.contains(player.x, player.z) && player.house != null
 
