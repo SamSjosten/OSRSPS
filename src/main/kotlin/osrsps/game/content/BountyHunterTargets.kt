@@ -47,6 +47,17 @@ class BountyState {
     var skipped: String? = null
     var skippedUntil: Long = 0
 
+    /**
+     * Whether a timer is still running at [tick]: what a relog must not wipe (exploit review R71B-2). The owed
+     * [penaltyKillPending] is saved with the player instead, so a kept state always runs out (Codex review on #1107).
+     */
+    fun running(tick: Long): Boolean =
+        cooldownUntil > tick || penaltyUntil > tick || skippedUntil > tick ||
+            skips.any { tick - it < BountyHunterTargets.SKIP_WINDOW } || victims.values.any { tick - it < BountyHunterRewards.REPEAT_TICKS }
+
+    /** The targets this player killed, by save key, with the tick: one killed again soon pays nothing (R71B-1). */
+    val victims = HashMap<String, Long>()
+
     fun clear() {
         target = null
         cooldownUntil = 0
@@ -55,6 +66,7 @@ class BountyState {
         skips.clear()
         skipped = null
         skippedUntil = 0
+        victims.clear()
     }
 }
 
@@ -136,7 +148,9 @@ object BountyHunterTargets {
         val waiting = players.filter { it.bounty.target == null && live(it) && ready(world, it) }.toMutableList()
         while (waiting.isNotEmpty()) {
             val a = waiting.removeAt(0)
-            val b = waiting.firstOrNull { !skipped(world, a, it) && !skipped(world, it, a) && inRange(world, a, it) && inRange(world, it, a) } ?: continue
+            val b = waiting.firstOrNull {
+                !skipped(world, a, it) && !skipped(world, it, a) && inRange(world, a, it) && inRange(world, it, a) && !sameHost(a.address, it.address)
+            } ?: continue
             waiting.remove(b)
             assign(world, a, b)
             assign(world, b, a)
@@ -145,6 +159,16 @@ object BountyHunterTargets {
 
     private fun skipped(world: World, player: Player, other: Player) =
         player.bounty.skipped == other.saveKey && world.tick < player.bounty.skippedUntil
+
+    /**
+     * Whether two connections are from the same host, so not paired: a main and an alt farming each other (exploit review
+     * round 71, R71B-1). INFERRED: live doesn't pair players on one IP. Loopback is left out, for the headless tests and
+     * a client on the server's own machine.
+     */
+    fun sameHost(a: String, b: String): Boolean {
+        if (a != b || a == "none") return false
+        return runCatching { !java.net.InetAddress.getByName(a).isLoopbackAddress }.getOrDefault(true)
+    }
 
     private fun live(player: Player) = !player.dead && BountyHunter.inArena(player)
 

@@ -1,0 +1,25 @@
+{
+  "name": "Bounty Hunter exit refusal (exploit review R71B-3), two players (run with bounty-hunter-exit-combat-test2.json on the other VM at the same time): test, hit by its target test2 in Daimon's Crater's arena, is refused at the west exit while in combat, then leaves by it once combat has run out and takes the fort's portal back to Ferox (::keys on). The Tele Block refusal is covered by HeadlessBountyHunterTest",
+  "account": "test",
+  "steps": [
+    {"step": "waitForLogin"},
+    {"step": "command", "text": "::keys on", "expectMessage": "Dialogue shows keys"},
+    {"step": "command", "text": "::scenario lumbridge-bare", "expectMessage": "Started scenario lumbridge-bare.", "comment": "combat level 3; ::reset at the end puts the account back"},
+    {"step": "command", "text": "::varp 172 1", "expectMessage": "Varp 172:", "comment": "auto retaliate off: we take the hit and walk away"},
+    {"step": "command", "text": "::tele 3420 4092 0", "expectMessage": "Teleported to 3420, 4092, 0", "comment": "the arena"},
+    {"step": "assertMessage", "contains": "[bounty_hunter_target.assigned name=test2]", "timeoutMs": 180000, "comment": "once test2 comes in too"},
+    {"step": "assertHitsplat", "self": true, "timeoutMs": 60000, "comment": "test2's punch, a hit or a miss (0): in combat for 16 ticks"},
+    {"step": "command", "text": "::tele 3412 4063 0", "expectMessage": "Teleported to 3412, 4063, 0", "comment": "beside the west exit"},
+    {"step": "locOption", "loc": "Arena", "option": "Exit", "x": 3413, "y": 4063, "timeoutMs": 20000},
+    {"step": "assertMessage", "contains": "[bounty_hunter.exit_combat]", "timeoutMs": 10000, "comment": "still in combat: held back"},
+    {"step": "assertLocation", "x": 3412, "y": 4063, "plane": 0, "timeoutMs": 5000},
+    {"step": "waitTicks", "ticks": 20, "comment": "combat runs out after 16 ticks; test2 has left the crater"},
+    {"step": "locOption", "loc": "Arena", "option": "Exit", "x": 3413, "y": 4063, "timeoutMs": 20000},
+    {"step": "assertLocation", "x": 3417, "y": 4063, "plane": 0, "timeoutMs": 20000, "comment": "out, inside the west door"},
+    {"step": "locOption", "loc": "Bounty Hunter portal", "option": "Enter", "x": 3423, "y": 4063, "timeoutMs": 20000},
+    {"step": "assertLocation", "x": 3140, "y": 3619, "plane": 0, "timeoutMs": 20000, "comment": "back at Ferox"},
+    {"step": "command", "text": "::varp 172 0", "expectMessage": "Varp 172:", "comment": "auto retaliate back on"},
+    {"step": "command", "text": "::reset", "expectMessage": "Back to how you were"},
+    {"step": "command", "text": "::keys off", "expectMessage": "Dialogue shows words"}
+  ]
+}

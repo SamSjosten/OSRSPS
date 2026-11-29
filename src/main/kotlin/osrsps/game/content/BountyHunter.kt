@@ -13,6 +13,7 @@ import osrsps.map.Tile
 object BountyHunterLines : Lines("bounty_hunter", "Bounty_Hunter") {
     val PORTAL_LEVEL = line("portal_level", "Enter on the Ferox portal under combat level 32 (HELD, words not on the Wiki)")
     val COFFER_LOW = line("coffer_low", "Enter on an arena entrance with less in the coffer than the minimum (HELD, words not on the Wiki)", "minimum")
+    val EXIT_COMBAT = line("exit_combat", "an arena exit or the fort's portal tried in combat or Tele Blocked (HELD, words not on the Wiki)")
     val NO_TELEPORT = line("no_teleport", "any teleport tried in Daimon's Crater (HELD, words not on the Wiki)")
     val COFFER_ASK = line("coffer_ask", "the Emblem Trader's question on Coffer (Wiki transcript)")
     val COFFER_TITLE = line("coffer_title", "the coffer's choice title (Wiki transcript)", "coins")
@@ -158,6 +159,13 @@ internal suspend fun Dialogue.coffer(world: World) = with(BountyHunterLines) {
     }
 }
 
+/**
+ * Whether [player] is kept from the arena's exits and the fort's portal: in combat or Tele Blocked, so a losing target
+ * can't walk out of a fight or a Tele Block to the fort or Ferox (exploit review round 71, R71B-3). GUESSED: live's
+ * rule; the Ferox barrier keeps out the Tele Blocked the same way.
+ */
+internal fun heldBack(world: World, player: osrsps.game.Player): Boolean = player.teleblockTicks > 0 || world.inCombat(player)
+
 fun registerBountyHunter(world: World) {
     with(BountyHunter) {
         world.handlers.onLoc(PORTAL, ENTER) {
@@ -167,6 +175,7 @@ fun registerBountyHunter(world: World) {
         }
         world.handlers.onLoc(EXIT_PORTAL, ENTER) {
             arriveDelay()
+            if (heldBack(world, player)) return@onLoc world.message(player, BountyHunterLines.EXIT_COMBAT)
             world.teleport(player, FEROX.x, FEROX.z, 0)
         }
         world.handlers.onLoc(COFFER, USE) { world.dialogues.start(this) { coffer(world) } }
@@ -191,6 +200,7 @@ fun registerBountyHunter(world: World) {
             val loc = op.loc ?: return@onLoc
             val to = EXITS[Tile(loc.x, loc.z)] ?: return@onLoc
             arriveDelay()
+            if (heldBack(world, player)) return@onLoc world.message(player, BountyHunterLines.EXIT_COMBAT)
             world.teleport(player, to.x, to.z, 0)
         }
     }

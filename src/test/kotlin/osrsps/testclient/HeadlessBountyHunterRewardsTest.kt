@@ -3,6 +3,7 @@ package osrsps.testclient
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.io.TempDir
 import osrsps.game.ObjType
@@ -87,26 +88,49 @@ class HeadlessBountyHunterRewardsTest {
                     BountyHunterRewards.targetKill(world, max, ned, 3421, 4092, 0)
                     assertEquals(5, BountyHunterRewards.bestEmblem(max)!!.second, "unskulled: no further")
                     max.skullTicks = 500
+                    max.bounty.victims.clear() // not a repeat here: the repeat rule has its own check below
                     BountyHunterRewards.targetKill(world, max, ned, 3421, 4092, 0)
                     assertEquals(6, BountyHunterRewards.bestEmblem(max)!!.second)
                     assertEquals(4, BountyHunterRewards.points(max))
 
                     // Skulled as the target fell, though the skull has gone by the respawn: still ranked up (Codex review on #1099).
                     max.skullTicks = 0
+                    max.bounty.victims.clear() // not a repeat here: the repeat rule has its own check below
                     BountyHunterRewards.targetKill(world, max, ned, 3421, 4092, 0, skulled = true)
                     assertEquals(7, BountyHunterRewards.bestEmblem(max)!!.second)
 
                     // The first kill after the skipping penalty: half points, no emblem, and only that one kill.
                     max.bounty.penaltyKillPending = true
+                    max.bounty.victims.clear() // not a repeat here: the repeat rule has its own check below
                     BountyHunterRewards.targetKill(world, max, ned, 3421, 4092, 0, skulled = true)
                     assertEquals(7, BountyHunterRewards.bestEmblem(max)!!.second, "no emblem after the penalty")
                     assertEquals(6 + 1, BountyHunterRewards.points(max), "half of 2")
+                    max.bounty.victims.clear() // not a repeat here: the repeat rule has its own check below
                     BountyHunterRewards.targetKill(world, max, ned, 3421, 4092, 0, skulled = true)
                     assertEquals(8, BountyHunterRewards.bestEmblem(max)!!.second)
                     assertEquals(7 + 2, BountyHunterRewards.points(max))
+
+                    // Ned again straight away: nothing (exploit review R71B-1).
+                    BountyHunterRewards.targetKill(world, max, ned, 3421, 4092, 0, skulled = true)
+                    assertEquals(8, BountyHunterRewards.bestEmblem(max)!!.second, "no emblem for a repeat")
+                    assertEquals(9, BountyHunterRewards.points(max), "no points for a repeat")
+
+                    // A kill past the window is dropped when the next is kept (Codex review on #1107).
+                    max.bounty.victims["old"] = world.tick - BountyHunterRewards.REPEAT_TICKS
+                    max.bounty.victims.remove("ned")
+                    BountyHunterRewards.targetKill(world, max, ned, 3421, 4092, 0, skulled = true)
+                    assertEquals(setOf("ned"), max.bounty.victims.keys, "the old kill dropped")
                 }
             }
         }
+    }
+
+    @Test
+    fun `players on one host aren't paired, loopback aside`() {
+        assertTrue(osrsps.game.content.BountyHunterTargets.sameHost("203.0.113.5", "203.0.113.5"))
+        assertFalse(osrsps.game.content.BountyHunterTargets.sameHost("203.0.113.5", "203.0.113.6"))
+        assertFalse(osrsps.game.content.BountyHunterTargets.sameHost("127.0.0.1", "127.0.0.1"))
+        assertFalse(osrsps.game.content.BountyHunterTargets.sameHost("none", "none"))
     }
 
     @Test

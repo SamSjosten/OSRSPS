@@ -11,6 +11,7 @@ object BountyHunterRewardLines : Lines("bounty_hunter_reward", "Bounty_Hunter") 
     val POINTS = line("points", "a target kill's points (HELD, words not on the Wiki)", "points", "total")
     val EMBLEM_UP = line("emblem_up", "a target kill ranking up the killer's emblem (HELD, words not on the Wiki)", "tier")
     val EMBLEM_DOWN = line("emblem_down", "a death in the arena ranking an emblem down, or taking a tier 1 (HELD, words not on the Wiki)")
+    val REPEAT = line("repeat", "a target killed again within 30 minutes, paying nothing (HELD, words not on the Wiki; exploit review R71B-1)")
     val EMBLEM_DROP = line("emblem_drop", "a first emblem dropping on a target kill (HELD, words not on the Wiki)")
 }
 
@@ -38,6 +39,12 @@ object BountyHunterRewards {
     private val VALUES = listOf(2, 4, 7, 11, 16, 22, 29, 37, 46, 56)
 
     const val KILL_POINTS = 2
+
+    /**
+     * How long a killed target pays nothing to the same killer: 30 minutes. GUESSED, against a main and an alt farming
+     * each other through the coffer (exploit review round 71, R71B-1).
+     */
+    const val REPEAT_TICKS = 3_000L
     const val UNSKULLED_MAX_TIER = 5
 
     fun tier(obj: Int): Int = EMBLEMS.indexOf(obj) + 1
@@ -62,9 +69,15 @@ object BountyHunterRewards {
     /**
      * [killer] killed their target [victim], who fell at [x], [z], [level]; [skulled] is the killer's skull as the victim
      * fell. The first kill after the skipping penalty gives half points and no emblem (the Wiki's Bounty Hunter page,
-     * Target Skipping & Penalties; GUESSED: a milestone bonus is halved with the rest, rounded down).
+     * Target Skipping & Penalties; GUESSED: a milestone bonus is halved with the rest, rounded down). The same target again
+     * within [REPEAT_TICKS] pays nothing (R71B-1).
      */
     fun targetKill(world: World, killer: Player, victim: Player, x: Int, z: Int, level: Int, skulled: Boolean = killer.skullTicks > 0) {
+        val last = killer.bounty.victims[victim.saveKey]
+        if (last != null && world.tick - last < REPEAT_TICKS) return world.message(killer, BountyHunterRewardLines.REPEAT)
+        // Only the repeat window is kept: older kills are dropped, so the map stays small (Codex review on #1107).
+        killer.bounty.victims.values.removeIf { world.tick - it >= REPEAT_TICKS }
+        killer.bounty.victims[victim.saveKey] = world.tick
         val penalised = killer.bounty.penaltyKillPending
         killer.bounty.penaltyKillPending = false
         if (VARP_KILLS < killer.vars.types.varpCount) {

@@ -251,8 +251,11 @@ class Player(
     /** What the looting bag holds, inv `looting_bag` ([osrsps.game.content.LootingBag]). Saved. */
     val lootingBag = Inventory(osrsps.game.content.LootingBag.INV, osrsps.game.content.LootingBag.CAPACITY)
 
-    /** Bounty Hunter's target, timers and skips ([osrsps.game.content.BountyHunterTargets]). Not saved. */
-    val bounty = osrsps.game.content.BountyState()
+    /**
+     * Bounty Hunter's target, timers and skips ([osrsps.game.content.BountyHunterTargets]). Not saved to the file, but
+     * kept by the world through a relog while any runs ([World.keepBounty]).
+     */
+    var bounty = osrsps.game.content.BountyState()
 
     /** The target name last sent to the overlay in Bounty Hunter's arena, or null to send it again. */
     var bountyOverlayName: String? = null
