@@ -240,6 +240,7 @@ object DialogueLines {
         CorporealBeastLines,
         RevenantCavesLines,
         EmblemTraderLines,
+        SkullyLines,
         MaledictusLines,
         PeeveLines,
         WildernessGodWarsLines,
