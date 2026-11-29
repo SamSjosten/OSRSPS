@@ -52,6 +52,19 @@
     {"step": "clickWidget", "interfaceId": 458, "component": 4, "comment": "slot 1: the oak feeder"},
     {"step": "assertStat", "skill": "Construction", "xp": 27932, "timeoutMs": 5000, "comment": "the feeder's 182"},
     {"step": "assertInventory", "item": "Oak plank", "count": 0},
+    {"step": "command", "text": "::varp cat 0", "comment": "a kitten with no growth"},
+    {"step": "command", "text": "::varp cat.care 0", "comment": "and fresh care"},
+    {"step": "command", "text": "::item 1555 1", "comment": "Pet kitten"},
+    {"step": "assertInventory", "item": "Pet kitten", "count": 1, "timeoutMs": 5000},
+    {"step": "itemOption", "item": "Pet kitten", "option": "Drop"},
+    {"step": "assertInventory", "item": "Pet kitten", "count": 0, "timeoutMs": 5000, "comment": "out, following in the house"},
+    {"step": "command", "text": "::varp cat.care 1079485018", "comment": "two ticks off both warnings (cared bit, hunger 602, attention 1402)"},
+    {"step": "waitTicks", "ticks": 5, "comment": "the feeder feeds and fusses it at the warnings, so neither shows"},
+    {"step": "command", "text": "::tele 2953 3224 0", "expectMessage": "Teleported to 2953, 3224, 0", "comment": "out of the house; the kitten comes along"},
+    {"step": "waitTicks", "ticks": 3},
+    {"step": "command", "text": "::varp cat.care 1079485018", "comment": "the same, with no feeder"},
+    {"step": "assertMessage", "contains": "[cat.hungry]", "timeoutMs": 5000},
+    {"step": "assertMessage", "contains": "[cat.attention]", "timeoutMs": 5000},
     {"step": "command", "text": "::reset", "expectMessage": "Back to how you were"}
   ]
 }
