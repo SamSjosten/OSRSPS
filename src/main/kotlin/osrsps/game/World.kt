@@ -60,6 +60,7 @@ import osrsps.game.command.registerSocialCommands
 import osrsps.game.command.registerLodestoneCommands
 import osrsps.game.command.registerTaiBwoCommands
 import osrsps.game.command.registerWildernessCommands
+import osrsps.game.command.registerConstructionCommands
 import osrsps.game.command.registerRandomEventCommands
 import osrsps.game.content.registerXpLamp
 import osrsps.game.command.registerFarmingCommands
@@ -944,9 +945,9 @@ class World(
         return DeathPlace(keepItems = false, instance.exitX, instance.exitZ, instance.exitLevel, SPAWN_X, SPAWN_Z, SPAWN_LEVEL)
     }
 
-    /** The words of every dialogue line now; see [loadDialogue]. */
+    /** The words of every dialogue line now; see [loadDialogue]. Set directly only by tests (Hangman's answers). */
     var dialogueText: DialogueText = DialogueText.NONE
-        private set
+        internal set
 
     /** The words [player] sees: none, so every line shows its key, while they have `::keys` on. */
     fun textFor(player: Player): DialogueText = if (player.showDialogueKeys) DialogueText.NONE else dialogueText
@@ -1145,6 +1146,7 @@ class World(
     /** The combat room's racks and ropes; see [osrsps.game.skill.construction.CombatRoom]. */
     val combatRoom = osrsps.game.skill.construction.CombatRoom(this, houses)
     val gamesRoom = osrsps.game.skill.construction.GamesRoom(this, houses)
+    val hangman = osrsps.game.skill.construction.Hangman(this, houses)
     val study = osrsps.game.skill.construction.Study(this, houses)
     val portalChamber = osrsps.game.skill.construction.PortalChamber(this, houses)
     val costumeRoom = osrsps.game.skill.construction.CostumeRoom(this, houses, costumeData)
@@ -1288,6 +1290,7 @@ class World(
         registerLodestoneCommands(this@World)
         registerTaiBwoCommands()
         registerWildernessCommands(this@World)
+        registerConstructionCommands(this@World)
         registerFarmingCommands(this@World)
         registerSlayerCommands(this@World)
         registerDiaryCommands(this@World)
@@ -1544,6 +1547,7 @@ class World(
         workshop.register()
         combatRoom.register()
         gamesRoom.register()
+        hangman.register()
         study.register()
         portalChamber.register()
         costumeRoom.register()
@@ -3185,6 +3189,7 @@ class World(
         if (grandExchangeScreen.click(player, interfaceId, componentId, sub, op, obj)) return@act
         if (priceChecker.click(player, interfaceId, componentId, sub, op, obj)) return@act
         if (clanParty.click(player, interfaceId, componentId, sub, op, obj)) return@act
+        if (hangman.click(player, interfaceId, componentId)) return@act
         if (costumeRoom.click(player, interfaceId, componentId, sub, op, obj)) return@act
         if (itemSetsScreen.click(player, interfaceId, componentId, sub, op, obj)) return@act
         if (collectionLogWindow.click(player, interfaceId, componentId, sub, op)) return@act

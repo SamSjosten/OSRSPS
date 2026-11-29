@@ -20,6 +20,7 @@ import osrsps.game.ObjTypes
 import osrsps.game.PlayerSave
 import osrsps.game.Skill
 import osrsps.game.skill.construction.GamesRoom
+import osrsps.game.skill.construction.Hangman
 import osrsps.game.combat.PvpInteraction
 import osrsps.game.VarTypes
 import osrsps.game.VarbitType
@@ -74,6 +75,10 @@ class HeadlessHouseTest {
     /** The clay combat stone's 64 looks, poh_tbt_clay_000 to _333, with the Wiki's 40 hitpoints. */
     private val clayStones = (0..63).map { i ->
         NpcType(CLAY_STONE_NPC + i, "Clay attack stone", ops = listOf(null, GamesRoom.HIT, null, null, null), stats = osrsps.game.NpcStats(hitpoints = 40), internalName = "poh_tbt_clay_${i / 16}${i / 4 % 4}${i % 4}")
+    }
+    /** The Hangman game's mannequin, its ten stages (poh_hangman_armour1 to _armour10). */
+    private val hangmen = (Hangman.STAGES + Hangman.LOST_STAGE).map { id ->
+        NpcType(id, "Hangman game", ops = listOf(if (id == Hangman.LOST_STAGE) "Reset" else "Guess-letter", null, "Banish", null, null), internalName = "poh_hangman_armour${id - 143}")
     }
     private val ornateDummyNpc = NpcType(ORNATE_DUMMY_NPC, "<col=00ffff>Ornate undead combat dummy</col>", ops = listOf(null, "Attack", "Detach", "Swap", "Remove"), internalName = "poh_combat_dummy_upgraded_undeadslayer_npc")
 
@@ -148,6 +153,7 @@ class HeadlessHouseTest {
         LocType(OAK_TREASURE_CHEST, "Treasure chest", ops = listOf("Open", null, null, "Upgrade", "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(TEAK_TREASURE_CHEST, "Treasure chest", ops = listOf("Open", null, null, "Upgrade", "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(OAK_TREASURE_CHEST + 1, "Treasure chest", ops = listOf("Search", "Close", null, null, null), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(Hangman.GAME, "Hangman game", ops = listOf("Activate", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
     ).associateBy { it.id }
 
     /** The four door hotspot pairs of a template zone at [x], [z] on the sides [sides] (0 west, 1 north, 2 east, 3 south), as the cache places them. */
@@ -217,7 +223,7 @@ class HeadlessHouseTest {
         val hallTop = RoomType.SKILL_HALL_STAIRS
         val combat = RoomType.COMBAT_ROOM
         val costume = RoomType.COSTUME_ROOM
-        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray())
+        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray())
         World(
             crcs,
             CollisionMap().apply {
@@ -1151,6 +1157,74 @@ class HeadlessHouseTest {
                 client.ifButton(CostumeRoom.MAIN, CostumeRoom.ITEMS, 1, 0)
                 client.await("the teak plank back") { if (client.count(TEAK_PLANK) == 1 && stored().isEmpty()) Unit else null }
                 assertTrue(!server.onTick { server.world.costumeRoom.holdsAny(player, OAK_TREASURE_CHEST) })
+            }
+        }
+    }
+
+    @Test
+    fun `the hangman game's mannequin takes single letters and guesses of up to five, adds a piece for each wrong one, and goes when banished`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("wren").use { client ->
+                client.ready()
+                client.buyHouse()
+                val wren = server.world.playerNamed("wren")!!
+                val at = client.goIn(House.HOME)
+                // The game beside her in the garden, built there as far as the house knows (the games room's game space
+                // isn't in this fixture).
+                val game = ZoneLoc(Hangman.GAME, LocShape.CENTREPIECE_STRAIGHT, 0, at.x + 1, at.z, House.GROUND)
+                server.onTick {
+                    wren.house!!.room(House.STARTER_X, House.STARTER_Z)!!.built[-1] = Hangman.GAME
+                    server.world.locs.add(game)
+                }
+                client.await("the game") { if (client.shown(Hangman.GAME, at.x + 1, at.z)) Unit else null }
+
+                // With no answer's words in the dialogue file, there is nothing to play.
+                client.locOp(Hangman.GAME, at.x + 1, at.z, Hangman.ACTIVATE)
+                client.await("the refusal") { client.messages().firstOrNull { it.text == "[construction_hangman.no_words]" } }
+                server.onTick { server.world.dialogueText = osrsps.game.dialogue.DialogueText(mapOf("construction_hangman.word_100" to "ZAMORAK")) }
+
+                client.locOp(Hangman.GAME, at.x + 1, at.z, Hangman.ACTIVATE)
+                val npc = client.await("the mannequin") { client.npcs().firstOrNull { it.id == Hangman.STAGES.first() } }
+                assertEquals("ZAMORAK", server.onTick { server.world.hangman.wordOf(server.world.npcs[npc.index]!!) })
+                client.npcOp(npc.index, Hangman.GUESS_LETTER)
+                client.await("the window") { if (Hangman.WINDOW in client.openInterfaces()) Unit else null }
+                client.await("the blanks") { client.text(Hangman.WINDOW, Hangman.WORD)?.takeIf { it == "_______" } }
+
+                // A right letter fills every blank it matches, and its button goes.
+                client.ifButton(Hangman.WINDOW, 0, 1)
+                client.await("the A's") { client.text(Hangman.WINDOW, Hangman.WORD)?.takeIf { it == "_A___A_" } }
+                assertEquals(true, client.hidden(Hangman.WINDOW, 0))
+
+                // A wrong one adds a piece: the next stage of the mannequin.
+                client.ifButton(Hangman.WINDOW, 1, 1)
+                client.await("the wrong guess") { client.messages().firstOrNull { it.text == "[construction_hangman.wrong]" } }
+                client.await("the first piece") { client.npcs().firstOrNull { it.index == npc.index && it.id == Hangman.STAGES[1] } }
+
+                // GUESS takes letters in any order: all right shows them all; one wrong shows none and adds a piece.
+                client.ifButton(Hangman.WINDOW, Hangman.GUESS_BUTTON, 1)
+                client.ifButton(Hangman.WINDOW, 'M' - 'A', 1)
+                client.ifButton(Hangman.WINDOW, 'Z' - 'A', 1)
+                client.await("the typed letters") { client.text(Hangman.WINDOW, Hangman.TYPED)?.takeIf { it == "MZ" } }
+                client.ifButton(Hangman.WINDOW, Hangman.GUESS_BUTTON, 1)
+                client.await("Z and M") { client.text(Hangman.WINDOW, Hangman.WORD)?.takeIf { it == "ZAM__A_" } }
+                client.ifButton(Hangman.WINDOW, Hangman.GUESS_BUTTON, 1)
+                client.ifButton(Hangman.WINDOW, 'O' - 'A', 1)
+                client.ifButton(Hangman.WINDOW, 'X' - 'A', 1)
+                client.ifButton(Hangman.WINDOW, Hangman.GUESS_BUTTON, 1)
+                client.await("the second piece") { client.npcs().firstOrNull { it.index == npc.index && it.id == Hangman.STAGES[2] } }
+                assertEquals("ZAM__A_", client.text(Hangman.WINDOW, Hangman.WORD))
+
+                // Filling in the word wins, and a new word starts on a bare mannequin.
+                client.ifButton(Hangman.WINDOW, Hangman.GUESS_BUTTON, 1)
+                for (letter in "KOR") client.ifButton(Hangman.WINDOW, letter - 'A', 1)
+                client.ifButton(Hangman.WINDOW, Hangman.GUESS_BUTTON, 1)
+                client.await("the win") { client.messages().firstOrNull { it.text == "[construction_hangman.won name=wren]" } }
+                client.await("the window shut") { if (Hangman.WINDOW !in client.openInterfaces()) Unit else null }
+                client.await("a bare mannequin") { client.npcs().firstOrNull { it.index == npc.index && it.id == Hangman.STAGES.first() } }
+
+                // Banish: the mannequin goes and the game is back.
+                client.npcOp(npc.index, Hangman.BANISH)
+                client.await("the game back") { if (client.npcs().none { it.index == npc.index } && server.onTick { server.world.locs.exists(game) }) Unit else null }
             }
         }
     }

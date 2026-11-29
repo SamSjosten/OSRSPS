@@ -1,0 +1,262 @@
+{
+ "name": "Construction step CON6i: the Hangman game built in a games room (1,200 XP) is activated on a word set with ::hangman, the mannequin's window takes letters for a guess, and Banish puts the game back (::keys on)",
+ "account": "test",
+ "steps": [
+  {
+   "step": "waitForLogin"
+  },
+  {
+   "step": "command",
+   "text": "::keys on",
+   "expectMessage": "Dialogue shows keys"
+  },
+  {
+   "step": "command",
+   "text": "::scenario construction",
+   "expectMessage": "Started scenario construction.",
+   "comment": "beside the estate agent with 1,000 coins and no house; ::reset at the end takes the house away again"
+  },
+  {
+   "step": "npcOption",
+   "npc": "Estate agent",
+   "option": "Talk-to"
+  },
+  {
+   "step": "assertDialogue",
+   "contains": "[estate_agent.greeting]"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "chooseOption",
+   "text": "[estate_agent.how_get]"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "chooseOption",
+   "text": "[estate_agent.yes_please]"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "assertDialogue",
+   "contains": "[estate_agent.sold_book]"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "assertInventory",
+   "item": "Construction guide",
+   "count": 1
+  },
+  {
+   "step": "command",
+   "text": "::setlevel construction 59",
+   "expectMessage": "59",
+   "comment": "the games room needs 30, the Hangman game 59"
+  },
+  {
+   "step": "command",
+   "text": "::item 995 25000",
+   "expectMessage": "25,000",
+   "comment": "the games room's price"
+  },
+  {
+   "step": "command",
+   "text": "::tele 2953 3224 0",
+   "expectMessage": "Teleported to 2953, 3224, 0"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 3
+  },
+  {
+   "step": "locOption",
+   "locId": 15478,
+   "option": "Build mode"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 4,
+   "comment": "the house is a new instance: the region redraws"
+  },
+  {
+   "step": "assertVarbit",
+   "id": 2176,
+   "value": 1,
+   "comment": "poh_building_mode on"
+  },
+  {
+   "step": "locOption",
+   "locId": 15313,
+   "option": "Build",
+   "comment": "the nearest door hotspot to where entering puts you: the garden's south doorway, onto the yard"
+  },
+  {
+   "step": "assertInterface",
+   "interfaceId": 212,
+   "timeoutMs": 10000,
+   "comment": "poh_add_room"
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 212,
+   "component": 15,
+   "comment": "the games room's button"
+  },
+  {
+   "step": "chooseOption",
+   "text": "[construction.build_room]",
+   "comment": "the ghost first faces a door north, onto the garden"
+  },
+  {
+   "step": "assertNoDialogue"
+  },
+  {
+   "step": "command",
+   "text": "::item 8780 12",
+   "expectMessage": "Teak plank",
+   "comment": "the Hangman game's 12"
+  },
+  {
+   "step": "command",
+   "text": "::item 2353 6",
+   "expectMessage": "Steel bar",
+   "comment": "and its 6 steel bars"
+  },
+  {
+   "step": "command",
+   "text": "::item 2347 1",
+   "expectMessage": "Hammer"
+  },
+  {
+   "step": "command",
+   "text": "::item 8794 1",
+   "expectMessage": "Saw"
+  },
+  {
+   "step": "locOption",
+   "locId": 15342,
+   "option": "Build",
+   "comment": "the game space (poh_games_room_2)"
+  },
+  {
+   "step": "assertInterface",
+   "interfaceId": 458,
+   "timeoutMs": 10000
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 458,
+   "component": 6,
+   "comment": "slot 3, after Jacky Jester and the Treasure Hunt fairy house: the Hangman game"
+  },
+  {
+   "step": "assertStat",
+   "skill": "Construction",
+   "xp": 249086,
+   "timeoutMs": 5000,
+   "comment": "level 59's XP (247,886) and the Hangman game's 1,200"
+  },
+  {
+   "step": "assertInventory",
+   "item": "Teak plank",
+   "count": 0
+  },
+  {
+   "step": "command",
+   "text": "::hangman testword",
+   "expectMessage": "TESTWORD",
+   "comment": "a word of the script's own, so it runs without the answers' words in the dialogue file"
+  },
+  {
+   "step": "locOption",
+   "locId": 13404,
+   "option": "Activate",
+   "comment": "the mannequin stands in the game's place"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 2
+  },
+  {
+   "step": "npcOption",
+   "npc": "Hangman game",
+   "option": "Guess-letter"
+  },
+  {
+   "step": "assertInterface",
+   "interfaceId": 393,
+   "timeoutMs": 10000,
+   "comment": "poh_hangman"
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 393,
+   "component": 27,
+   "comment": "GUESS: letters typed next go in together"
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 393,
+   "component": 4,
+   "comment": "E"
+  },
+  {
+   "step": "assertWidgetText",
+   "interfaceId": 393,
+   "component": 28,
+   "contains": "E",
+   "comment": "the letters typed for the guess"
+  },
+  {
+   "step": "npcOption",
+   "npc": "Hangman game",
+   "option": "Banish",
+   "comment": "the owner sends the mannequin away"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 2
+  },
+  {
+   "step": "locOption",
+   "locId": 13404,
+   "option": "Activate",
+   "comment": "the game is back in its place, and starts again"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 2
+  },
+  {
+   "step": "npcOption",
+   "npc": "Hangman game",
+   "option": "Banish"
+  },
+  {
+   "step": "command",
+   "text": "::hangman",
+   "expectMessage": "answers again"
+  },
+  {
+   "step": "command",
+   "text": "::reset",
+   "expectMessage": "Back to how you were"
+  }
+ ]
+}
