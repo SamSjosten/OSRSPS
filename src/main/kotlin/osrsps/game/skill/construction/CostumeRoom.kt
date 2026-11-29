@@ -67,8 +67,8 @@ object CostumeLines : Lines("construction_costume", "Costume room storage (Const
  *   argument is true.
  * - The closed pieces' Open swaps in the open form (the cache: closed id + 1, Search and Close); cape racks Search.
  *
- * GUESSED: a set counts toward a piece's limit once any piece of it is stored; a cape of accomplishment is a cape whose
- * wear requirement is level 99 in a skill (item-requirements.tsv), and the cape rack's limit counts only those; Set on a
+ * GUESSED: a set counts toward a piece's limit once any piece of it is stored; the cape rack's limit counts only capes
+ * of accomplishment; Set on a
  * set row takes every stored piece of it, or stores the set's carried pieces when none is stored; the inventory's op is
  * "Store"; Take takes one; a piece still holding anything can't be removed, and Upgrade keeps what it holds. Left out:
  * the Bank PIN check (the Wiki gates storing by it), Deposit mode's alternates, the window's search (client side), and
@@ -246,9 +246,14 @@ class CostumeRoom(private val world: World, private val houses: Houses, private 
         if (!any && set.objs.none { player.inventory.count(it) > 0 }) world.message(player, CostumeLines.NOTHING_STORED)
     }
 
-    /** GUESSED: a cape of accomplishment wants level 99 in a skill to wear. */
-    private fun accomplishment(set: CostumeSet): Boolean = set.objs.any { obj ->
-        world.objTypes[obj]?.let { type -> world.equipment.requirements[type].any { it.skill != null && it.level >= 99 } } == true
+    /**
+     * Whether [set] is a cape of accomplishment (the Wiki's Cape of Accomplishment page: the skill capes, the quest point
+     * cape, the achievement diary cape and the music cape), by its key's gameval name in the cape rack's list: the
+     * `skillcape_` sets but the max cape, and `music_cape` (Codex review on #1073).
+     */
+    private fun accomplishment(set: CostumeSet): Boolean {
+        val name = world.objTypes[set.key]?.internalName ?: return false
+        return name == MUSIC_CAPE || (name.startsWith(SKILLCAPE) && name != MAX_CAPE)
     }
 
     enum class Kind { MAGIC_WARDROBE, ARMOUR_CASE, CAPE_RACK, FANCY_DRESS_BOX, TOY_BOX, TREASURE_CHEST }
@@ -280,6 +285,9 @@ class CostumeRoom(private val world: World, private val houses: Houses, private 
         private const val OTHER = -70_002
         private const val INTERFACE_INV_INIT_SCRIPT = 149
         private const val ALL = Int.MAX_VALUE
+        private const val SKILLCAPE = "skillcape_"
+        private const val MAX_CAPE = "skillcape_max"
+        private const val MUSIC_CAPE = "music_cape"
 
         /** The treasure chest's lists: beginner, easy, medium, hard, elite, master. */
         val TREASURE_LISTS = listOf(3293, 3294, 3295, 3296, 3297, 3298)
