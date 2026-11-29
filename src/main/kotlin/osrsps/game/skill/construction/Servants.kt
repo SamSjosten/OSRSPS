@@ -92,19 +92,22 @@ object ChiefServantLines : Lines("construction_chief_servant", "Transcript:Chief
  * or its bedrooms and beds change; anyone's
  * Talk-to on a servant in a house that isn't theirs does nothing; the player says "You're hired!" to the Butler too
  * (his transcript skips it); every chathead expression. For now (until steps CON9c to e add the bank, the sawmill and
- * serving) the house Talk-to offers only firing and leaving it. Left out: greeting and leading guests (step CON11).
+ * serving) the house Talk-to offered only firing and leaving it. Left out: greeting and leading guests (step CON11).
  */
 class Servants(private val world: World, private val houses: Houses) {
-    /** [capacity] items a bank trip and [tripTicks] for one, from the Wiki's Template:Hiring servants (step CON9c). */
+    /**
+     * [capacity] items a bank trip and [tripTicks] for one (step CON9c), and whether they go to the sawmill (step CON9d),
+     * from the Wiki's Template:Hiring servants.
+     */
     enum class Servant(
         val key: String, val title: String, val npc: Int, val level: Int, val fee: Int, val whatLines: Int, val jobLines: Int,
-        val capacity: Int, val tripTicks: Int,
+        val capacity: Int, val tripTicks: Int, val sawmill: Boolean,
     ) {
-        RICK("rick", "Rick", 221, 20, 500, 1, 1, 6, 100),
-        MAID("maid", "Maid", 223, 25, 1_000, 1, 3, 10, 50),
-        COOK("cook", "Cook", 225, 30, 3_000, 1, 3, 16, 28),
-        BUTLER("butler", "Butler", 227, 40, 5_000, 1, 3, 20, 20),
-        DEMON_BUTLER("demon_butler", "Demon butler", 229, 50, 10_000, 2, 2, 26, 12);
+        RICK("rick", "Rick", 221, 20, 500, 1, 1, 6, 100, false),
+        MAID("maid", "Maid", 223, 25, 1_000, 1, 3, 10, 50, false),
+        COOK("cook", "Cook", 225, 30, 3_000, 1, 3, 16, 28, true),
+        BUTLER("butler", "Butler", 227, 40, 5_000, 1, 3, 20, 20, true),
+        DEMON_BUTLER("demon_butler", "Demon butler", 229, 50, 10_000, 2, 2, 26, 12, true);
 
         companion object {
             fun byKey(key: String): Servant? = entries.firstOrNull { it.key == key }
@@ -177,12 +180,16 @@ class Servants(private val world: World, private val houses: Houses) {
         if (!with(jobs) { settle(servant, npc) }) return@with
         chatNpc(ChatAnim.NEUTRAL, of(servant, "talk"))
         if (with(jobs) { repeatLast(servant, npc) }) return@with
-        when (choice(ServantJobLines.GO_BANK, FIRE)) {
-            1 -> with(jobs) { bankMenu(servant, npc) }
-            2 -> {
+        // Only the Cook and the butlers go to the sawmill (step CON9d).
+        val options = listOfNotNull(ServantJobLines.GO_BANK, ServantJobLines.GO_SAWMILL.takeIf { servant.sawmill }, FIRE)
+        when (options.getOrNull(choice(*options.toTypedArray()) - 1)) {
+            ServantJobLines.GO_BANK -> with(jobs) { bankMenu(servant, npc) }
+            ServantJobLines.GO_SAWMILL -> chatNpc(ChatAnim.HAPPY, ServantJobLines.of(servant, "sawmill_ask"))
+            FIRE -> {
                 if (choice(FIRE_YES, FIRE_NO, title = text(FIRE_TITLE)) != 1) return@with
                 firedHere(servant)
             }
+            else -> Unit
         }
     }
 
