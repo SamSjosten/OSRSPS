@@ -24,6 +24,7 @@ import osrsps.game.skill.construction.Hangman
 import osrsps.game.skill.construction.Jester
 import osrsps.game.skill.construction.TreasureHunt
 import osrsps.game.skill.construction.ElementalBalance
+import osrsps.game.skill.construction.PrizeChest
 import osrsps.game.combat.Spells
 import osrsps.game.content.Emotes
 import osrsps.game.combat.PvpInteraction
@@ -167,6 +168,8 @@ class HeadlessHouseTest {
         LocType(TEAK_TREASURE_CHEST, "Treasure chest", ops = listOf("Open", null, null, "Upgrade", "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(OAK_TREASURE_CHEST + 1, "Treasure chest", ops = listOf("Search", "Close", null, null, null), collision = LocCollisionType(width = 1, length = 1)),
         LocType(Hangman.GAME, "Hangman game", ops = listOf("Activate", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(OAK_PRIZE_CHEST, "Oak prize chest", ops = listOf("Open", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(OAK_PRIZE_CHEST - 1, "Oak prize chest", ops = listOf(null, null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(ElementalBalance.GAMES.first(), "Elemental balance", ops = listOf("Activate", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(TreasureHunt.GAME, "Treasure Hunt Fairy House", ops = listOf("Activate", null, null, null, "Remove"), collision = LocCollisionType(width = 2, length = 2)),
         LocType(TreasureHunt.OPEN, "Treasure Hunt Fairy House", ops = listOf("Activate", null, null, null, "Remove"), collision = LocCollisionType(width = 2, length = 2)),
@@ -205,6 +208,7 @@ class HeadlessHouseTest {
             FIRE_STRIKE_OBJ, "Fire Strike", internalName = "13_fire_strike",
             params = mapOf(601 to "Fire Strike", 604 to 13, 596 to (218 shl 16 or FIRE_STRIKE), 365 to MIND_RUNE, 366 to 1, 367 to FIRE_RUNE, 368 to 3, 369 to AIR_RUNE, 370 to 2, 1935 to 8),
         )
+        objs[PrizeChest.KEY] = ObjType(PrizeChest.KEY, "Prize key", internalName = "poh_prize_key")
         objs[TreasureHunt.STONE] = ObjType(TreasureHunt.STONE, "Treasure stone", iops = listOf("Feel", null, null, null, "Drop"), internalName = "poh_treasure_hunt_stone")
         objs[PLANK] = ObjType(PLANK, "Plank")
         objs[Study.SOFT_CLAY] = ObjType(Study.SOFT_CLAY, "Soft clay")
@@ -1437,6 +1441,59 @@ class HeadlessHouseTest {
     }
 
     @Test
+    fun `the owner's coins go in the prize chest up to its limit, and a game's winner gets a key that takes them`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("wren").use { client ->
+                client.ready()
+                client.buyHouse()
+                val wren = server.world.playerNamed("wren")!!
+                val at = client.goIn(House.HOME)
+                val chest = ZoneLoc(OAK_PRIZE_CHEST, LocShape.CENTREPIECE_STRAIGHT, 0, at.x + 1, at.z, House.GROUND)
+                server.onTick {
+                    wren.house!!.room(House.STARTER_X, House.STARTER_Z)!!.built[-1] = OAK_PRIZE_CHEST
+                    server.world.locs.add(chest)
+                }
+                client.await("the chest") { if (client.shown(OAK_PRIZE_CHEST, at.x + 1, at.z)) Unit else null }
+                client.command("item ${EstateAgent.COINS} 25000")
+                client.await("the coins") { if (client.count(EstateAgent.COINS) >= 25_000) Unit else null }
+                val before = client.count(EstateAgent.COINS)
+
+                // Coins used on it go in up to the oak chest's 20,000, and are kept with the house.
+                client.locTarget(OAK_PRIZE_CHEST, at.x + 1, at.z, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(EstateAgent.COINS), EstateAgent.COINS)
+                client.await("deposited") { client.messages().firstOrNull { it.text == "[construction_prize_chest.deposited coins=20000 total=20000]" } }
+                client.await("the coins gone") { if (client.count(EstateAgent.COINS) == before - 20_000) Unit else null }
+                assertEquals(20_000, server.onTick { osrsps.game.skill.construction.HouseSaves.fromJson(osrsps.game.skill.construction.HouseSaves.toJson(wren.house!!)).prizeCoins })
+                client.locTarget(OAK_PRIZE_CHEST, at.x + 1, at.z, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(EstateAgent.COINS), EstateAgent.COINS)
+                client.await("full") { client.messages().firstOrNull { it.text == "[construction_prize_chest.full limit=20000]" } }
+
+                // A game won in the house gives its winner a key, one at a time.
+                server.onTick { server.world.prizeChest.won(wren, at.x, at.z) }
+                client.await("the key") { if (client.count(PrizeChest.KEY) == 1) Unit else null }
+                server.onTick { server.world.prizeChest.won(wren, at.x, at.z) }
+                assertEquals(1, client.count(PrizeChest.KEY))
+
+                // Open with the key: the key goes, every coin comes out, and the chest shows open.
+                client.locOp(OAK_PRIZE_CHEST, at.x + 1, at.z, PrizeChest.OPEN)
+                client.await("the prize") { client.messages().firstOrNull { it.text == "[construction_prize_chest.prize coins=20000]" } }
+                client.await("the key used and the coins back") { if (client.count(PrizeChest.KEY) == 0 && client.count(EstateAgent.COINS) == before) Unit else null }
+                client.await("open") { if (client.shown(OAK_PRIZE_CHEST - 1, at.x + 1, at.z)) Unit else null }
+                client.await("closed again") { if (client.shown(OAK_PRIZE_CHEST, at.x + 1, at.z)) Unit else null }
+
+                // An empty chest gives no key; the owner's Open without one takes the coins back.
+                server.onTick { server.world.prizeChest.won(wren, at.x, at.z) }
+                client.command("item ${EstateAgent.COINS} 1")
+                client.await("one more coin") { if (client.count(EstateAgent.COINS) == before + 1) Unit else null }
+                assertEquals(0, client.count(PrizeChest.KEY))
+                client.locTarget(OAK_PRIZE_CHEST, at.x + 1, at.z, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(EstateAgent.COINS), EstateAgent.COINS)
+                client.await("all in") { client.messages().firstOrNull { it.text == "[construction_prize_chest.deposited coins=20000 total=20000]" && client.count(EstateAgent.COINS) == before - 19_999 } }
+                client.locOp(OAK_PRIZE_CHEST, at.x + 1, at.z, PrizeChest.OPEN)
+                client.await("withdrawn") { client.messages().firstOrNull { it.text == "[construction_prize_chest.withdrawn coins=20000]" } }
+                assertEquals(before + 1, client.count(EstateAgent.COINS))
+            }
+        }
+    }
+
+    @Test
     fun `a tree or plant needs a watering can but no hammer or saw, gives Farming XP too, and the only exit portal stays`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("jade").use { client ->
@@ -2453,6 +2510,7 @@ class HeadlessHouseTest {
         const val MYSTIC_AIR_STAFF = 1405
         const val FIRE_RUNE = 554
         const val AIR_RUNE = 556
+        const val OAK_PRIZE_CHEST = 13385
         const val MIND_RUNE = 558
         const val FIRE_STRIKE_OBJ = 3279
         const val FIRE_STRIKE = 19

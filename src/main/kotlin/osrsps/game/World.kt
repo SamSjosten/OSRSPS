@@ -782,6 +782,7 @@ class World(
                 it in osrsps.game.skill.construction.CostumeRoom.INSTANCE_LOCS ||
                 it in osrsps.game.skill.construction.Jester.INSTANCE_LOCS ||
                 it in osrsps.game.skill.construction.TreasureHunt.INSTANCE_LOCS ||
+                it in osrsps.game.skill.construction.PrizeChest.INSTANCE_LOCS ||
                 it in osrsps.game.content.randomevents.FreakyForester.INSTANCE_LOCS ||
                 it in osrsps.game.content.randomevents.DrillDemon.INSTANCE_LOCS ||
                 it in osrsps.game.content.randomevents.Gravedigger.INSTANCE_LOCS ||
@@ -1183,6 +1184,7 @@ class World(
     val jester = osrsps.game.skill.construction.Jester(this, houses, collision)
     val treasureHunt = osrsps.game.skill.construction.TreasureHunt(this, houses)
     val elementalBalance = osrsps.game.skill.construction.ElementalBalance(this, houses)
+    val prizeChest = osrsps.game.skill.construction.PrizeChest(this, houses)
     val study = osrsps.game.skill.construction.Study(this, houses)
     val portalChamber = osrsps.game.skill.construction.PortalChamber(this, houses)
     val costumeRoom = osrsps.game.skill.construction.CostumeRoom(this, houses, costumeData)
@@ -1591,6 +1593,7 @@ class World(
         jester.register()
         treasureHunt.register()
         elementalBalance.register()
+        prizeChest.register()
         study.register()
         portalChamber.register()
         costumeRoom.register()

@@ -156,10 +156,12 @@ class HouseRoom(
 class HouseState(
     val location: HouseLocation = HouseLocation.RIMMINGTON,
     val rooms: MutableList<HouseRoom> = ArrayList(),
+    /** The coins the owner has put in the games room's prize chest for its games' winners ([PrizeChest]). */
+    var prizeCoins: Int = 0,
 ) {
     fun room(x: Int, z: Int, floor: Int = House.GROUND): HouseRoom? = rooms.firstOrNull { it.x == x && it.z == z && it.floor == floor }
 
-    fun copy(): HouseState = HouseState(location, rooms.mapTo(ArrayList()) { it.copy() })
+    fun copy(): HouseState = HouseState(location, rooms.mapTo(ArrayList()) { it.copy() }, prizeCoins)
 
     companion object {
         /**
@@ -195,6 +197,7 @@ enum class HouseLocation(val key: String, val varbitValue: Int, val portal: Int)
 object HouseSaves {
     fun toJson(house: HouseState): JsonObject = buildJsonObject {
         put("location", house.location.key)
+        if (house.prizeCoins > 0) put("prizeCoins", house.prizeCoins)
         putJsonArray("rooms") {
             for (room in house.rooms) {
                 addJsonObject {
@@ -249,7 +252,10 @@ object HouseSaves {
         require(rooms.size <= House.MAX_ROOMS) { "A house of ${rooms.size} rooms" }
         val portals = rooms.sumOf { room -> room.built.values.count { it == House.EXIT_PORTAL } }
         require(portals >= 1) { "A house with no exit portal" }
-        return HouseState(location, rooms)
+        // Never more than the biggest chest holds (GUESSED cap; the chest's own limit is checked as coins go in).
+        val prizeCoins = json["prizeCoins"]?.jsonPrimitive?.int ?: 0
+        require(prizeCoins in 0..PrizeChest.LIMITS.values.max()) { "A prize chest holding $prizeCoins coins" }
+        return HouseState(location, rooms, prizeCoins)
     }
 
     /** Whether this server builds [loc] on [hotspot] in a [type] room: the garden's exit portal, or CON3's furniture. */
