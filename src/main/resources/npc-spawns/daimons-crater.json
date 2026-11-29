@@ -1,0 +1,6 @@
+{
+  "about": "Daimon's Crater, Bounty Hunter's fort (step N5). The Emblem Trader (bh_emblem_trader 12113, the 242 cache) stands in the fort by the Wiki's Emblem Trader map pin. Not built: the Corrupted Warriors (bh_guard_1, bh_guard_2), whose tiles no source gives. Guessed: the trader stands still.",
+  "spawns": [
+    {"npc": "bh_emblem_trader", "x": 3419, "z": 4065, "source": "Emblem Trader (bh_emblem_trader), Daimon's Crater. OSRS Wiki Emblem Trader map pin"}
+  ]
+}
