@@ -28,6 +28,15 @@ class BountyState {
     /** Whether the player's last fall in the arena was at their target's hands, read at the respawn ([BountyHunterTargets.died]). */
     var diedToTarget: Boolean = false
 
+    /** Whether that target was skulled as the player fell, for their emblem's cap at the respawn (Codex review on #1099). */
+    var killerSkulled: Boolean = false
+
+    /**
+     * Set by the skipping penalty: the first target kill after it gives half points and no emblem (the Wiki's Bounty
+     * Hunter page, Target Skipping & Penalties; [BountyHunterRewards.targetKill]).
+     */
+    var penaltyKillPending: Boolean = false
+
     /** The tick before which no target is given for skipping, or 0. */
     var penaltyUntil: Long = 0
 
@@ -42,6 +51,7 @@ class BountyState {
         target = null
         cooldownUntil = 0
         penaltyUntil = 0
+        penaltyKillPending = false
         skips.clear()
         skipped = null
         skippedUntil = 0
@@ -186,6 +196,7 @@ object BountyHunterTargets {
             if (state.skips.size > FREE_SKIPS) {
                 state.skips.clear()
                 state.penaltyUntil = world.tick + PENALTY
+                state.penaltyKillPending = true
                 world.message(player, BountyHunterTargetLines.PENALTY)
             }
         }
@@ -204,8 +215,14 @@ object BountyHunterTargets {
         if (!BountyHunter.inArena(victim)) return
         val wasTarget = killer != null && victim.bounty.target == killer
         victim.bounty.diedToTarget = wasTarget
+        victim.bounty.killerSkulled = false
         victim.bounty.cooldownUntil = world.tick + COOLDOWN
-        if (wasTarget) world.playerBySaveKey(killer!!)?.let { it.bounty.cooldownUntil = world.tick + COOLDOWN }
+        if (wasTarget) {
+            world.playerBySaveKey(killer!!)?.let {
+                it.bounty.cooldownUntil = world.tick + COOLDOWN
+                victim.bounty.killerSkulled = it.skullTicks > 0
+            }
+        }
     }
 
     /**
@@ -217,7 +234,7 @@ object BountyHunterTargets {
         if (!BountyHunter.inArena(victim)) return false
         val wasTarget = killer != null && victim.bounty.diedToTarget
         BountyHunterRewards.died(world, victim)
-        if (wasTarget) world.playerBySaveKey(killer!!)?.let { BountyHunterRewards.targetKill(world, it, victim, victim.x, victim.z, victim.level) }
+        if (wasTarget) world.playerBySaveKey(killer!!)?.let { BountyHunterRewards.targetKill(world, it, victim, victim.x, victim.z, victim.level, victim.bounty.killerSkulled) }
         return wasTarget
     }
 

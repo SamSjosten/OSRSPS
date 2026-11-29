@@ -59,20 +59,28 @@ object BountyHunterRewards {
         if (VARP_POINTS < player.vars.types.varpCount) player.vars[VARP_POINTS] = points.coerceAtLeast(0)
     }
 
-    /** [killer] killed their target [victim], who fell at [x], [z], [level]. */
-    fun targetKill(world: World, killer: Player, victim: Player, x: Int, z: Int, level: Int) {
+    /**
+     * [killer] killed their target [victim], who fell at [x], [z], [level]; [skulled] is the killer's skull as the victim
+     * fell. The first kill after the skipping penalty gives half points and no emblem (the Wiki's Bounty Hunter page,
+     * Target Skipping & Penalties; GUESSED: a milestone bonus is halved with the rest, rounded down).
+     */
+    fun targetKill(world: World, killer: Player, victim: Player, x: Int, z: Int, level: Int, skulled: Boolean = killer.skullTicks > 0) {
+        val penalised = killer.bounty.penaltyKillPending
+        killer.bounty.penaltyKillPending = false
         if (VARP_KILLS < killer.vars.types.varpCount) {
             val kills = killer.vars[VARP_KILLS] + 1
             killer.vars[VARP_KILLS] = kills
-            val gained = KILL_POINTS + bonus(kills)
+            val full = KILL_POINTS + bonus(kills)
+            val gained = if (penalised) full / 2 else full
             setPoints(killer, points(killer) + gained)
             world.message(killer, BountyHunterRewardLines.POINTS, "points" to gained, "total" to points(killer))
         }
+        if (penalised) return
         val best = bestEmblem(killer)
         when {
             best != null -> {
                 val (slot, tier) = best
-                val cap = if (killer.skullTicks > 0) EMBLEMS.size else UNSKULLED_MAX_TIER
+                val cap = if (skulled) EMBLEMS.size else UNSKULLED_MAX_TIER
                 if (tier < cap) {
                     killer.inventory[slot] = InvObj(EMBLEMS[tier], 1)
                     world.message(killer, BountyHunterRewardLines.EMBLEM_UP, "tier" to tier + 1)

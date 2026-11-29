@@ -90,6 +90,20 @@ class HeadlessBountyHunterRewardsTest {
                     BountyHunterRewards.targetKill(world, max, ned, 3421, 4092, 0)
                     assertEquals(6, BountyHunterRewards.bestEmblem(max)!!.second)
                     assertEquals(4, BountyHunterRewards.points(max))
+
+                    // Skulled as the target fell, though the skull has gone by the respawn: still ranked up (Codex review on #1099).
+                    max.skullTicks = 0
+                    BountyHunterRewards.targetKill(world, max, ned, 3421, 4092, 0, skulled = true)
+                    assertEquals(7, BountyHunterRewards.bestEmblem(max)!!.second)
+
+                    // The first kill after the skipping penalty: half points, no emblem, and only that one kill.
+                    max.bounty.penaltyKillPending = true
+                    BountyHunterRewards.targetKill(world, max, ned, 3421, 4092, 0, skulled = true)
+                    assertEquals(7, BountyHunterRewards.bestEmblem(max)!!.second, "no emblem after the penalty")
+                    assertEquals(6 + 1, BountyHunterRewards.points(max), "half of 2")
+                    BountyHunterRewards.targetKill(world, max, ned, 3421, 4092, 0, skulled = true)
+                    assertEquals(8, BountyHunterRewards.bestEmblem(max)!!.second)
+                    assertEquals(7 + 2, BountyHunterRewards.points(max))
                 }
             }
         }
