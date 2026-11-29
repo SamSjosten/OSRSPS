@@ -208,6 +208,9 @@ enum class HouseLocation(val key: String, val varbitValue: Int, val portal: Int)
 
 /** A house in a save. */
 object HouseSaves {
+    /** The formal garden's centrepiece space (`poh_posh_garden_1`). */
+    const val FORMAL_CENTREPIECE = 15368
+
     fun toJson(house: HouseState): JsonObject = buildJsonObject {
         put("location", house.location.key)
         val prizeRoom = house.prizeRoom
@@ -310,7 +313,9 @@ object HouseSaves {
 
     /** Whether this server builds [loc] on [hotspot] in a [type] room: the garden's exit portal, or CON3's furniture. */
     private fun builds(type: RoomType, hotspot: Int, loc: Int): Boolean {
-        if (loc == House.EXIT_PORTAL) return type == RoomType.GARDEN && hotspot == House.CENTREPIECE_SPACE
+        // The formal garden's centrepiece takes it too (step CON10a).
+        if (loc == House.EXIT_PORTAL) return type == RoomType.GARDEN && hotspot == House.CENTREPIECE_SPACE || type == RoomType.FORMAL_GARDEN && hotspot == FORMAL_CENTREPIECE
+
         // A portal space's kept place, under the space's id negated (step CON7c).
         if (hotspot < 0) return type == RoomType.PORTAL_CHAMBER && PortalDestinations.remembers(-hotspot, loc)
         val spot = FurnitureBuilds.HOTSPOTS[hotspot] ?: return false

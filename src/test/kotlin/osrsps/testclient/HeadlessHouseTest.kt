@@ -134,6 +134,8 @@ class HeadlessHouseTest {
         built(WOODEN_BOOKCASE, "Wooden bookcase"), built(WOODEN_SCROLLS, "Wooden bookcase"),
         built(CLAY_FIREPLACE, "Clay fireplace"), built(TORN_CURTAINS, "Torn curtains"),
         hotspot(TABLE_SPACE, "Table space"), hotspot(DECORATION_SPACE, "Decoration space"),
+        hotspot(FORMAL_CENTREPIECE, "Centrepiece space"), hotspot(HEDGE_END_SPACE, "Hedging"), hotspot(SMALL_FLOWER_SPACE, "Small plant"),
+        built(GAZEBO, "Gazebo"), built(THORNY_HEDGE_END, "Thorny hedge"), built(SMALL_SUNFLOWER, "Sunflower"),
         built(WOOD_TABLE, "Table"), built(GREENMAN, "Greenman carving"),
         hotspot(STOVE_SPACE, "Stove space"), hotspot(SHELF_SPACE, "Shelf space"), hotspot(CROCKERY_SPACE, "Shelf space"), hotspot(SINK_SPACE, "Sink space"),
         built(FIREPIT, "Firepit"), built(PUMP, "Pump and drain"),
@@ -277,6 +279,9 @@ class HeadlessHouseTest {
         objs[NOTED_BONES] = ObjType(NOTED_BONES, "Bones", stackable = true, certlink = BONES, certtemplate = 799)
         objs[TINDERBOX] = ObjType(TINDERBOX, "Tinderbox")
         objs[OAK_LOGS] = ObjType(OAK_LOGS, "Oak logs")
+        objs[MAHOGANY_PLANK] = ObjType(MAHOGANY_PLANK, "Mahogany plank")
+        objs[BAGGED_THORNY_HEDGE] = ObjType(BAGGED_THORNY_HEDGE, "Thorny hedge (bagged)")
+        objs[BAGGED_SUNFLOWER] = ObjType(BAGGED_SUNFLOWER, "Bagged sunflower")
         objs[PORCELAIN_TEA] = ObjType(PORCELAIN_TEA, "Cup of tea", iops = listOf("Drink", null, "Empty", null, "Drop"))
         objs[PORCELAIN_TEA + 1] = ObjType(PORCELAIN_TEA + 1, "Cup of tea", iops = listOf("Drink", null, "Empty", null, "Drop"))
         objs[PORCELAIN_CUP] = ObjType(PORCELAIN_CUP, "Porcelain cup")
@@ -298,6 +303,7 @@ class HeadlessHouseTest {
         val hallTop = RoomType.SKILL_HALL_STAIRS
         val combat = RoomType.COMBAT_ROOM
         val costume = RoomType.COSTUME_ROOM
+        val formal = RoomType.FORMAL_GARDEN
         val chapel = RoomType.CHAPEL
         val bedroom = RoomType.BEDROOM
         val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, rick, demonButler, cook, *spheres.toTypedArray())
@@ -357,6 +363,10 @@ class HeadlessHouseTest {
                 add(ZoneLoc(STAIR_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, hall.templateX + 3, hall.templateZ + 3, 0))
                 add(ZoneLoc(STAIR_TOP_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, hallTop.templateX + 3, hallTop.templateZ + 3, 0))
                 doors(hall.templateX, hall.templateZ, listOf(0, 1, 2, 3)).forEach(::add)
+                // A formal garden's centrepiece, a hedge's end and a small plant, where the cache has them.
+                add(ZoneLoc(FORMAL_CENTREPIECE, LocShape.CENTREPIECE_STRAIGHT, 0, formal.templateX + 3, formal.templateZ + 3, 0))
+                add(ZoneLoc(HEDGE_END_SPACE, LocShape.CENTREPIECE_STRAIGHT, 3, formal.templateX, formal.templateZ + 2, 0))
+                add(ZoneLoc(SMALL_FLOWER_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, formal.templateX + 1, formal.templateZ + 5, 0))
                 // A costume room's treasure chest space, one tile.
                 add(ZoneLoc(CHEST_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, costume.templateX + 4, costume.templateZ + 4, 0))
                 // A chapel's icon, altar and statue spaces, one tile each in a row.
@@ -408,6 +418,7 @@ class HeadlessHouseTest {
                     RoomType.COSTUME_ROOM.id to List(4) { emptyList<FurnitureOption>() } + listOf(treasureChests),
                     RoomType.CHAPEL.id to listOf(icons, altars, emptyList(), windows, emptyList(), statues),
                     RoomType.BEDROOM.id to listOf(beds),
+                    RoomType.FORMAL_GARDEN.id to listOf(gazebos, emptyList(), hedges, emptyList(), emptyList(), sunflowers),
                 ),
             ),
             // The treasure chest's first three lists, a set of one item each (the cache's hold reward sets).
@@ -464,6 +475,9 @@ class HeadlessHouseTest {
     }
 
     /** The tree space's and first small plant space's first choices (rows 5880 and 5893), as the cache has them. */
+    private val gazebos = listOf(FurnitureOption(5900, "Gazebo", 8192, listOf(MAHOGANY_PLANK to 8, STEEL_BAR to 4), level = 65))
+    private val hedges = listOf(FurnitureOption(5911, "Thorny hedge", 8203, listOf(BAGGED_THORNY_HEDGE to 1), level = 56))
+    private val sunflowers = listOf(FurnitureOption(5918, "Sunflower", 8213, listOf(BAGGED_SUNFLOWER to 1), level = 66))
     private val trees = listOf(FurnitureOption(DEAD_TREE_ROW, "Tree", 8173, listOf(BAGGED_DEAD_TREE to 1), level = 5))
     private val smallPlants = listOf(FurnitureOption(PLANT_ROW, "Plant", 8180, listOf(BAGGED_PLANT_1 to 1), level = 1))
 
@@ -2346,6 +2360,58 @@ class HeadlessHouseTest {
     }
 
     @Test
+    fun `a formal garden takes a gazebo, a hedge's end form on its end space and a small sunflower, the plants with a watering can and Farming XP`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("jade").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("jade")!!
+                val fx = House.STARTER_X + 1
+                val fz = House.STARTER_Z
+                server.onTick { player.house!!.rooms += HouseRoom(RoomType.FORMAL_GARDEN, fx, fz) }
+                client.command("setlevel construction 66")
+                for ((obj, count) in listOf(MAHOGANY_PLANK to 8, STEEL_BAR to 4, HAMMER to 1, SAW to 1, BAGGED_THORNY_HEDGE to 1, BAGGED_SUNFLOWER to 1, WATERING_CAN_8 to 1)) client.command("item $obj $count")
+                client.await("the materials") { if (client.count(BAGGED_SUNFLOWER) == 1 && client.count(WATERING_CAN_8) == 1) Unit else null }
+                val xp = client.await("level 66") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.level == 66 } }.xp
+                val farming = client.await("Farming") { client.stat(Skill.FARMING.id) }.xp
+                val at = client.goIn(House.BUILD_MODE)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val rx = instance.baseX + (fx shl 3)
+                val rz = instance.baseZ + (fz shl 3)
+                fun build(space: Int, x: Int, z: Int) {
+                    client.locOp(space, x, z, House.BUILD)
+                    client.await("the creation menu on $space") { if (Furniture.MENU in client.openInterfaces()) Unit else null }
+                    client.resumePause(Furniture.MENU, Furniture.MENU_CONTENTS, 1)
+                }
+
+                build(FORMAL_CENTREPIECE, rx + 3, rz + 3)
+                client.await("the gazebo") { if (client.shown(GAZEBO, rx + 3, rz + 3)) Unit else null }
+                client.await("its XP") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.xp == xp + 1_200 } }
+                assertEquals(0, client.count(MAHOGANY_PLANK))
+
+                // The hedge's end space takes its end form; Farming XP as much as Construction.
+                build(HEDGE_END_SPACE, rx, rz + 2)
+                client.await("the hedge") { if (client.shown(THORNY_HEDGE_END, rx, rz + 2)) Unit else null }
+                client.await("the hedge's Farming XP") { client.stat(Skill.FARMING.id)?.takeIf { it.xp == farming + 70 } }
+
+                // A small plant space takes the sunflower's small form.
+                build(SMALL_FLOWER_SPACE, rx + 1, rz + 5)
+                client.await("the sunflower") { if (client.shown(SMALL_SUNFLOWER, rx + 1, rz + 5)) Unit else null }
+                client.await("all the XP") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.xp == xp + 1_200 + 70 + 70 } }
+                val room = player.house!!.rooms.first { it.type == RoomType.FORMAL_GARDEN }
+                // One hedge goes all round, as a rug does: its middle and corner forms on their spaces too.
+                assertEquals(
+                    mapOf(FORMAL_CENTREPIECE to GAZEBO, HEDGE_END_SPACE to THORNY_HEDGE_END, HEDGE_END_SPACE + 1 to THORNY_HEDGE_END + 2, HEDGE_END_SPACE + 2 to THORNY_HEDGE_END + 1, SMALL_FLOWER_SPACE to SMALL_SUNFLOWER),
+                    room.built.toMap(),
+                )
+                // The save takes them back.
+                val back = osrsps.game.skill.construction.HouseSaves.fromJson(osrsps.game.skill.construction.HouseSaves.toJson(player.house!!))
+                assertEquals(room.built.toMap(), back.rooms.first { it.type == RoomType.FORMAL_GARDEN }.built.toMap())
+            }
+        }
+    }
+
+    @Test
     fun `a staircase goes up from a hall, builds a hall at its top, and the upper floor keeps to the Wiki's rules`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("kira").use { client ->
@@ -3408,6 +3474,14 @@ class HeadlessHouseTest {
         const val DRESSER_SPACE = 15262
         const val OAK_LOGS = 1521
         const val MAKEOVER_TEMP = 3787
+        const val FORMAL_CENTREPIECE = 15368
+        const val HEDGE_END_SPACE = 15370
+        const val SMALL_FLOWER_SPACE = 15375
+        const val GAZEBO = 6748
+        const val THORNY_HEDGE_END = 6727
+        const val SMALL_SUNFLOWER = 5149
+        const val BAGGED_THORNY_HEDGE = 8437
+        const val BAGGED_SUNFLOWER = 8457
         const val PORCELAIN_TEA = 7733
         const val PORCELAIN_CUP = 7732
         const val TEAK_SHELVES_1 = 13550

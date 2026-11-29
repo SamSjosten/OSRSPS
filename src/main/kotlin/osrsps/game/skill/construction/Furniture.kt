@@ -80,6 +80,8 @@ object FurnitureBuilds {
     private const val CROCKERY = "crockery"
     private const val STOOL = "stool"
     private const val BIG = "big"
+    private const val SMALL = "small"
+    private const val END = "end"
     private const val STAIRS = "stairs"
     private const val TOP = "top"
 
@@ -143,6 +145,17 @@ object FurnitureBuilds {
         15365 to Hotspot(RoomType.GARDEN, 4),
         15366 to Hotspot(RoomType.GARDEN, 5),
         15367 to Hotspot(RoomType.GARDEN, 6),
+        // poh_posh_garden_1 (centrepiece), _4 (fencing), _5end, _5mid and _5cor (hedging), _2 and _3 (big plants), _6 and _7
+        // (small plants): the formal garden's (step CON10a). Left out: its tip jar space, as the garden's.
+        15368 to Hotspot(RoomType.FORMAL_GARDEN, 0),
+        15369 to Hotspot(RoomType.FORMAL_GARDEN, 1),
+        15370 to Hotspot(RoomType.FORMAL_GARDEN, 2, END),
+        15371 to Hotspot(RoomType.FORMAL_GARDEN, 2),
+        15372 to Hotspot(RoomType.FORMAL_GARDEN, 2, CORNER),
+        15373 to Hotspot(RoomType.FORMAL_GARDEN, 3),
+        15374 to Hotspot(RoomType.FORMAL_GARDEN, 4),
+        15375 to Hotspot(RoomType.FORMAL_GARDEN, 5, SMALL),
+        15376 to Hotspot(RoomType.FORMAL_GARDEN, 6, SMALL),
         // poh_hall1_1_middle, _side, _corner (the rug) and _stairs_up or _stairs_top (the stair space): the skill hall's
         // first place, one rug or one staircase. The quest hall's (poh_hall2_1_*) are the same.
         15377 to Hotspot(RoomType.SKILL_HALL, 0, MIDDLE),
@@ -299,6 +312,12 @@ object FurnitureBuilds {
 
     private fun plant(loc: Int, xp: Int) = Build(loc, xp, farmingXp = xp)
 
+    /** A formal garden hedge: its middle form [end] + 2 on the middle spaces, [end] and [end] + 1 (its corner) on the others. */
+    private fun hedge(end: Int, xp: Int) = Build(end + 2, xp, mapOf(END to end, CORNER to end + 1), farmingXp = xp)
+
+    /** A formal garden flower: [big] on a big plant space, [small] on a small one. */
+    private fun flower(big: Int, small: Int, xp: Int) = Build(big, xp, mapOf(SMALL to small), farmingXp = xp)
+
     private fun withStool(loc: Int, stool: Int, xp: Int) = Build(loc, xp, mapOf(STOOL to stool))
 
     /** Tool store [tier]: a rack of tools on each of the first [tier] tool spaces (`poh_tools1` to its own), the rest bare. */
@@ -451,6 +470,36 @@ object FurnitureBuilds {
         5890 to plant(5131, 31), 5891 to plant(5132, 70), 5892 to plant(5133, 100),
         5893 to plant(5134, 31), 5894 to plant(5135, 70), 5895 to plant(5136, 100),
         5896 to plant(5137, 31), 5897 to plant(5138, 70), 5898 to plant(5139, 100),
+        // The formal garden (step CON10a; the Formal garden page's XP and each piece's page's loc id). The gazebo and the
+        // small, large and posh fountains (poh_posh_garden_centrepiece2 to 5); the exit portal is the garden's row.
+        // Left out, as in the garden: the dungeon entrance, the Greenman statue, the Annihilation portal, the pumpkin and
+        // beehives.
+        5900 to Build(6748, 1_200),
+        5901 to Build(6749, 500),
+        5902 to Build(6750, 1_000),
+        5903 to Build(6751, 1_500),
+        // Boundary stones, wooden fence, stone wall, iron railings, picket fence, garden fence, marble wall (poh_fencing1 to 7).
+        5904 to Build(5152, 100),
+        5905 to Build(5153, 280),
+        5906 to Build(5154, 200),
+        5907 to Build(5155, 220),
+        5908 to Build(5631, 640),
+        5909 to Build(5632, 940),
+        5910 to Build(5907, 4_000),
+        // Thorny, nice, small box, topiary, fancy, tall fancy and tall box hedges (poh_hedgemiddle1 to 7, with _end and
+        // _corner forms): planted, as much Farming XP as Construction (the page's note) but topiary's 141 each.
+        5911 to hedge(6727, 70),
+        5912 to hedge(6730, 100),
+        5913 to hedge(6733, 122),
+        5914 to hedge(6736, 141),
+        5915 to hedge(6739, 158),
+        5916 to hedge(6742, 223),
+        5917 to hedge(6745, 316),
+        // Sunflower, marigolds and roses (poh_flowera1 to 3), rosemary, daffodils and bluebells (poh_flowerb1 to 3): big on
+        // the big plant spaces, small on the small ones. INFERRED from the cache: daffodils are poh_flowerb2_big 5141 and
+        // _small 5144 (the Daffodils page lists them the other way round).
+        5918 to flower(5146, 5149, 70), 5919 to flower(5147, 5150, 100), 5920 to flower(5148, 5151, 122),
+        5921 to flower(5140, 5143, 70), 5922 to flower(5141, 5144, 100), 5923 to flower(5142, 5145, 122),
         // The staircases, by the order of their locs' names (inferred): oak, teak and marble are poh_stairs_3 to 5 and
         // their poh_stairstop_3 to 5; the limestone and marble spirals are poh_spiralstairs and _2, the same loc at the
         // top. XP is the Stair Space page's.
@@ -689,6 +738,13 @@ object FurnitureBuilds {
         (RoomType.GARDEN to 4) to listOf(5890, 5891, 5892, 6023, 6024, 6025, 6028),
         (RoomType.GARDEN to 5) to 5893..5895,
         (RoomType.GARDEN to 6) to 5896..5898,
+        (RoomType.FORMAL_GARDEN to 0) to listOf(5874, 5900, 5878, 5901, 5902, 5903, 5879, 6028, 9654),
+        (RoomType.FORMAL_GARDEN to 1) to 5904..5910,
+        (RoomType.FORMAL_GARDEN to 2) to 5911..5917,
+        (RoomType.FORMAL_GARDEN to 3) to listOf(5918, 5919, 5920, 6023, 6024, 6025),
+        (RoomType.FORMAL_GARDEN to 4) to listOf(5921, 5922, 5923, 6023, 6024, 6025),
+        (RoomType.FORMAL_GARDEN to 5) to 5918..5920,
+        (RoomType.FORMAL_GARDEN to 6) to 5921..5923,
         (RoomType.SKILL_HALL to 0) to listOf(5525, 5526, 5644, 5647, 5650, 5651, 5654, 5527, 5528),
         (RoomType.QUEST_HALL to 0) to listOf(5525, 5526, 5644, 5647, 5650, 5651, 5654, 5527, 5528),
         (RoomType.COMBAT_ROOM to 0) to 5633..5637,
@@ -738,11 +794,11 @@ object FurnitureBuilds {
     /** The staircases' rows (the Stair Space page). */
     val STAIRCASES: Set<Int> = setOf(5644, 5647, 5650, 5651, 5654)
 
-    /** The bagged trees and plants, planted with a watering can with water in it (the Garden page's footnotes; Codex on #979). */
-    val NEEDS_WATERING_CAN: Set<Int> = (5880..5898).toSet()
+    /** The bagged trees and plants, planted with a watering can with water in it (the Garden page's footnotes; Codex on #979), and the formal garden's hedges and flowers (its page's footnote). */
+    val NEEDS_WATERING_CAN: Set<Int> = (5880..5898).toSet() + (5911..5923)
 
-    /** The garden's trees and plants, planted without a hammer and saw (the Garden page: those are for the rest). */
-    val PLANTED: Set<Int> = (5880..5898).toSet()
+    /** The gardens' trees, plants, hedges and flowers, planted without a hammer and saw (the Garden and Formal garden pages: those are for the rest). */
+    val PLANTED: Set<Int> = (5880..5898).toSet() + (5911..5923)
 
     /** Watering cans with water, (1) to (8) (`watering_can_1` to `_8`), and Gricoller's can. */
     val WATERING_CANS: List<Int> = (5333..5340).toList() + 13353
