@@ -1,5 +1,5 @@
 {
- "name": "Construction step CON8b: a chapel's oak altar and oak incense burners; both burners lit with a tinderbox and marrentill, three bones offered at 200% (27 Prayer XP), and Pray (::keys on)",
+ "name": "Construction step CON8b: a chapel's oak altar and oak incense burners; both burners lit with a tinderbox and marrentill, three bones offered at 200% (27 Prayer XP), Pray, and steel torches lit at 30 Firemaking with no marrentill (::keys on)",
  "account": "test",
  "steps": [
   {
@@ -277,6 +277,107 @@
    "step": "assertMessage",
    "contains": "[altar.full]",
    "timeoutMs": 5000
+  },
+  {
+   "step": "locOption",
+   "locId": 13209,
+   "option": "Remove",
+   "comment": "a lit burner; Yes takes both burners down"
+  },
+  {
+   "step": "chooseOption",
+   "text": "[construction.remove_furniture_yes]"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 2
+  },
+  {
+   "step": "command",
+   "text": "::item 2353 2",
+   "expectMessage": "Steel bar",
+   "comment": "the steel torches' 2"
+  },
+  {
+   "step": "command",
+   "text": "::setlevel firemaking 29",
+   "expectMessage": "29",
+   "comment": "one short of the torches' 30"
+  },
+  {
+   "step": "locOption",
+   "locId": 15271,
+   "option": "Build",
+   "comment": "a lamp space; slot 1: the steel torches, on both spaces"
+  },
+  {
+   "step": "assertInterface",
+   "interfaceId": 458,
+   "timeoutMs": 10000
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 458,
+   "component": 4
+  },
+  {
+   "step": "assertStat",
+   "skill": "Construction",
+   "xp": 302848,
+   "timeoutMs": 5000,
+   "comment": "and the steel torches' 40"
+  },
+  {
+   "step": "locOption",
+   "locId": 13202,
+   "option": "Light",
+   "comment": "29 Firemaking: refused"
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_chapel.torch_level level=30]",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "command",
+   "text": "::setlevel firemaking 30",
+   "expectMessage": "30"
+  },
+  {
+   "step": "locOption",
+   "locId": 13202,
+   "option": "Light",
+   "comment": "30 Firemaking and the tinderbox, no marrentill: it lights (poh_torch_2_lit)"
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_chapel.lit]",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 2
+  },
+  {
+   "step": "locOption",
+   "locId": 13202,
+   "option": "Light",
+   "comment": "the other torch, still unlit"
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_chapel.lit]",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "assertInventory",
+   "item": "Marrentill",
+   "count": 0
+  },
+  {
+   "step": "assertInventory",
+   "item": "Tinderbox",
+   "count": 1
   },
   {
    "step": "command",

@@ -1663,6 +1663,47 @@ class HeadlessHouseTest {
     }
 
     @Test
+    fun `a torch needs a tinderbox and 30 Firemaking to light, and no marrentill`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("tor").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("tor")!!
+                player.house!!.rooms += HouseRoom(RoomType.CHAPEL, House.STARTER_X + 1, House.STARTER_Z + 1).also { it.built[LAMP_SPACE] = WOODEN_TORCHES }
+                client.command("setlevel firemaking 29")
+                client.await("level 29") { client.stat(Skill.FIREMAKING.id)?.takeIf { it.level == 29 } }
+                val at = client.goIn(House.HOME)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val rx = instance.baseX + ((House.STARTER_X + 1) shl 3)
+                val rz = instance.baseZ + ((House.STARTER_Z + 1) shl 3)
+                client.await("the torches") { if (client.shown(WOODEN_TORCHES, rx + 2, rz + 4) && client.shown(WOODEN_TORCHES, rx + 4, rz + 4)) Unit else null }
+
+                // No tinderbox: refused.
+                client.locOp(WOODEN_TORCHES, rx + 2, rz + 4, ChapelRoom.LIGHT)
+                client.await("no tinderbox") { client.messages().firstOrNull { it.text == "[construction_chapel.need_tinderbox]" } }
+                // A tinderbox but 29 Firemaking: refused, and the torch stays unlit.
+                client.command("item $TINDERBOX 1")
+                client.await("the tinderbox") { if (client.count(TINDERBOX) == 1) Unit else null }
+                client.locOp(WOODEN_TORCHES, rx + 2, rz + 4, ChapelRoom.LIGHT)
+                client.await("too low") { client.messages().firstOrNull { it.text == "[construction_chapel.torch_level level=30]" } }
+                assertTrue(client.shown(WOODEN_TORCHES, rx + 2, rz + 4))
+
+                // At 30, with a tinderbox and no marrentill, it lights; the other torch stays as it was.
+                client.command("setlevel firemaking 30")
+                client.await("level 30") { client.stat(Skill.FIREMAKING.id)?.takeIf { it.level == 30 } }
+                assertEquals(0, client.count(MARRENTILL))
+                client.locOp(WOODEN_TORCHES, rx + 2, rz + 4, ChapelRoom.LIGHT)
+                client.await("lit") { if (client.shown(WOODEN_TORCHES + 1, rx + 2, rz + 4)) Unit else null }
+                client.await("the lit message") { client.messages().firstOrNull { it.text == "[construction_chapel.lit]" } }
+                assertTrue(client.shown(WOODEN_TORCHES, rx + 4, rz + 4))
+                assertEquals(1, client.count(TINDERBOX))
+                // The save keeps the unlit torch.
+                assertEquals(WOODEN_TORCHES, player.house!!.rooms.single { it.type == RoomType.CHAPEL }.built[LAMP_SPACE])
+            }
+        }
+    }
+
+    @Test
     fun `a tree or plant needs a watering can but no hammer or saw, gives Farming XP too, and the only exit portal stays`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("jade").use { client ->
