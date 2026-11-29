@@ -20,6 +20,7 @@ import osrsps.game.ObjType
 import osrsps.game.ObjTypes
 import osrsps.game.PlayerSave
 import osrsps.game.Skill
+import osrsps.map.Tile
 import osrsps.game.look.MakeoverCatalog
 import osrsps.game.look.MakeoverPage
 import osrsps.game.look.MakeoverScreen
@@ -321,6 +322,7 @@ class HeadlessHouseTest {
         objs[BAGGED_PLANT_1] = ObjType(BAGGED_PLANT_1, "Bagged plant 1")
         objs[WATERING_CAN_8] = ObjType(WATERING_CAN_8, "Watering can(8)")
         objs[KITTEN_OBJ] = ObjType(KITTEN_OBJ, "Pet kitten")
+        objs[Dungeon.LOCKPICK] = ObjType(Dungeon.LOCKPICK, "Lockpick")
         objs[osrsps.game.content.LumbridgeSwamp.DRAMEN_STAFF] = ObjType(osrsps.game.content.LumbridgeSwamp.DRAMEN_STAFF, "Dramen staff", iops = listOf(null, "Wield", null, null, "Drop"), wearpos1 = WearPos.WEAPON, internalName = "dramen_staff")
         objs[KNIFE] = ObjType(KNIFE, "Knife")
         objs[BONES] = ObjType(BONES, "Bones", iops = listOf("Bury", null, null, null, "Drop"), certlink = NOTED_BONES, category = ServantJobs.BONES_CATEGORY)
@@ -3170,6 +3172,126 @@ class HeadlessHouseTest {
                 client.await("the door open") {
                     val near = (rx + 1..rx + 6).flatMap { x -> (rz + 4..rz + 7).flatMap { z -> idsAt(x, z) } }
                     if (OAK_DUNGEON_DOOR + 6 in near && OAK_DUNGEON_DOOR + 7 in near) Unit else null
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a guest picks or forces a dungeon door, every trap's effect lands, and a run stops on a live trap`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("tyra").use { owner ->
+                owner.ready()
+                owner.buyHouse()
+                val player = server.world.playerNamed("tyra")!!
+                val hx = House.STARTER_X + 1
+                val hz = House.STARTER_Z
+                server.onTick {
+                    player.house!!.rooms += HouseRoom(RoomType.THRONE_ROOM, hx, hz, built = hashMapOf(LEVER_SPACE to OAK_LEVER))
+                    player.house!!.rooms += HouseRoom(
+                        RoomType.DUNGEON_CORRIDOR, hx, hz, House.DUNGEON,
+                        built = hashMapOf(DUNGEON_TRAP_SPACE to SPIKE_TRAP, DUNGEON_DOOR_SPACE to OAK_DUNGEON_DOOR, DUNGEON_DOOR_SPACE + 1 to OAK_DUNGEON_DOOR + 1),
+                    )
+                }
+                owner.await("the rooms") { if (player.house!!.room(hx, hz, House.DUNGEON) != null) Unit else null }
+                owner.tele(OUTSIDE.x, OUTSIDE.z)
+                owner.locOp(House.RIMMINGTON_PORTAL, PORTAL_X, PORTAL_Z, House.ENTER)
+                owner.menu("construction.enter_house", "construction.enter_building", "construction.enter_friend", "construction.enter_nothing")
+                owner.chooseOption(1)
+                val at = owner.await("the house") { owner.position?.takeIf { it.x >= 6400 && it.level == House.GROUND } }
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val rx = instance.baseX + (hx shl 3)
+                val rz = instance.baseZ + (hz shl 3)
+                fun idsAt(x: Int, z: Int) = server.world.locs.at(x, z, House.DUNGEON).map { it.id }
+                val house = assertNotNull(server.world.houses.houseAt(rx, rz))
+
+                server.login("ulla").use { guest ->
+                    guest.ready()
+                    val visitor = server.world.playerNamed("ulla")!!
+                    guest.command("setlevel strength 99")
+                    guest.command("setlevel thieving 99")
+                    guest.command("item ${Dungeon.LOCKPICK} 1")
+                    guest.await("the lockpick") { if (guest.count(Dungeon.LOCKPICK) == 1) Unit else null }
+                    guest.command("tele ${rx + 3} ${rz + 5} 0")
+                    guest.await("by the door") { guest.position?.takeIf { it == Coord(rx + 3, rz + 5, House.DUNGEON) } }
+
+                    // Open: locked to anyone but the owner.
+                    guest.locOp(OAK_DUNGEON_DOOR, rx + 3, rz + 6, Dungeon.OPEN)
+                    guest.await("locked") { guest.messages().firstOrNull { it.text == "[construction_dungeon.door_locked]" } }
+                    assertTrue(OAK_DUNGEON_DOOR in idsAt(rx + 3, rz + 6), "still shut")
+
+                    // Pick-lock, with a lockpick, until it gives: the door open and 10 Thieving XP.
+                    val thieving = server.onTick { visitor.skills.xp(Skill.THIEVING) }
+                    for (attempt in 1..20) {
+                        val seen = guest.messages().size
+                        guest.locOp(OAK_DUNGEON_DOOR, rx + 3, rz + 6, Dungeon.PICK_LOCK)
+                        val said = guest.await("the pick") {
+                            guest.messages().drop(seen).firstOrNull { it.text == "[construction_dungeon.pick_done]" || it.text == "[construction_dungeon.pick_failed]" }
+                        }
+                        if (said.text == "[construction_dungeon.pick_done]") break
+                    }
+                    guest.await("the door picked") { if (OAK_DUNGEON_DOOR !in idsAt(rx + 3, rz + 6)) Unit else null }
+                    assertEquals(thieving + 10, server.onTick { visitor.skills.xp(Skill.THIEVING) })
+
+                    // Shut again, then Force until it gives: 10 Strength XP.
+                    server.onTick {
+                        val leaf = (rx + 1..rx + 6).flatMap { x -> (rz + 4..rz + 7).flatMap { z -> server.world.locs.at(x, z, House.DUNGEON) } }.first { it.id == OAK_DUNGEON_DOOR + 6 }
+                        server.world.doors.toggle(leaf, 1)
+                    }
+                    guest.await("shut again") { if (OAK_DUNGEON_DOOR in idsAt(rx + 3, rz + 6)) Unit else null }
+                    val strength = server.onTick { visitor.skills.xp(Skill.STRENGTH) }
+                    for (attempt in 1..20) {
+                        val seen = guest.messages().size
+                        guest.locOp(OAK_DUNGEON_DOOR, rx + 3, rz + 6, Dungeon.FORCE)
+                        val said = guest.await("the force") {
+                            guest.messages().drop(seen).firstOrNull { it.text == "[construction_dungeon.force_done]" || it.text == "[construction_dungeon.force_failed]" }
+                        }
+                        if (said.text == "[construction_dungeon.force_done]") break
+                    }
+                    guest.await("the door forced") { if (OAK_DUNGEON_DOOR !in idsAt(rx + 3, rz + 6)) Unit else null }
+                    assertEquals(strength + 10, server.onTick { visitor.skills.xp(Skill.STRENGTH) })
+                }
+
+                // Each trap's effect, sprung on the owner (the dodge roll left out).
+                owner.command("setlevel hitpoints 99")
+                owner.command("setlevel agility 99")
+                owner.command("tele ${rx + 3} ${rz + 2} 0")
+                owner.await("on the trap") { owner.position?.takeIf { it == Coord(rx + 3, rz + 2, House.DUNGEON) } }
+                owner.await("full health") { Unit.takeIf { player.hitpoints == 99 } }
+                val trapLoc = server.onTick { server.world.locs.at(rx + 3, rz + 2, House.DUNGEON).first { Dungeon.Trap.at(it.id) != null } }
+                val from = Tile(rx + 3, rz + 1)
+                val dungeon = server.world.houseDungeon
+
+                // Out of challenge mode a trap tile doesn't stop a run; in it, it does.
+                assertTrue(server.onTick { server.world.stepStops.none { it(player) } }, "no stop out of challenge mode")
+                server.onTick { house.challenge = true }
+                assertTrue(server.onTick { server.world.stepStops.any { it(player) } }, "a run stops on a live trap")
+
+                val spike = server.onTick { val hp = player.hitpoints; dungeon.sprung(player, house, trapLoc, Dungeon.Trap.SPIKE, from); hp - player.hitpoints }
+                assertTrue(spike in 3..5, "a spike trap hurts 3 to 5, not $spike")
+                owner.await("thrown back") { owner.position?.takeIf { it == Coord(from.x, from.z, House.DUNGEON) } }
+                owner.await("the trap shown") { if (SPIKE_TRAP in idsAt(rx + 3, rz + 2)) Unit else null }
+
+                val man = server.onTick { val hp = player.hitpoints; dungeon.sprung(player, house, trapLoc, Dungeon.Trap.MAN, from); hp - player.hitpoints }
+                assertTrue(man in 9..11, "a man trap hurts 9 to 11, not $man")
+
+                assertEquals(Dungeon.VINE_TICKS, server.onTick { player.freezeTicks = 0; dungeon.sprung(player, house, trapLoc, Dungeon.Trap.TANGLE_VINE, from); player.freezeTicks })
+                server.onTick { player.freezeTicks = 0 }
+
+                assertEquals(99 - 5, server.onTick { dungeon.sprung(player, house, trapLoc, Dungeon.Trap.MARBLE, from); player.skills.currentLevel(Skill.AGILITY) })
+
+                // A teleport trap: a tile of the dungeon within twenty (tried a few times, its landing being random).
+                val start = server.onTick { Tile(player.x, player.z) }
+                val landed = (1..10).firstNotNullOfOrNull {
+                    server.onTick { dungeon.sprung(player, house, trapLoc, Dungeon.Trap.TELEPORT, from); Tile(player.x, player.z).takeIf { it != start } }
+                }
+                assertNotNull(landed, "a teleport trap moves its victim")
+                assertEquals(House.DUNGEON, server.onTick { player.level })
+                assertTrue(kotlin.math.abs(landed.x - start.x) <= Dungeon.TELEPORT_RANGE && kotlin.math.abs(landed.z - start.z) <= Dungeon.TELEPORT_RANGE)
+                assertNotNull(player.house!!.room((landed.x - instance.baseX) shr 3, (landed.z - instance.baseZ) shr 3, House.DUNGEON), "inside the dungeon")
+                owner.await("the trap messages") {
+                    val texts = owner.messages().map { it.text }
+                    Unit.takeIf { listOf("spike_trap", "man_trap", "tangle_vine", "marble_trap", "teleport_trap").all { "[construction_dungeon.$it]" in texts } }
                 }
             }
         }

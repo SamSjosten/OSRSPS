@@ -87,6 +87,17 @@ class Dungeon(private val world: World, private val houses: Houses) {
         }
         for (lever in LEVERS) world.handlers.onLoc(lever, CHALLENGE_MODE) { op -> arriveDelay(); challengeMode(this, op.loc ?: return@onLoc) }
         world.stepHooks += ::stepped
+        // A run stops on a trap, so its effect starts there and a second trap past it is stepped onto, and checked, on its
+        // own step (Codex review on #1118; as the Agility Arena's floor traps).
+        world.stepStops += ::onLiveTrap
+    }
+
+    /** Whether [player] stands on a trap that would spring: in a house's dungeon in challenge mode, out of building mode. */
+    private fun onLiveTrap(player: Player): Boolean {
+        if (player.level != House.DUNGEON) return false
+        val house = houses.houseAt(player.x, player.z) ?: return false
+        if (!house.challenge || house.buildingMode) return false
+        return world.locs.at(player.x, player.z, House.DUNGEON).any { Trap.at(it.id) != null }
     }
 
     /** Open on a closed door: its owner opens it; anyone else finds it locked. */
@@ -146,6 +157,11 @@ class Dungeon(private val world: World, private val houses: Houses) {
             player.skills.addTenths(Skill.AGILITY, trap.dodgeXpTenths)
             return world.message(player, DungeonLines.TRAP_DODGED)
         }
+        sprung(player, house, loc, trap, from)
+    }
+
+    /** [trap] at [loc] sprung on [player], who came from [from]: shown, and its effect. */
+    internal fun sprung(player: Player, house: Houses.Open, loc: ZoneLoc, trap: Trap, from: Tile) {
         if (loc.id == trap.hidden) world.locs.setPermanent(loc.x, loc.z, loc.level, loc.layer, loc.copy(id = trap.loc))
         player.waypoints.clear()
         when (trap) {
