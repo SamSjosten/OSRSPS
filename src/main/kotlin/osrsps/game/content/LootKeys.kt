@@ -57,6 +57,8 @@ object LootKeys {
             val key = player.lootKeys[obj.id - KEY0]
             val objs = key.contents().map { it.second }
             key.clear()
+            // A lost key's loot is no longer the player's to claim (Codex review on #1089).
+            player.lootKeysTaken.remove(obj.id - KEY0)
             if (objs.isNotEmpty()) loot += objs
         }
         return loot
@@ -118,6 +120,7 @@ object LootKeys {
             }
             val key = player.lootKeys[index]
             key.clear()
+            player.lootKeysTaken.remove(index)
             for (obj in loot) {
                 val type = world.objTypes[obj.id] ?: ObjType(obj.id)
                 val over = obj.count - key.add(type, obj.count)

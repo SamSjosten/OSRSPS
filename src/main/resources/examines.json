@@ -3590,6 +3590,8 @@
     {"loc": 23556, "name": "Stepping stone", "wiki": "Stepping stone (Wilderness Agility Course) page, infobox"},
     {"loc": 23542, "name": "Log balance", "wiki": "Log balance (Wilderness Agility Course) page, infobox"},
     {"loc": 23640, "name": "Rocks", "wiki": "Rocks (Wilderness Agility Course) page, infobox"},
+    {"loc": 43468, "also": [43484, 44780], "name": "Loot Chest"},
+    {"loc": 43469, "also": [43485, 44781], "name": "Loot Chest", "wiki": "Loot Chest page, infobox (opened)"},
     {"loc": 53224, "name": "Agility dispenser", "wiki": "Agility dispenser page, infobox"},
     {"loc": 14758, "name": "Ladder"},
     {"loc": 27228, "name": "Barrel", "wiki": "Barrel (beer) page, infobox"},

@@ -208,6 +208,7 @@ import osrsps.game.content.SinglesPlus
 import osrsps.game.content.registerRevenantCaves
 import osrsps.game.content.registerRevenants
 import osrsps.game.content.registerEmblemTrader
+import osrsps.game.content.LootChest
 import osrsps.game.content.LootKeys
 import osrsps.game.content.registerSkully
 import osrsps.game.content.registerMaledictus
@@ -1466,6 +1467,7 @@ class World(
         registerRevenants(this)
         registerEmblemTrader(this)
         registerSkully(this)
+        LootChest.register(this)
         registerMaledictus(this)
         registerDeepWildernessDungeon(this)
         registerWildernessSlayerCave(this)
@@ -1982,6 +1984,7 @@ class World(
             perPlayer(player, "farming") { farming.process(player) }
             perPlayer(player, "random events") { randomEvents.process(player) }
             perPlayer(player, "White Tree") { osrsps.game.content.PalaceGarden.process(this, player) }
+            perPlayer(player, "loot chest") { LootChest.sync(this, player) }
         }
         trails.process()
         phase = TickPhase.MOVEMENT

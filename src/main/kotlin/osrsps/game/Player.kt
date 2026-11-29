@@ -248,6 +248,9 @@ class Player(
     /** What each of the five loot keys holds, by key ([osrsps.game.content.LootKeys]): key i's loot is in inv i. Saved. */
     val lootKeys = List(osrsps.game.content.LootKeys.MAX) { Inventory(osrsps.game.content.LootKeys.INV0 + it, osrsps.game.content.LootKeys.CAPACITY) }
 
+    /** The loot keys this session has taken loot out of at a Loot Chest, for Skully's claimed count. Not saved. */
+    val lootKeysTaken = HashSet<Int>()
+
     /** Whether the guide prices screen's item search is open, waiting on resume_p_objdialog. */
     var priceCheckSearching = false
 
