@@ -146,7 +146,10 @@ object LarransKeys {
         if (rolls(world, player, npc, superior)) pending.getOrPut(npc) { ArrayList() } += player.saveKey
     }
 
-    /** The keys for [npc]'s drop: the killer's with the rest of the drop, another credited player's for them alone. */
+    /**
+     * The keys for [npc]'s drop: the killer's with the rest of the drop, another credited player's for them alone. With
+     * no [killer] (a boss that puts down its own loot) every key goes down apart.
+     */
     fun drops(world: World, npc: Npc, killer: Player?): List<Drop> {
         val keys = pending.remove(npc) ?: return emptyList()
         val type = world.objTypes[KEY] ?: return emptyList()
@@ -204,6 +207,8 @@ object LarransKeys {
         Ned.take(player, KEY, 1)
         for (obj in roll(world, player, if (big) BIG else SMALL, big)) {
             val type = world.objTypes[obj.id] ?: continue
+            // Content records its rewards as it gives them: a Dagon'hai piece goes in the collection log (Codex review on #1102).
+            world.lootDropped(player, type, obj.count)
             val over = obj.count - player.inventory.add(type, obj.count)
             if (over > 0) world.groundObjs.addPrivate(
                 type, over, player.x, player.z, player.level, player.saveKey,

@@ -3566,10 +3566,13 @@ class World(
     fun dropLoot(npc: Npc, killer: Player?) {
         // A Treasure Trails key step's key goes down with the loot, as the death animation ends.
         trails.fights.dropKey(npc, killer)
-        // A Wilderness boss with group loot puts its own down, split by damage.
-        if (wildernessBosses.loot(npc)) return
-        // Scurrius's goes to his most damage and the rest apart.
-        if (scurriusLoot.loot(npc)) return
+        // A Wilderness boss with group loot puts its own down, split by damage; Scurrius's goes to his most damage and
+        // the rest apart. A Larran's key rolled on the kill still drops, each its credited player's alone (Codex review
+        // on #1102).
+        if (wildernessBosses.loot(npc) || scurriusLoot.loot(npc)) {
+            LarransKeys.drops(this, npc, killer = null)
+            return
+        }
         // Any other Wilderness boss's goes to whoever dealt it the most damage, not its last hit; everyone's for nobody.
         val solo = wildernessBosses.soloLooter(npc)
         val killer = if (solo != null) solo.key?.let { key -> onlinePlayers.firstOrNull { it.saveKey == key } } else killer
