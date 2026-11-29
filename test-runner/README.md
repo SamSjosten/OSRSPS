@@ -165,6 +165,8 @@ between scripts then shows the words a player sees, not `[key]`.
 
 `shilo-village-travel.json` (Karamja step K4.3c, for test on 215: 1,000 coins and a Karamjan rum, Hajedy (5356 at 2779,3211) driving the cart to Shilo Village for 50, Vigroy's Pay-fare (5357 at 2834,2954) back to Brimhaven for 200, and Captain Shanks (5364 on the Lady of the Waves' deck at 2763,2961, level 1) selling a ship ticket for 20 to 50 coins and sailing to Port Sarim, the rum lost at dice) needs nothing new.
 
+`shilo-gem-mine.json` (Karamja step K4.3d, for test on 215: the Medium Karamja Diary's reward varbit 3598 set at login, the ladder hole (23586 at 2825,2998) down to the underground gem mine, the bank deposit chest (10530 at 2842,9382) opening the deposit box, and the ladder (23584 at 2838,9388) back up) needs 0.6.1 for `assertInterface`.
+
 `combat-respawn.json` (a castle man and a cow killed with `::kill`, still listed by `::respawns` until their Wiki
 respawn times of 25 and 45 ticks are up) needs 0.5.0.
 

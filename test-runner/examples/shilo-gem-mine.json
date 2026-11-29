@@ -1,0 +1,17 @@
+{
+  "name": "Karamja step K4.3d: the Shilo Village mine's ladder hole down to the underground gem rocks, the bank deposit chest there, and the ladder back up",
+  "account": "test",
+  "steps": [
+    {"step": "waitForLogin"},
+    {"step": "command", "text": "::tele 2825 2997 0", "expectMessage": "Teleported to 2825, 2997, 0", "comment": "in the surface gem mine, south of the ladder hole (2825,2998)"},
+    {"step": "waitTicks", "ticks": 3},
+    {"step": "assertVarbit", "id": 3598, "value": 1, "comment": "atjun_med_reward: the Medium Karamja Diary counted done"},
+    {"step": "locOption", "locId": 23586, "option": "Climb-down", "x": 2825, "y": 2998},
+    {"step": "assertLocation", "x": 2838, "y": 9387, "plane": 0, "timeoutMs": 10000, "comment": "below, south of the ladder up (guessed)"},
+    {"step": "waitTicks", "ticks": 3},
+    {"step": "locOption", "locId": 10530, "option": "Deposit", "x": 2842, "y": 9382},
+    {"step": "assertInterface", "interfaceId": 192, "timeoutMs": 10000, "comment": "the bank deposit box screen"},
+    {"step": "locOption", "locId": 23584, "option": "Climb-up", "x": 2838, "y": 9388},
+    {"step": "assertLocation", "x": 2825, "y": 2997, "plane": 0, "timeoutMs": 10000, "comment": "back beside the ladder hole (guessed)"}
+  ]
+}
