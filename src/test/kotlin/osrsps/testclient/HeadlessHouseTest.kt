@@ -3057,6 +3057,17 @@ class HeadlessHouseTest {
                 client.resumePause(Furniture.MENU, Furniture.MENU_CONTENTS, 1)
                 client.await("the candles") { if (client.shown(DUNGEON_CANDLES, rx + 1, rz + 2, House.DUNGEON)) Unit else null }
                 client.await("their XP") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.xp == xp + 1_360 + 243 } }
+                // The candles come down while the staircase leads here; only the staircase stays (Codex review on #1117).
+                client.locOp(DUNGEON_CANDLES, rx + 1, rz + 2, Furniture.REMOVE)
+                client.menu("construction.remove_furniture_yes", "construction.remove_furniture_no")
+                client.chooseOption(1)
+                client.await("the candles gone") { if (server.onTick { player.house!!.room(hx, hz, House.DUNGEON)!!.built[DUNGEON_LIGHTING_SPACE] } == null) Unit else null }
+                assertTrue(client.messages().none { it.text == "[construction.stairs_connected]" })
+                give(OAK_PLANK to 4, LIT_CANDLE to 4)
+                client.locOp(DUNGEON_LIGHTING_SPACE, rx + 1, rz + 2, House.BUILD)
+                client.await("the lighting menu again") { if (Furniture.MENU in client.openInterfaces()) Unit else null }
+                client.resumePause(Furniture.MENU, Furniture.MENU_CONTENTS, 1)
+                client.await("the candles again") { if (server.onTick { player.house!!.room(hx, hz, House.DUNGEON)!!.built[DUNGEON_LIGHTING_SPACE] } == DUNGEON_CANDLES) Unit else null }
 
                 // Up again; the hall stays while its staircase leads down.
                 client.locOp(OAK_STAIRS, sx, sz, 1)

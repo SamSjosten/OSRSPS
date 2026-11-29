@@ -1268,8 +1268,10 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         if (room.built[hotspot.id] != Stairs.stored(room, hotspot.id, Chapel.unlit(loc.id))) return
         // A house needs an exit portal: the last one stays (the Exit portal page).
         if (loc.id == House.EXIT_PORTAL && portals(player) <= 1) return world.message(player, ConstructionLines.REMOVE_ONLY_PORTAL)
-        // A staircase to the other floor stays while the room at its top does (step CON5; GUESSED), so nobody is left upstairs.
-        if (connects(player, room)) return world.message(player, ConstructionLines.STAIRS_CONNECTED)
+        // A staircase to the other floor stays while the room at its top does (step CON5; GUESSED), so nobody is left upstairs;
+        // the room's other furniture goes as ever (Codex review on #1117).
+        val stairs = Stairs.stairSpace(room.type) in FurnitureBuilds.siblings(hotspot.id, room.type)
+        if (stairs && connects(player, room)) return world.message(player, ConstructionLines.STAIRS_CONNECTED)
         // Costume room storage is removed only when empty (the Costume room page).
         if (world.costumeRoom.holdsAny(player, loc.id)) return world.message(player, CostumeLines.NOT_EMPTY)
         // GUESSED: a prize chest holding coins stays too, so they aren't lost (CON6h).
@@ -1280,13 +1282,13 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         }
         if (pick != 1 || !houses.stillHere(house, player) || room.built[hotspot.id] != Stairs.stored(room, hotspot.id, Chapel.unlit(loc.id)) || !world.locs.exists(loc)) return
         if (loc.id == House.EXIT_PORTAL && portals(player) <= 1) return
-        if (connects(player, room)) return
+        if (stairs && connects(player, room)) return
         player.anim(BUILD_ANIM)
         // Anyone on the balance beam comes off it first (Codex review on #1018).
         if (loc.id in CombatRoom.BEAMS) world.combatRoom.offBeam(house, room)
         for (id in FurnitureBuilds.siblings(hotspot.id, room.type)) room.built.remove(id)
         // A staircase down goes with its way (step CON10e).
-        if (Stairs.stairSpace(room.type) in FurnitureBuilds.siblings(hotspot.id, room.type)) Stairs.setDown(room, false)
+        if (stairs) Stairs.setDown(room, false)
         redraw(house, room, hotspot.id)
         for (themed in Chapel.retheme(room)) redraw(house, room, themed)
         // Without the bed the servant goes, or moves to the bedroom now second (Codex review on #1104).
