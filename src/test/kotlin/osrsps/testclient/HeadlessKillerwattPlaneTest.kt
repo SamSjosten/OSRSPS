@@ -3,6 +3,7 @@ package osrsps.testclient
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.io.TempDir
 import osrsps.game.GameRandom
@@ -27,6 +28,8 @@ import osrsps.game.loc.StaticLocs
 import osrsps.game.npc.NpcSpawn
 import osrsps.game.zone.ZoneLoc
 import osrsps.map.CollisionMap
+import osrsps.map.LineOfSight
+import osrsps.map.LocCollision
 import osrsps.map.LocCollisionType
 import osrsps.map.LocShape
 
@@ -44,10 +47,16 @@ class HeadlessKillerwattPlaneTest {
 
     private fun loc(id: Int, name: String) = LocType(id, name, ops = listOf("Enter") + List(4) { null }, collision = LocCollisionType(width = 1, length = 1))
 
-    private fun server(dir: Path) = TestServer(dir, cycleMillis = 30) { crcs, millis ->
+    /** [rocks]: tiles on the plane with a rock on them that blocks walking and projectiles. */
+    private fun server(dir: Path, rocks: List<Pair<Int, Int>> = emptyList()) = TestServer(dir, cycleMillis = 30) { crcs, millis ->
         val types = NpcTypes.of(orb, biped, oddenstein)
         World(
-            crcs, CollisionMap().apply { markLoaded(3110 shr 6, 3362 shr 6); markLoaded(2660 shr 6, 5214 shr 6); markLoaded(FAR_X shr 6, 5214 shr 6) },
+            crcs,
+            CollisionMap().apply {
+                markLoaded(3110 shr 6, 3362 shr 6); markLoaded(2660 shr 6, 5214 shr 6); markLoaded(FAR_X shr 6, 5214 shr 6)
+                // The map's collision is the cache's, not the static locs': the rocks go in both.
+                for ((x, z) in rocks) LocCollision(this).addLoc(LocCollisionType(), x, z, 2, LocShape.CENTREPIECE_STRAIGHT, 0)
+            },
             random = GameRandom(9),
             npcTypes = types,
             npcCombat = NpcCombat.load(types, SeqNames.NONE),
@@ -56,10 +65,14 @@ class HeadlessKillerwattPlaneTest {
                 NpcSpawn(oddenstein, 3110, 3367, 2, wander = 0, source = "test"),
                 NpcSpawn(orb, ORB_X, ORB_Z, 2, wander = 0, source = "test"),
             ),
-            locTypes = LocTypes(listOf(loc(KillerwattPlane.RIFT, "Interdimensional rift"), loc(KillerwattPlane.PORTAL_HOME, "Portal Home")).associateBy { it.id }),
+            locTypes = LocTypes(
+                listOf(loc(KillerwattPlane.RIFT, "Interdimensional rift"), loc(KillerwattPlane.PORTAL_HOME, "Portal Home"), LocType(ROCK, "Rock"))
+                    .associateBy { it.id },
+            ),
             staticLocs = StaticLocs().apply {
                 add(ZoneLoc(KillerwattPlane.RIFT, LocShape.CENTREPIECE_STRAIGHT, 0, 3110, 3362, 2))
                 add(ZoneLoc(KillerwattPlane.PORTAL_HOME, LocShape.CENTREPIECE_STRAIGHT, 0, 2678, 5214, 2))
+                for ((x, z) in rocks) add(ZoneLoc(ROCK, LocShape.CENTREPIECE_STRAIGHT, 0, x, z, 2))
             },
             cycleMillis = millis,
         )
@@ -371,6 +384,37 @@ class HeadlessKillerwattPlaneTest {
     }
 
     @Test
+    fun `a killerwatt fighting from range shoots a player who has a line to it that it hasn't to them`(@TempDir dir: Path) {
+        // It never moves in a ranged fight, so a tile from which only the player's line is clear, past a rock, would be safe
+        // for good: it shoots when either line is clear, as the Revenant maledictus does (exploit review round 69, R69C-2).
+        val size = orb.size
+        var spot: Pair<Pair<Int, Int>, Pair<Int, Int>>? = null
+        search@ for (rx in ORB_X - 6..ORB_X + 6) for (rz in ORB_Z - 6..ORB_Z + 6) {
+            if (rx in ORB_X until ORB_X + size && rz in ORB_Z until ORB_Z + size) continue
+            val map = CollisionMap().apply { markLoaded(ORB_X shr 6, ORB_Z shr 6) }
+            LocCollision(map).addLoc(LocCollisionType(), rx, rz, 0, LocShape.CENTREPIECE_STRAIGHT, 0)
+            for (px in ORB_X - 10..ORB_X + 10) for (pz in ORB_Z - 10..ORB_Z + 10) {
+                if (px == rx && pz == rz) continue
+                if (LineOfSight.distance(ORB_X, ORB_Z, size, px, pz) !in 2..10) continue
+                val its = LineOfSight.clear(map, 0, ORB_X, ORB_Z, size, px, pz)
+                val theirs = LineOfSight.clear(map, 0, px, pz, 1, ORB_X, ORB_Z, size, size)
+                if (!its && theirs) {
+                    spot = (rx to rz) to (px to pz)
+                    break@search
+                }
+            }
+        }
+        val (rock, tile) = assertNotNull(spot, "a tile with a line only from the player")
+        server(dir, rocks = listOf(rock)).use { server ->
+            server.login("lou").use { client ->
+                val seen = fought(server, client, "lou", fromX = ORB_X - 5, toX = tile.first, toZ = tile.second, ticks = 8)
+                assertTrue(seen.all { it.fighting }, "its fight holds: $seen")
+                assertTrue(seen.map { it.nextAttack }.distinct().size >= 2, "it shoots them past the rock from $tile, rock on $rock: $seen")
+            }
+        }
+    }
+
+    @Test
     fun `a killerwatt taken on from range keeps shooting when the player comes beside it`(@TempDir dir: Path) {
         // As the Wiki's strategy has it: from range it shoots for the whole fight, Protect from Missiles' to block, and
         // doesn't come to melee (exploit review 67, R67B-2, is live).
@@ -406,6 +450,8 @@ class HeadlessKillerwattPlaneTest {
         const val ORB_X = 2660
         const val ORB_Z = 5214
         const val RANGED_SPEED = 2L
+        /** A rock for the line-of-sight test: an id no other loc here uses. */
+        const val ROCK = 40000
         const val FAR_X = ORB_X - 40
     }
 }
