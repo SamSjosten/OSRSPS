@@ -184,6 +184,8 @@ class Deaths(
      * ([osrsps.game.content.BountyHunter.payDeathFee]).
      */
     private val diedLosing: (Player) -> Unit = {},
+    /** Items never kept on a death that loses items, however few the player carries: Larran's keys. */
+    private val alwaysLost: Set<Int> = emptySet(),
     /**
      * Takes the player's loot keys out of their backpack and returns each key's loot ([osrsps.game.content.LootKeys.takeAll]):
      * keys are always lost on a death that loses items, to the killer on a PvP one and gone on any other.
@@ -390,7 +392,7 @@ class Deaths(
         var keep = player.deathKeptItems
         val lost = ArrayList<InvObj>()
         for (item in held) {
-            val kept = minOf(keep, item.obj.count)
+            val kept = if (item.obj.id in alwaysLost) 0 else minOf(keep, item.obj.count)
             keep -= kept
             val gone = item.obj.count - kept
             if (gone == 0) continue

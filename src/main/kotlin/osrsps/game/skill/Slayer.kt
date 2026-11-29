@@ -370,7 +370,10 @@ class Slayer(private val world: World, val data: SlayerData) {
         superiors.xpTenths(npc)?.let { superiorXp ->
             val player = online(killerKey) ?: return
             player.skills.addTenths(Skill.SLAYER, superiorXp)
-            if (onTask(player, npc) && countsHere(player)) countKill(player, world.jewelleryEffects.taskKills(player))
+            if (onTask(player, npc) && countsHere(player)) {
+                osrsps.game.content.LarransKeys.credited(world, player, npc, superior = true)
+                countKill(player, world.jewelleryEffects.taskKills(player))
+            }
             return
         }
         val xp = xpTenths(npc)
@@ -381,6 +384,8 @@ class Slayer(private val world: World, val data: SlayerData) {
             if (!onTask(player, npc) || !countsHere(player)) continue
             player.skills.addTenths(Skill.SLAYER, if (shared) xp / 2 else xp)
             superiors.rolled(player, npc)
+            // Before the count, so the last kill of a Krystilia task still rolls a Larran's key.
+            osrsps.game.content.LarransKeys.credited(world, player, npc, superior = false)
             countKill(player, world.jewelleryEffects.taskKills(player))
         }
     }
