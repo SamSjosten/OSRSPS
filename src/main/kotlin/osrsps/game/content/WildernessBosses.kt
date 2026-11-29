@@ -230,6 +230,8 @@ class WildernessBosses(private val world: World) {
         // A custom loot gets everyone's damage: the maledictus's food drops under each who dealt any, wherever they are.
         val dealt = damage.remove(npc)?.damage.orEmpty()
         boss.customLoot?.let {
+            // Its own table rolls its looting bag already (the maledictus's): no second roll after (exploit review R72B-2).
+            handled = null
             it(npc, dealt)
             return true
         }
