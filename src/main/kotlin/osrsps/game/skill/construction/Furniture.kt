@@ -94,6 +94,7 @@ object FurnitureBuilds {
     private const val RIGHT = "right"
     private const val FEATURE = "feature"
     private const val MAT = "mat"
+    private const val THRONE = "throne"
     private const val STAIRS = "stairs"
     private const val TOP = "top"
 
@@ -195,6 +196,16 @@ object FurnitureBuilds {
         // spaces, RoomType.base), by its menu's places: the pet house, an empty place, the habitat (outdoors only: its
         // feature, and its ground's middles, sides and corners all round, as a rug), the scratching post, the arena (its
         // ring and the mat in it), the pet list and the pet feeder.
+        // poh_throne_room_1 to _7: the throne room's (step CON10d), its menu's places. The floor space is the basic wood
+        // style's (_3_rimmington), the only style houses have here; its benches are the dining room's rows, built as the
+        // throne room's own benches.
+        15426 to Hotspot(RoomType.THRONE_ROOM, 0),
+        15427 to Hotspot(RoomType.THRONE_ROOM, 1),
+        15434 to Hotspot(RoomType.THRONE_ROOM, 2),
+        15435 to Hotspot(RoomType.THRONE_ROOM, 3),
+        15436 to Hotspot(RoomType.THRONE_ROOM, 4, THRONE),
+        15437 to Hotspot(RoomType.THRONE_ROOM, 5, THRONE),
+        15438 to Hotspot(RoomType.THRONE_ROOM, 6),
         26296 to Hotspot(RoomType.MENAGERIE_OUTDOORS, 0),
         26839 to Hotspot(RoomType.MENAGERIE_OUTDOORS, 2),
         26833 to Hotspot(RoomType.MENAGERIE_OUTDOORS, 2, FEATURE),
@@ -478,9 +489,10 @@ object FurnitureBuilds {
         5581 to Build(13301, 240),
         5582 to Build(13302, 240),
         5583 to Build(13303, 360),
-        5584 to Build(13304, 360),
-        5585 to Build(13305, 560),
-        5586 to Build(13306, 1760),
+        // In the throne room, its own (poh_throneroom_bench_1 to 3, step CON10d; the Throne room page: the same rows).
+        5584 to Build(13304, 360, mapOf(THRONE to 13694)),
+        5585 to Build(13305, 560, mapOf(THRONE to 13695)),
+        5586 to Build(13306, 1760, mapOf(THRONE to 13696)),
         // Rope bell-pull, bell-pull, posh bell-pull (poh_bellpull_1 to 3).
         5590 to Build(13307, 64),
         5591 to Build(13308, 120),
@@ -592,6 +604,30 @@ object FurnitureBuilds {
         5988 to Build(29272, 840, mapOf(RIGHT to 29273)),
         5989 to Build(29274, 3_000, mapOf(RIGHT to 29275)),
         5990 to Build(29276, 2_331, mapOf(RIGHT to 29277)),
+        // The throne room (step CON10d; the Throne room page's XP and each piece's page's loc id). Oak to demonic thrones
+        // (poh_throne_1 to 7), on both throne spaces (the page). The skeleton throne's page gives 7,003.5 XP, the room's
+        // 7,003; a Build holds whole XP.
+        5808 to Build(13665, 800),
+        5809 to Build(13666, 1_450),
+        5810 to Build(13667, 2_200),
+        5811 to Build(13668, 2_600),
+        5812 to Build(13669, 7_003),
+        5813 to Build(13670, 15_000),
+        5814 to Build(13671, 25_000),
+        // The floor decoration (the basic wood style's, poh_floordecor_rimmington) and the steel cage on each floor tile.
+        // Left out until the oubliette (step CON10e) gives them somewhere to drop players: the trapdoor (built as the floor
+        // decoration, so no loc of its own to tell it by) and the lesser and greater magic cages (one 2 by 2 loc over the
+        // four floor spaces, which share one hotspot type).
+        5815 to Build(13689, 700),
+        5816 to Build(13681, 1_100),
+        // Oak, teak and mahogany levers (poh_lever_oak_4, _teak_4, _mag_4) and trapdoors (poh_trapdoor_oak_7 to _mag_7).
+        // Pull, Challenge-mode, Open and Go-down need the dungeon below (step CON10e).
+        5824 to Build(13674, 300),
+        5825 to Build(13672, 450),
+        5826 to Build(13673, 700),
+        5827 to Build(13675, 300),
+        5828 to Build(13676, 450),
+        5829 to Build(13677, 700),
         // The menagerie (step CON10c; the Menagerie page's XP, the cache's names for the locs). The pet feeder works
         // (Houses.feederFor); left out: storing pets in the pet house (View: only cats follow players here yet), the pet
         // list's Read, pets fighting in the arena, cats at the scratching post, and the cactus's Touch. Pet houses, oak to
@@ -874,6 +910,13 @@ object FurnitureBuilds {
         (RoomType.SUPERIOR_GARDEN to 4) to listOf(5985, 5910, 5986),
         (RoomType.SUPERIOR_GARDEN to 5) to 5987..5990,
         (RoomType.SUPERIOR_GARDEN to 6) to 5987..5990,
+        (RoomType.THRONE_ROOM to 0) to 5808..5814,
+        (RoomType.THRONE_ROOM to 1) to listOf(5815, 5816),
+        (RoomType.THRONE_ROOM to 2) to listOf(5587, 5588, 5589, 5820, 5821, 5822, 6027),
+        (RoomType.THRONE_ROOM to 3) to 5824..5826,
+        (RoomType.THRONE_ROOM to 4) to 5584..5586,
+        (RoomType.THRONE_ROOM to 5) to 5584..5586,
+        (RoomType.THRONE_ROOM to 6) to 5827..5829,
         (RoomType.MENAGERIE_OUTDOORS to 0) to 5949..5954,
         (RoomType.MENAGERIE_OUTDOORS to 2) to 5965..5969,
         (RoomType.MENAGERIE_OUTDOORS to 3) to 5955..5957,
@@ -997,10 +1040,11 @@ object FurnitureBuilds {
         setOf(18778, 18780, 18766, 18767, 18768, 18769, 18770, 18772, 18774, 18784, 18786, 18788, 18790, 18792, 18794, 18804, 18806)
 
     /**
-     * The oak, teak and gilded wall decorations: each shows the player's family crest (poh_decor_oak_arrav and the
-     * rest), which Sir Renitee gives; until crests exist they can't be built ([ConstructionLines.FURNITURE_CREST]).
+     * The oak, teak and gilded wall decorations and the throne room's round, square and kite shields: each shows the
+     * player's family crest (poh_decor_oak_arrav, poh_round_shield_arrav and the rest), which Sir Renitee gives; until
+     * crests exist they can't be built ([ConstructionLines.FURNITURE_CREST]).
      */
-    val NEEDS_CREST: Set<Int> = setOf(5587, 5588, 5589)
+    val NEEDS_CREST: Set<Int> = setOf(5587, 5588, 5589, 5820, 5821, 5822, 5823)
 
     /**
      * The hotspot loc types at the same place in a [type] room as [hotspot] (itself included): built and removed

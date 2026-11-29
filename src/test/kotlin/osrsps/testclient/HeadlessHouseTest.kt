@@ -145,6 +145,10 @@ class HeadlessHouseTest {
         hotspot(FORMAL_CENTREPIECE, "Centrepiece space"), hotspot(HEDGE_END_SPACE, "Hedging"), hotspot(SMALL_FLOWER_SPACE, "Small plant"),
         built(GAZEBO, "Gazebo"), built(THORNY_HEDGE_END, "Thorny hedge"), built(SMALL_SUNFLOWER, "Sunflower"),
         hotspot(POOL_SPACE, "Pool space", 2), hotspot(THEME_FEATURE_SPACE, "Theme space", 2),
+        hotspot(THRONE_SPACE, "Throne space"), hotspot(THRONE_SEATING_SPACE, "Seating space"), hotspot(THRONE_FLOOR_SPACE, "Floor space"),
+        LocType(OAK_THRONE, "Throne", ops = listOf("Sit-on", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(THRONE_TEAK_BENCH, "Teak bench", ops = listOf("Sit-on", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        built(FLOOR_DECORATION, "Floor decoration"),
         hotspot(PET_HOUSE_SPACE, "Pet house space"), hotspot(HABITAT_FEATURE_SPACE, "Habitat space"), hotspot(HABITAT_MIDDLE_SPACE, "Habitat space"),
         hotspot(HABITAT_SIDE_SPACE, "Habitat space"), hotspot(HABITAT_CORNER_SPACE, "Habitat space"), hotspot(FurnitureBuilds.PET_FEEDER_SPACE, "Pet feeder space"),
         hotspot(ARENA_SPACE, "Arena space"), hotspot(SCRATCHING_POST_SPACE, "Scratching post space"), hotspot(PET_LIST_SPACE, "Pet list space"),
@@ -338,6 +342,7 @@ class HeadlessHouseTest {
         val superior = RoomType.SUPERIOR_GARDEN
         val menagerie = RoomType.MENAGERIE_OUTDOORS
         val indoors = RoomType.MENAGERIE_INDOORS
+        val throneRoom = RoomType.THRONE_ROOM
         val chapel = RoomType.CHAPEL
         val bedroom = RoomType.BEDROOM
         val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, NpcType(osrsps.game.content.SpiritTrees.SMALL_HEAD, "Spirit tree"), rick, kitten, demonButler, cook, *spheres.toTypedArray())
@@ -414,6 +419,11 @@ class HeadlessHouseTest {
                 add(ZoneLoc(THEME_OUTER_SPACE, LocShape.GROUND_DECOR, 2, superior.templateX, superior.templateZ, 0))
                 add(ZoneLoc(THEME_EDGE_SPACE, LocShape.GROUND_DECOR, 3, superior.templateX, superior.templateZ + 2, 0))
                 add(ZoneLoc(THEME_PATH_CORNER_SPACE, LocShape.GROUND_DECOR, 0, superior.templateX + 1, superior.templateZ + 1, 0))
+                // A throne room's two throne spaces, a seating space and a floor space, where the cache has them.
+                add(ZoneLoc(THRONE_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, throneRoom.templateX + 3, throneRoom.templateZ + 6, 0))
+                add(ZoneLoc(THRONE_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, throneRoom.templateX + 4, throneRoom.templateZ + 6, 0))
+                add(ZoneLoc(THRONE_SEATING_SPACE, LocShape.CENTREPIECE_STRAIGHT, 3, throneRoom.templateX, throneRoom.templateZ, 0))
+                add(ZoneLoc(THRONE_FLOOR_SPACE, LocShape.GROUND_DECOR, 3, throneRoom.templateX + 3, throneRoom.templateZ + 3, 0))
                 // An outdoor menagerie's pet house, habitat (its feature, a middle, a side and a corner) and feeder spaces.
                 add(ZoneLoc(PET_HOUSE_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, menagerie.templateX + 4, menagerie.templateZ + 4, 0))
                 add(ZoneLoc(HABITAT_FEATURE_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, menagerie.templateX + 4, menagerie.templateZ + 1, 0))
@@ -484,6 +494,7 @@ class HeadlessHouseTest {
                     RoomType.BEDROOM.id to listOf(beds),
                     RoomType.FORMAL_GARDEN.id to listOf(gazebos, emptyList(), hedges, emptyList(), emptyList(), sunflowers),
                     RoomType.SUPERIOR_GARDEN.id to listOf(emptyList(), emptyList(), pools, themes),
+                    RoomType.THRONE_ROOM.id to listOf(thrones, floors, emptyList(), emptyList(), throneBenches),
                     RoomType.MENAGERIE_OUTDOORS.id to listOf(petHouses, emptyList(), habitats, scratchingPosts, arenas, petLists, feeders),
                 ),
             ),
@@ -549,6 +560,11 @@ class HeadlessHouseTest {
         FurnitureOption(5977, "Restoration pool", 20639, listOf(OAK_PLANK to 2), level = 65),
         FurnitureOption(5978, "Revitalisation pool", 20640, listOf(TEAK_PLANK to 2), level = 70, upgradeFrom = 1),
     )
+    /** The throne room's oak throne, floor decoration and carved teak bench (the dining room's row; materials made up). */
+    private val thrones = listOf(FurnitureOption(5808, "Oak throne", 8357, listOf(OAK_PLANK to 1), level = 60))
+    private val floors = listOf(FurnitureOption(5815, "Floor decoration", 8370, listOf(MAHOGANY_PLANK to 1), level = 61))
+    private val throneBenches = listOf(FurnitureOption(5584, "Carved teak bench", 8112, listOf(TEAK_PLANK to 1), level = 44))
+
     /** The menagerie's first two pet houses (each an upgrade, as the cache has them), grassland habitat and oak feeder (materials made up). */
     private val petHouses = listOf(
         FurnitureOption(5949, "Oak house", 12704, listOf(OAK_PLANK to 1), level = 37, upgradeFrom = 1),
@@ -2644,6 +2660,48 @@ class HeadlessHouseTest {
     }
 
 
+
+    @Test
+    fun `a throne room's throne goes on both throne spaces, its bench is its own, and its floor takes the floor decoration`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("rhea").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("rhea")!!
+                val tx = House.STARTER_X + 1
+                val tz = House.STARTER_Z
+                server.onTick { player.house!!.rooms += HouseRoom(RoomType.THRONE_ROOM, tx, tz) }
+                client.command("setlevel construction 61")
+                for ((obj, count) in listOf(OAK_PLANK to 1, TEAK_PLANK to 1, MAHOGANY_PLANK to 1, HAMMER to 1, SAW to 1)) client.command("item $obj $count")
+                client.await("the materials") { if (client.count(MAHOGANY_PLANK) == 1 && client.count(SAW) == 1) Unit else null }
+                val xp = client.await("level 61") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.level == 61 } }.xp
+                val at = client.goIn(House.BUILD_MODE)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val rx = instance.baseX + (tx shl 3)
+                val rz = instance.baseZ + (tz shl 3)
+                fun build(loc: Int, x: Int, z: Int) {
+                    client.locOp(loc, x, z, House.BUILD)
+                    client.await("the creation menu on $loc") { if (Furniture.MENU in client.openInterfaces()) Unit else null }
+                    client.resumePause(Furniture.MENU, Furniture.MENU_CONTENTS, 1)
+                }
+
+                build(THRONE_SPACE, rx + 3, rz + 6)
+                client.await("both thrones") { if (client.shown(OAK_THRONE, rx + 3, rz + 6) && client.shown(OAK_THRONE, rx + 4, rz + 6)) Unit else null }
+                build(THRONE_SEATING_SPACE, rx, rz)
+                client.await("the throne room's bench") { if (client.shown(THRONE_TEAK_BENCH, rx, rz)) Unit else null }
+                build(THRONE_FLOOR_SPACE, rx + 3, rz + 3)
+                client.await("the floor decoration") { if (client.shown(FLOOR_DECORATION, rx + 3, rz + 3)) Unit else null }
+                client.await("all the XP") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.xp == xp + 800 + 360 + 700 } }
+                val room = player.house!!.rooms.first { it.type == RoomType.THRONE_ROOM }
+                assertEquals(mapOf(THRONE_SPACE to OAK_THRONE, THRONE_SEATING_SPACE to THRONE_TEAK_BENCH, THRONE_FLOOR_SPACE to FLOOR_DECORATION), room.built.toMap())
+                assertEquals(5584, FurnitureBuilds.builtRow(room.built, THRONE_SEATING_SPACE, RoomType.THRONE_ROOM))
+                val saves = osrsps.game.skill.construction.HouseSaves
+                assertEquals(room.built.toMap(), saves.fromJson(saves.toJson(player.house!!)).rooms.first { it.type == RoomType.THRONE_ROOM }.built.toMap())
+            }
+        }
+    }
+
+
     @Test
     fun `a menagerie's pet house is built and upgraded, its habitat covers the ground all round with a stump, and its feeder counts for the house`(@TempDir dir: Path) {
         server(dir).use { server ->
@@ -3877,6 +3935,12 @@ class HeadlessHouseTest {
         const val FORMAL_CENTREPIECE = 15368
         const val POOL_SPACE = 29122
         const val PET_HOUSE_SPACE = 26296
+        const val THRONE_SPACE = 15426
+        const val THRONE_SEATING_SPACE = 15436
+        const val THRONE_FLOOR_SPACE = 15427
+        const val OAK_THRONE = 13665
+        const val THRONE_TEAK_BENCH = 13694
+        const val FLOOR_DECORATION = 13689
         const val HABITAT_FEATURE_SPACE = 26833
         const val HABITAT_MIDDLE_SPACE = 26839
         const val HABITAT_SIDE_SPACE = 26845
