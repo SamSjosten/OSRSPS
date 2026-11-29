@@ -245,6 +245,8 @@ class Player(
 
     /** The costume room's storage, item to count: one store across the room's pieces (step CON7e). */
     val costumes = LinkedHashMap<Int, Int>()
+    /** What each of the five loot keys holds, by key ([osrsps.game.content.LootKeys]): key i's loot is in inv i. Saved. */
+    val lootKeys = List(osrsps.game.content.LootKeys.MAX) { Inventory(osrsps.game.content.LootKeys.INV0 + it, osrsps.game.content.LootKeys.CAPACITY) }
 
     /** Whether the guide prices screen's item search is open, waiting on resume_p_objdialog. */
     var priceCheckSearching = false

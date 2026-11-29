@@ -119,6 +119,8 @@ class PlayerSave(
     val costumes: Map<Int, Int> = emptyMap(),
     /** How the player looks ([Player.look]); in the header, as ::reset doesn't change it. */
     val look: PlayerLook = PlayerLook.DEFAULT,
+    /** What each loot key holds, by key and slot ([osrsps.game.content.LootKeys]); keys holding nothing are left out. */
+    val lootKeys: Map<Int, Map<Int, InvObj>> = emptyMap(),
 ) {
     class BoostSegments(val combat: Int, val other: Int)
 
@@ -177,6 +179,7 @@ class PlayerSave(
         player.archiveChest.clear()
         player.collectionLog.clear()
         player.costumes.clear()
+        for (key in player.lootKeys) key.clear()
         player.charges.clear()
         player.sessionCharges.clear()
         player.ge.clear()
@@ -230,6 +233,7 @@ class PlayerSave(
         for ((slot, obj) in archiveChest) player.archiveChest[slot] = obj
         player.collectionLog.putAll(collectionLog)
         player.costumes.putAll(costumes)
+        for ((key, objs) in lootKeys) for ((slot, obj) in objs) player.lootKeys[key][slot] = obj
         // Pick timers older saves kept, now in Player.sessionCharges, are left behind.
         for ((name, count) in charges) if (name !in NO_LONGER_SAVED) player.charges[name] = count
         for ((slot, offer) in geOffers) player.ge[slot] = offer
@@ -338,6 +342,7 @@ class PlayerSave(
         if (archiveChest.isNotEmpty()) putJsonArray("archiveChest") { putObjs(archiveChest) }
         if (collectionLog.isNotEmpty()) putJsonObject("collectionLog") { for ((item, count) in collectionLog) put(item.toString(), count) }
         if (costumes.isNotEmpty()) putJsonObject("costumes") { for ((item, count) in costumes) put(item.toString(), count) }
+        if (lootKeys.isNotEmpty()) putJsonObject("lootKeys") { for ((key, objs) in lootKeys.toSortedMap()) putJsonArray(key.toString()) { putObjs(objs) } }
         if (charges.isNotEmpty()) putJsonObject("charges") { for ((name, count) in charges) put(name, count) }
         if (!farming.isUntouched) put("farming", FarmingSaves.toJson(farming))
         house?.let { put("house", HouseSaves.toJson(it)) }
@@ -457,6 +462,7 @@ class PlayerSave(
                 geSellLimits = player.ge.sellLimits.values.toList(),
                 customVars = customVars,
                 archiveChest = player.archiveChest.contents().toMap(),
+                lootKeys = player.lootKeys.withIndex().filter { !it.value.isEmpty() }.associate { (key, inv) -> key to inv.contents().toMap() },
                 farming = FarmingState().apply { replaceWith(player.farming) },
                 house = player.house?.copy(),
                 trails = player.trails.copy(),
@@ -547,6 +553,7 @@ class PlayerSave(
                     geSellLimits = state.geSellLimits,
                     customVars = state.customVars,
                     archiveChest = state.archiveChest,
+                    lootKeys = state.lootKeys,
                     farming = state.farming,
                     house = state.house,
                     trails = state.trails,
@@ -645,6 +652,11 @@ class PlayerSave(
                 customVars = customVars,
                 // Optional: saves from before the Archive's loot, and saves with none waiting, have none.
                 archiveChest = root.objs("archiveChest", "Archive chest", osrsps.game.raid.ArchiveChestWindow.SLOTS),
+                // Optional: saves from before loot keys, and saves of players holding none, have none.
+                lootKeys = root["lootKeys"]?.jsonObject.orEmpty().entries.associate { (name, _) ->
+                    val key = name.toIntOrNull()?.takeIf { it in 0 until osrsps.game.content.LootKeys.MAX } ?: throw IllegalArgumentException("No loot key '$name'")
+                    key to root.getValue("lootKeys").jsonObject.objs(name, "Loot key $key", osrsps.game.content.LootKeys.CAPACITY)
+                },
                 // Optional: saves from before Farming, and saves of players who never farmed, have none.
                 farming = root["farming"]?.jsonObject?.let(FarmingSaves::fromJson) ?: FarmingState(),
                 // Optional: saves from before Construction, and saves of players without a house, have none.
