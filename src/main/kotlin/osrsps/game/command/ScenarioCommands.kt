@@ -147,7 +147,9 @@ private fun start(world: World, player: Player, scenario: Scenario) {
     player.lootKeysTaken.clear()
     // The looting bag too, for the same reason: it is in the snapshot.
     player.lootingBag.clear()
-    player.bounty.clear()
+    // Only the target goes: Bounty Hunter's timers, skips and repeat-victim window run on through the scenario and its
+    // ::reset, so the Leagues Tutor's Put me back can't wipe them as a relog no longer does (exploit review R72C-1).
+    player.bounty.target = null
     // The lobby's Loot Wheelbarrow reads its varbit, which goes with the chest (Codex review on #783).
     world.archiveChestWindow.showClaimable(player)
     // Nor a grave from an earlier scenario whose script died before its ::reset: the scenario's death would merge into it.

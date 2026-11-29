@@ -302,10 +302,11 @@ class Deaths(
         val carried = if (keep) emptyList() else sorted + over
         val lost = carried.filterNot { it.id in destroyedOnDeath }
         player.deathKeptItems = KEPT_ITEMS
-        val charges = lostCharges(player, lost)
         val killer = player.deathKiller.takeIf { !keep }
         // A looting bag goes with any death that loses items, and what it held with it: to the killer, or the grave.
         val bagged = if (carried.any { it.id in destroyedOnDeath }) emptyBag(player, killer != null) else emptyList()
+        // A blowpipe or staff lost in the bag takes its charges with it too (exploit review R72B-1).
+        val charges = lostCharges(player, lost + bagged)
         player.deathKiller = null
         player.pvpDamage.clear()
         val forKiller = ArrayList<InvObj>()

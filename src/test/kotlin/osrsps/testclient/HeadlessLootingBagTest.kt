@@ -31,6 +31,8 @@ class HeadlessLootingBagTest {
     private val rune = ObjType(554, "Fire rune", stackable = true, tradeable = true)
     private val lobster = ObjType(379, "Lobster", cost = 150, tradeable = true)
     private val book = ObjType(757, "Book")
+    private val darts = ObjType(811, "Adamant dart", stackable = true, tradeable = true)
+    private val blowpipe = ObjType(osrsps.game.combat.Blowpipe.EMPTY, "Toxic blowpipe (empty)", tradeable = true)
 
     // A stand-in Wilderness boss with group loot, combat 60: a bag 1 in 3 for its top damage dealer.
     private val boss = NpcType(BOSS, "Ice giant", ops = listOf(null, "Attack", null, null, null), combatLevel = 60, internalName = "icegiant", stats = osrsps.game.NpcStats(hitpoints = 100))
@@ -41,7 +43,7 @@ class HeadlessLootingBagTest {
             for (sz in (3456 shr 6)..(3967 shr 6)) markLoaded(3090 shr 6, sz)
         }
         World(
-            crcs, map, objTypes = ObjTypes.of(bag, open, rune, lobster, book), npcTypes = NpcTypes.of(grave, boss),
+            crcs, map, objTypes = ObjTypes.of(bag, open, rune, lobster, book, blowpipe, darts), npcTypes = NpcTypes.of(grave, boss),
             foodList = mapOf(lobster.id to Food(lobster.id, "Lobster", 12)), cycleMillis = millis,
             npcCombat = osrsps.game.combat.NpcCombat.load(NpcTypes.of(grave, boss), osrsps.game.SeqNames.NONE),
         ).also { it.wildernessBosses.register(osrsps.game.content.WildernessBoss("test boss", setOf(BOSS), KILL_COUNT_VARP, group = true)) }
@@ -212,11 +214,17 @@ class HeadlessLootingBagTest {
                 val cal = world.playerNamed("cal")!!
                 cal.lootingBag.add(rune, 50)
                 cal.lootingBag.add(lobster, 1)
+                // A blowpipe in the bag takes its darts with it (exploit review R72B-1).
+                cal.lootingBag.add(blowpipe, 1)
+                cal.charges[osrsps.game.combat.Blowpipe.DART_TYPE] = 811
+                cal.charges[osrsps.game.combat.Blowpipe.DARTS] = 100
                 client.commandReply("hit 99 me") { it.startsWith("Hit yourself") }
                 client.await("the grave") { world.deaths.graveOf(cal) }
                 client.await("respawned") { Unit.takeIf { !cal.dead } }
                 val held = world.deaths.graveOf(cal)!!.items.contents().map { it.second }
                 assertTrue(InvObj(554, 50) in held, "$held")
+                assertTrue(InvObj(811, 100) in held, "the bagged blowpipe's darts: $held")
+                assertEquals(0, cal.charges[osrsps.game.combat.Blowpipe.DARTS], "not kept")
                 // Food, potions and phoenix necklaces are deleted in a Wilderness death (R65X-1), from the bag too.
                 assertTrue(held.none { it.id == 379 }, "$held")
                 assertTrue(held.none { it.id in LootingBag.BAGS }, "the bag itself is gone")
