@@ -490,6 +490,9 @@ class Player(
     /** How many items a death keeps, decided as the player falls; see [osrsps.game.combat.Deaths]. */
     var deathKeptItems: Int = osrsps.game.combat.Deaths.KEPT_ITEMS
 
+    /** Whether the player was skulled as they fell, for a fee charged at the respawn ([osrsps.game.content.BountyHunter.deathFee]). */
+    var deathSkulled: Boolean = false
+
     /**
      * Who killed them, by [saveKey], when their death is a PvP one ([osrsps.game.combat.PvpCombat.killerOf]): their lost
      * items drop for the killer ([osrsps.game.combat.Deaths]). Null for any other death. Not saved.

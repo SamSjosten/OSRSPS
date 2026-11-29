@@ -180,6 +180,11 @@ class Deaths(
     /** Whether an item is a supply lost for good in a Wilderness death with no player killer: food, a potion dose, a phoenix necklace. */
     private val supply: (Int) -> Boolean = { false },
     /**
+     * Any death that loses items, before the skull goes, where the player fell: Bounty Hunter's coffer fee
+     * ([osrsps.game.content.BountyHunter.payDeathFee]).
+     */
+    private val diedLosing: (Player) -> Unit = {},
+    /**
      * Takes the player's loot keys out of their backpack and returns each key's loot ([osrsps.game.content.LootKeys.takeAll]):
      * keys are always lost on a death that loses items, to the killer on a PvP one and gone on any other.
      */
@@ -221,6 +226,8 @@ class Deaths(
         // Protect Item counts if it is on as they fall; the prayers then go off (guessed: as they fall, not at the respawn).
         // A skull keeps none of the three (OSRS Wiki, Items Kept on Death); the skull then goes (guessed).
         player.deathKeptItems = (if (player.skullTicks > 0) 0 else KEPT_ITEMS) + if (protectItem(player)) 1 else 0
+        // The skull can run out while the player lies there, so a fee charged at the respawn reads this (Codex review on #1096).
+        player.deathSkulled = player.skullTicks > 0
         // The skull and the hit-back rights go at the respawn, and only with a death that loses items (respawn).
         player.deathKiller = if (pvpDeath(player)) killerOf(player) else null
         prayersOff(player)
@@ -268,6 +275,7 @@ class Deaths(
         takePlaceItems(player)
         if (place?.safe != true) loseHardcore(player)
         val keep = place?.keepItems == true || place?.safe == true
+        if (!keep) diedLosing(player)
         if (!keep) {
             // A skull goes with a death that loses items (guessed), and with it the hit-back rights it gave those
             // attacked first (Skulls); a raid death that keeps everything keeps both (exploit review round 36, R36A-3).

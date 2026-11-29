@@ -80,6 +80,7 @@ class HeadlessPvpRangedMagicTest {
     private fun server(dir: Path) = TestServer(dir) { crcs, millis ->
         val map = CollisionMap().apply {
             for (sz in (3456 shr 6)..(3967 shr 6)) markLoaded(3090 shr 6, sz)
+            for (sx in (3328 shr 6)..(3519 shr 6)) for (sz in (3968 shr 6)..(4159 shr 6)) markLoaded(sx, sz)
         }
         val objs = arrayOfNulls<ObjType>(Blowpipe.LOADED + 1)
         for (type in runes + listOf(shortbow, longbow, arrows, fireStrike, barrage, blowpipe, darts)) objs[type.id] = type
@@ -223,6 +224,42 @@ class HeadlessPvpRangedMagicTest {
     }
 
     @Test
+    fun `Ice Barrage still hits in Bounty Hunter's arena but holds nobody there`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("wes").use { a ->
+                server.login("xia").use { b ->
+                    a.await("the login rebuild") { a.position }
+                    b.await("the login rebuild") { b.position }
+                    // Equal combat levels, so the crater's level lets them fight.
+                    for (c in listOf(a, b)) {
+                        c.commandReply("setlevel magic 94") { true }
+                        c.commandReply("setlevel hitpoints 99") { true }
+                    }
+                    a.commandReply("spellbook ancient") { it == "Your spellbook is ancient now." }
+                    a.give(WATER, 6)
+                    a.give(BLOOD, 2)
+                    a.give(DEATH, 4)
+                    a.commandReply("sure") { it.startsWith("Your attacks") }
+                    b.command("varp 172 1")
+                    a.tele(3415, ARENA_Z)
+                    b.tele(3420, ARENA_Z)
+                    val xia = server.world.playerNamed("xia")!!
+                    assertTrue(osrsps.game.content.BountyHunter.inArena(xia))
+                    a.await("Attack given") { Unit.takeIf { a.playerOps()[PlayerOps.ATTACK] == PlayerOps.ATTACK_TEXT } }
+                    a.await("the target in view") { a.otherPlayers().takeIf { it.isNotEmpty() } }
+
+                    a.playerTarget(b.index, Spells.SPELLBOOK, ICE_BARRAGE)
+                    a.await("the runes used") { Unit.takeIf { a.carried(DEATH) == 0 } }
+                    b.awaitTicks(4)
+                    assertEquals(0, xia.freezeTicks, "not frozen in the arena")
+                    b.walk(3420, ARENA_Z + 3)
+                    b.await("walking off") { b.position?.takeIf { it.z > ARENA_Z } }
+                }
+            }
+        }
+    }
+
+    @Test
     fun `a freeze breaks when its caster logs out`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("yves").use { a ->
@@ -312,6 +349,7 @@ class HeadlessPvpRangedMagicTest {
     }
 
     private companion object {
+        const val ARENA_Z = 4092
         const val Z = 3800
         const val DRAGON_DART = 11230
         const val SHORTBOW = 841
