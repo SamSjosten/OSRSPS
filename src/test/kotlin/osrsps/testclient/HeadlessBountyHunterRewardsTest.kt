@@ -114,6 +114,12 @@ class HeadlessBountyHunterRewardsTest {
                     BountyHunterRewards.targetKill(world, max, ned, 3421, 4092, 0, skulled = true)
                     assertEquals(8, BountyHunterRewards.bestEmblem(max)!!.second, "no emblem for a repeat")
                     assertEquals(9, BountyHunterRewards.points(max), "no points for a repeat")
+
+                    // A kill past the window is dropped when the next is kept (Codex review on #1107).
+                    max.bounty.victims["old"] = world.tick - BountyHunterRewards.REPEAT_TICKS
+                    max.bounty.victims.remove("ned")
+                    BountyHunterRewards.targetKill(world, max, ned, 3421, 4092, 0, skulled = true)
+                    assertEquals(setOf("ned"), max.bounty.victims.keys, "the old kill dropped")
                 }
             }
         }

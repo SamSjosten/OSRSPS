@@ -75,6 +75,8 @@ object BountyHunterRewards {
     fun targetKill(world: World, killer: Player, victim: Player, x: Int, z: Int, level: Int, skulled: Boolean = killer.skullTicks > 0) {
         val last = killer.bounty.victims[victim.saveKey]
         if (last != null && world.tick - last < REPEAT_TICKS) return world.message(killer, BountyHunterRewardLines.REPEAT)
+        // Only the repeat window is kept: older kills are dropped, so the map stays small (Codex review on #1107).
+        killer.bounty.victims.values.removeIf { world.tick - it >= REPEAT_TICKS }
         killer.bounty.victims[victim.saveKey] = world.tick
         val penalised = killer.bounty.penaltyKillPending
         killer.bounty.penaltyKillPending = false
