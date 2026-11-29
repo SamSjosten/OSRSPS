@@ -530,8 +530,9 @@ class Houses(private val world: World) {
         val yard = House.yardSize(level)
         if (x !in 0 until yard || z !in 0 until yard) return world.message(player, ConstructionLines.ROOM_OUTSIDE)
         if (!supported(state, cell)) return world.message(player, ConstructionLines.ROOM_NO_SUPPORT)
-        if (state.rooms.size >= House.maxRooms(level)) return world.message(player, ConstructionLines.ROOM_LIMIT, "max" to House.maxRooms(level))
-        if (!fits(state, x, z, House.maxSize(level))) return world.message(player, ConstructionLines.ROOM_TOO_FAR, "size" to House.maxSize(level))
+        // With a menagerie built the pick may only move it (below), so the room count and size wait for the pick then.
+        val menagerieBuilt = state.rooms.any { it.type.base == RoomType.MENAGERIE_OUTDOORS }
+        if (!menagerieBuilt && !roomFits(player, state, null, x, z, level)) return
         world.interfaces.openModal(player, FrameSlot.MAINMODAL, House.ADD_ROOM)
         world.interfaces.setEvents(player, House.ADD_ROOM, House.ADD_ROOM_LIST, House.ADD_ROOM_SLOTS.first, House.ADD_ROOM_SLOTS.last, Chatbox.EVENT_PAUSE_BUTTON)
         val picked = context.pauseButton(House.ADD_ROOM, House.ADD_ROOM_LIST, House.ADD_ROOM_SLOTS)
@@ -551,6 +552,7 @@ class Houses(private val world: World) {
         if (swap != null && supports(state, swap)) return world.message(player, ConstructionLines.REMOVE_SUPPORTING)
         // GUESSED: not through the menagerie's own doorway, which would leave the moved room joined to nothing.
         if (swap != null && beyond(x, z, facing).let { (bx, bz) -> state.room(bx, bz, floor) } === swap) return world.message(player, ConstructionLines.ROOM_ONE_MENAGERIE)
+        if (menagerieBuilt && !roomFits(player, state, swap, x, z, level)) return
         val turns = (0..3).filter { facing in sides(type, it) }
         if (turns.isEmpty()) return world.message(player, ConstructionLines.ROOM_NO_DOOR)
         var turn = 0
@@ -618,9 +620,25 @@ class Houses(private val world: World) {
     private fun supported(state: HouseState, cell: Cell): Boolean = cell.floor != House.UPPER || state.room(cell.x, cell.z) != null
 
     /** Whether a room at cell [x], [z] keeps [state]'s house within [size] rooms across both ways. */
-    private fun fits(state: HouseState, x: Int, z: Int, size: Int): Boolean {
-        val xs = state.rooms.map { it.x } + x
-        val zs = state.rooms.map { it.z } + z
+    /**
+     * Whether a room at [x], [z] keeps the house within the room count and size for [level], told why not if not;
+     * [moved], a menagerie moving there, leaves its own place (Codex review on #1114).
+     */
+    private fun roomFits(player: Player, state: HouseState, moved: HouseRoom?, x: Int, z: Int, level: Int): Boolean {
+        if (moved == null && state.rooms.size >= House.maxRooms(level)) {
+            world.message(player, ConstructionLines.ROOM_LIMIT, "max" to House.maxRooms(level))
+            return false
+        }
+        if (!fits(state.rooms.filter { it !== moved }, x, z, House.maxSize(level))) {
+            world.message(player, ConstructionLines.ROOM_TOO_FAR, "size" to House.maxSize(level))
+            return false
+        }
+        return true
+    }
+
+    private fun fits(rooms: List<HouseRoom>, x: Int, z: Int, size: Int): Boolean {
+        val xs = rooms.map { it.x } + x
+        val zs = rooms.map { it.z } + z
         return xs.max() - xs.min() < size && zs.max() - zs.min() < size
     }
 
