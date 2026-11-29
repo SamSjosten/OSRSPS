@@ -881,7 +881,7 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         // Costume room storage is removed only when empty (the Costume room page).
         if (world.costumeRoom.holdsAny(player, loc.id)) return world.message(player, CostumeLines.NOT_EMPTY)
         // GUESSED: a prize chest holding coins stays too, so they aren't lost (CON6h).
-        if (world.prizeChest.holdsAny(player, loc.id)) return world.message(player, PrizeChestLines.NOT_EMPTY)
+        if (world.prizeChest.holdsAny(player, loc.id, room)) return world.message(player, PrizeChestLines.NOT_EMPTY)
         var pick = 0
         world.dialogues.start(context) {
             pick = choice(ConstructionLines.REMOVE_FURNITURE_YES, ConstructionLines.REMOVE_FURNITURE_NO, title = text(ConstructionLines.REMOVE_FURNITURE_TITLE))

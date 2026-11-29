@@ -1,6 +1,7 @@
 package osrsps.game.skill.construction
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import osrsps.game.GroundObjs
 import osrsps.game.Player
 import osrsps.game.World
 import osrsps.game.content.arriveDelay
@@ -57,16 +58,26 @@ class PrizeChest(private val world: World, private val houses: Houses) {
         return house to state
     }
 
+    /** The cell of the room [loc] stands in, in [house]. */
+    private fun cellOf(house: Houses.Open, loc: ZoneLoc) =
+        Houses.Cell((loc.x - house.instance.baseX) shr 3, (loc.z - house.instance.baseZ) shr 3, loc.level)
+
+    /** Whether the chest at [loc] is the one holding [state]'s coins: they are in one chest, never shared (Codex review on #1090). */
+    private fun holds(house: Houses.Open, state: HouseState, loc: ZoneLoc) = state.prizeCoins > 0 && state.prizeRoom == cellOf(house, loc)
+
     private fun deposit(player: Player, loc: ZoneLoc, slot: Int, obj: Int) {
         val (house, state) = houseOf(loc) ?: return
         if (house.owner != player.saveKey) return world.message(player, PrizeChestLines.OWNER_ONLY)
         if (obj != COINS) return world.message(player, PrizeChestLines.ONLY_COINS)
         val limit = LIMITS[loc.id] ?: return
+        // Another games room's chest holds the coins: this one counts as full.
+        if (state.prizeCoins > 0 && !holds(house, state, loc)) return world.message(player, PrizeChestLines.FULL, "limit" to limit)
         val held = player.inventory[slot]?.takeIf { it.id == COINS }?.count ?: return
         val coins = minOf(held, limit - state.prizeCoins)
         if (coins <= 0) return world.message(player, PrizeChestLines.FULL, "limit" to limit)
         player.inventory.remove(slot, coins)
         state.prizeCoins += coins
+        state.prizeRoom = cellOf(house, loc)
         world.message(player, PrizeChestLines.DEPOSITED, "coins" to coins, "total" to state.prizeCoins)
         logger.info { "${player.username} put $coins coins in their prize chest (${state.prizeCoins} held)" }
     }
@@ -77,7 +88,7 @@ class PrizeChest(private val world: World, private val houses: Houses) {
         val owner = house.owner == player.saveKey
         if (keySlot == null && !owner) return world.message(player, PrizeChestLines.NEED_KEY)
         val coins = state.prizeCoins
-        if (coins <= 0) return world.message(player, PrizeChestLines.EMPTY)
+        if (coins <= 0 || !holds(house, state, loc)) return world.message(player, PrizeChestLines.EMPTY)
         val type = world.objTypes[COINS] ?: return
         // The coins only go if they all fit, the key's slot counting as free: nothing is lost to a full pack or stack.
         val stack = player.inventory.count(COINS)
@@ -86,6 +97,7 @@ class PrizeChest(private val world: World, private val houses: Houses) {
         if (keySlot != null) player.inventory.remove(keySlot, 1)
         player.inventory.add(type, coins)
         state.prizeCoins = 0
+        state.prizeRoom = null
         world.locs.replace(loc, loc.id - 1, revertAfter = OPEN_TICKS)
         world.message(player, if (keySlot != null) PrizeChestLines.PRIZE else PrizeChestLines.WITHDRAWN, "coins" to coins)
         logger.info { "${player.username} took $coins coins from ${house.owner}'s prize chest${if (keySlot != null) " with a prize key" else ""}" }
@@ -95,14 +107,25 @@ class PrizeChest(private val world: World, private val houses: Houses) {
     fun won(winner: Player, x: Int, z: Int) {
         val house = houses.houseAt(x, z) ?: return
         val state = world.onlinePlayers.firstOrNull { it.saveKey == house.owner }?.house ?: return
-        if (state.prizeCoins <= 0 || state.rooms.none { room -> room.built.values.any { it in LIMITS } }) return
+        val room = state.prizeRoom?.let { state.room(it.x, it.z, it.floor) }
+        if (state.prizeCoins <= 0 || room == null || room.built.values.none { it in LIMITS }) return
         if (winner.inventory.count(KEY) > 0) return
         val key = world.objTypes[KEY] ?: return
-        if (winner.inventory.add(key, 1) > 0) world.message(winner, PrizeChestLines.KEY)
+        // A full pack: the key goes on the ground at their feet, theirs alone, so the prize isn't lost (Codex review on #1090).
+        if (winner.inventory.add(key, 1) <= 0) {
+            world.groundObjs.addPrivate(key, 1, winner.x, winner.z, winner.level, winner.saveKey, GroundObjs.DROP_PRIVATE_TICKS, GroundObjs.DROP_DESPAWN_TICKS)
+        }
+        world.message(winner, PrizeChestLines.KEY)
     }
 
-    /** Whether [owner]'s chest [loc] holds coins: such a chest can't be removed. */
-    fun holdsAny(owner: Player, loc: Int): Boolean = loc in LIMITS && (owner.house?.prizeCoins ?: 0) > 0
+    /** Whether [owner]'s chest [loc] in [room] holds coins: such a chest, and its room, can't be removed. */
+    fun holdsAny(owner: Player, loc: Int, room: HouseRoom): Boolean = loc in LIMITS && holdsRoom(owner, room)
+
+    /** Whether [room] of [owner]'s house holds their prize chest's coins. */
+    fun holdsRoom(owner: Player, room: HouseRoom): Boolean {
+        val state = owner.house ?: return false
+        return state.prizeCoins > 0 && state.prizeRoom == Houses.Cell(room.x, room.z, room.floor)
+    }
 
     companion object {
         /** The closed chests (poh_prize_chest_oak_closed, _teak_closed, _mag_closed) and the coins each holds (the Prize chest space page). */

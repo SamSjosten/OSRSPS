@@ -1489,6 +1489,22 @@ class HeadlessHouseTest {
                 client.locOp(OAK_PRIZE_CHEST, at.x + 1, at.z, PrizeChest.OPEN)
                 client.await("withdrawn") { client.messages().firstOrNull { it.text == "[construction_prize_chest.withdrawn coins=20000]" } }
                 assertEquals(before + 1, client.count(EstateAgent.COINS))
+
+                // The coins are this chest's: kept with its room, which can't go while they're in it, and saved with it
+                // (Codex review on #1090).
+                client.await("shut after the withdrawal") { if (server.onTick { server.world.locs.exists(chest) }) Unit else null }
+                client.locTarget(OAK_PRIZE_CHEST, at.x + 1, at.z, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(EstateAgent.COINS), EstateAgent.COINS)
+                client.await("in again") { if (server.onTick { wren.house!!.prizeCoins } == 20_000) Unit else null }
+                val room = server.onTick { wren.house!!.room(House.STARTER_X, House.STARTER_Z)!! }
+                assertTrue(server.onTick { server.world.prizeChest.holdsRoom(wren, room) })
+                assertEquals(osrsps.game.skill.construction.Houses.Cell(House.STARTER_X, House.STARTER_Z, House.GROUND), server.onTick { osrsps.game.skill.construction.HouseSaves.fromJson(osrsps.game.skill.construction.HouseSaves.toJson(wren.house!!)).prizeRoom })
+
+                // A winner with a full pack: the key goes down at their feet, theirs alone (Codex review on #1090).
+                server.onTick { repeat(28) { wren.inventory.add(server.world.objTypes[OAK_PLANK]!!, 1) } }
+                client.await("a full pack") { if (server.onTick { wren.inventory.contents().size } == 28) Unit else null }
+                server.onTick { server.world.prizeChest.won(wren, at.x, at.z) }
+                client.await("the key on the ground") { client.messages().firstOrNull { it.text == "[construction_prize_chest.key]" } }
+                assertTrue(server.onTick { server.world.zones.objsAt(wren.x, wren.z, wren.level).any { it.id == PrizeChest.KEY && it.owner == wren.saveKey } })
             }
         }
     }
