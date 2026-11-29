@@ -27,7 +27,8 @@ object WildernessObeliskLines : Lines("obelisk", "Wilderness Obelisk") {
  * `human_teleport_other_impact` (1816) animation with `teleport_other_impact` (342) on each player [GLOW_TICKS] before
  * they go (the names fit; the timing doesn't come from a recording), Activate on a lit obelisk doing nothing more, and
  * each player keeping their place in the 3x3 at the far end. Not built: Teleport to Destination and Set Destination
- * (the hard Wilderness Diary), and the player-owned house's obelisk.
+ * (the hard Wilderness Diary). The player-owned house's
+ * obelisk is [osrsps.game.skill.construction.SuperiorGarden].
  */
 class WildernessObelisks(private val world: World) {
     /** One obelisk: its stones' type and the centre tile of its 3x3. */

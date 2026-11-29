@@ -65,7 +65,9 @@ class FurnitureBuildsTest {
         assertEquals(listOf(5127, 4537), listOf(null, "big").map(magic::locFor))
         assertTrue(FurnitureBuilds.buildsOn(15362, 4537) && FurnitureBuilds.buildsOn(15363, 5127))
         assertEquals(223, magic.farmingXp)
-        assertTrue(FurnitureBuilds.PLANTED.all { FurnitureBuilds.BUILDS.getValue(it).farmingXp > 0 })
+        // The superior garden's fairy ring (row 5971) is planted but gives Construction XP alone (the Superior garden page).
+        assertTrue((FurnitureBuilds.PLANTED - 5971).all { FurnitureBuilds.BUILDS.getValue(it).farmingXp > 0 })
+        assertEquals(0, FurnitureBuilds.BUILDS.getValue(5971).farmingXp)
         assertTrue(FurnitureBuilds.buildsOn(House.CENTREPIECE_SPACE, House.EXIT_PORTAL))
     }
 

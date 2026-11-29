@@ -98,8 +98,11 @@ enum class SpiritTreeSpot(val label: Line, val tree: Destination? = null, val la
  * trip itself (the box, then the move once it is continued, with no animation and a tick's pause); the menu's entries
  * all shown alike, the unavailable ones too; the tree's chathead (`treevillage_small_spirittree` for the small trees,
  * `treevillage_spirittree` for the big ones); Laguna Aurorae refusing every player, as Sailing isn't built.
- * Not built yet: trees grown in farming patches (Port Sarim, Etceteria, Brimhaven, Hosidius, the Farming Guild) and in
- * a house, which answer [SpiritTreeLines.NO_BRETHREN] and [SpiritTreeLines.NOT_IN_HOUSE] until they are.
+ * A house's spirit tree, and its spirit tree & fairy ring's Tree, open the same menu from Your house (step CON10b; the
+ * Spirit tree (Construction) page), so Your house there answers [SpiritTreeLines.ALREADY_HERE]. GUESSED: their chathead
+ * is the small trees'.
+ * Not built yet: trees grown in farming patches (Port Sarim, Etceteria, Brimhaven, Hosidius, the Farming Guild), which
+ * answer [SpiritTreeLines.NO_BRETHREN], and travel to a house's tree, which answers [SpiritTreeLines.NOT_IN_HOUSE].
  */
 class SpiritTrees(private val world: World) {
     fun register() {
@@ -108,13 +111,18 @@ class SpiritTrees(private val world: World) {
             world.handlers.onLoc(tree, TALK) { op -> talk(op.loc ?: return@onLoc) }
             world.handlers.onLoc(tree, LAST_DESTINATION) { op -> lastDestination(op.loc ?: return@onLoc) }
         }
+        // A house's spirit tree (Travel, Last-destination) and spirit tree & fairy ring (Tree), step CON10b.
+        world.handlers.onLoc(HOUSE_TREE, TRAVEL) { op -> travelMenu(op.loc ?: return@onLoc) }
+        world.handlers.onLoc(HOUSE_TREE, LAST_DESTINATION) { op -> lastDestination(op.loc ?: return@onLoc) }
+        world.handlers.onLoc(HOUSE_SPIRIT_RING, TRAVEL) { op -> travelMenu(op.loc ?: return@onLoc) }
         // The menu script, with its keys on, stops the chat's input (chatdefault_stopinput); nothing in the client gives
         // it back, so the server does once the menu closes, by a pick, Esc or a walk, as for the settings' search (Nightly
         // 23 Nov 2026: with it left off, typing did nothing after a trip).
         world.interfaces.onClose(MENU) { player -> world.interfaces.runClientScript(player, AllSettings.CHATDEFAULT_RESTOREINPUT_SCRIPT, emptyList()) }
     }
 
-    private fun here(loc: ZoneLoc): SpiritTreeSpot? = SpiritTreeSpot.at(loc.x, loc.z, loc.level)
+    private fun here(loc: ZoneLoc): SpiritTreeSpot? =
+        if (loc.id in HOUSE_TREES) SpiritTreeSpot.YOUR_HOUSE.takeIf { world.houses.houseAt(loc.x, loc.z) != null } else SpiritTreeSpot.at(loc.x, loc.z, loc.level)
 
     private suspend fun ScriptContext.travelMenu(loc: ZoneLoc) {
         arriveDelay()
@@ -202,6 +210,14 @@ class SpiritTrees(private val world: World) {
         const val TRAVEL = 1
         const val TALK = 2
         const val LAST_DESTINATION = 3
+
+        /**
+         * A house's spirit tree (`poh_spirit_tree`: Travel, Last-destination) and spirit tree & fairy ring
+         * (`poh_spirit_ring`: Tree, then the ring's options), step CON10b.
+         */
+        const val HOUSE_TREE = 29227
+        const val HOUSE_SPIRIT_RING = 29229
+        val HOUSE_TREES = setOf(HOUSE_TREE, HOUSE_SPIRIT_RING)
 
         /** Varbit `spirit_tree_previous`: the last place travelled to, by its number, 0 for none. */
         const val VARBIT_PREVIOUS = 20252
