@@ -22,6 +22,7 @@ import osrsps.game.Skill
 import osrsps.game.skill.construction.GamesRoom
 import osrsps.game.skill.construction.Hangman
 import osrsps.game.skill.construction.Jester
+import osrsps.game.skill.construction.TreasureHunt
 import osrsps.game.content.Emotes
 import osrsps.game.combat.PvpInteraction
 import osrsps.game.VarTypes
@@ -82,6 +83,7 @@ class HeadlessHouseTest {
     private val hangmen = (Hangman.STAGES + Hangman.LOST_STAGE).map { id ->
         NpcType(id, "Hangman game", ops = listOf(if (id == Hangman.LOST_STAGE) "Reset" else "Guess-letter", null, "Banish", null, null), internalName = "poh_hangman_armour${id - 143}")
     }
+    private val treasureFairy = NpcType(TreasureHunt.FAIRY, "Treasure fairy", internalName = "poh_treasure_hunt_fairy")
     private val jackyJester = NpcType(Jester.JESTER, "Jacky Jester", ops = listOf("Banish", null, null, null, null), internalName = "poh_mimic")
     private val ornateDummyNpc = NpcType(ORNATE_DUMMY_NPC, "<col=00ffff>Ornate undead combat dummy</col>", ops = listOf(null, "Attack", "Detach", "Swap", "Remove"), internalName = "poh_combat_dummy_upgraded_undeadslayer_npc")
 
@@ -157,6 +159,8 @@ class HeadlessHouseTest {
         LocType(TEAK_TREASURE_CHEST, "Treasure chest", ops = listOf("Open", null, null, "Upgrade", "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(OAK_TREASURE_CHEST + 1, "Treasure chest", ops = listOf("Search", "Close", null, null, null), collision = LocCollisionType(width = 1, length = 1)),
         LocType(Hangman.GAME, "Hangman game", ops = listOf("Activate", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(TreasureHunt.GAME, "Treasure Hunt Fairy House", ops = listOf("Activate", null, null, null, "Remove"), collision = LocCollisionType(width = 2, length = 2)),
+        LocType(TreasureHunt.OPEN, "Treasure Hunt Fairy House", ops = listOf("Activate", null, null, null, "Remove"), collision = LocCollisionType(width = 2, length = 2)),
         LocType(Jester.GAME, "Jacky Jester", ops = listOf("Activate", null, null, null, "Remove"), collision = LocCollisionType(width = 2, length = 2)),
         LocType(Jester.EMPTY_BOX, "Jacky Jester", ops = listOf("Activate", null, null, null, null), collision = LocCollisionType(width = 2, length = 2)),
     ).associateBy { it.id }
@@ -185,6 +189,7 @@ class HeadlessHouseTest {
         objs[BRONZE_ARROW] = ObjType(BRONZE_ARROW, "Bronze arrow", stackable = true, iops = listOf(null, "Wield", null, null, "Drop"), wearpos1 = WearPos.AMMO, params = mapOf(12 to 7), internalName = "bronze_arrow")
         for (id in listOf(AIR_STAFF, FIRE_STAFF, AIR_BATTLESTAFF, FIRE_BATTLESTAFF, MYSTIC_AIR_STAFF)) objs[id] = ObjType(id, "Staff", iops = listOf(null, "Wield", null, null, "Drop"), wearpos1 = WearPos.WEAPON)
         objs[FIRE_RUNE] = ObjType(FIRE_RUNE, "Fire rune", stackable = true)
+        objs[TreasureHunt.STONE] = ObjType(TreasureHunt.STONE, "Treasure stone", iops = listOf("Feel", null, null, null, "Drop"), internalName = "poh_treasure_hunt_stone")
         objs[PLANK] = ObjType(PLANK, "Plank")
         objs[Study.SOFT_CLAY] = ObjType(Study.SOFT_CLAY, "Soft clay")
         objs[BOLT_OF_CLOTH] = ObjType(BOLT_OF_CLOTH, "Bolt of cloth")
@@ -228,7 +233,7 @@ class HeadlessHouseTest {
         val hallTop = RoomType.SKILL_HALL_STAIRS
         val combat = RoomType.COMBAT_ROOM
         val costume = RoomType.COSTUME_ROOM
-        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester)
+        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy)
         World(
             crcs,
             CollisionMap().apply {
@@ -1285,6 +1290,53 @@ class HeadlessHouseTest {
                 val again = client.await("the jester again") { client.npcs().firstOrNull { it.id == Jester.JESTER } }
                 client.npcOp(again.index, Jester.BANISH)
                 client.await("banished") { if (client.npcs().none { it.index == again.index } && server.onTick { server.world.locs.exists(game) }) Unit else null }
+            }
+        }
+    }
+
+    @Test
+    fun `the treasure fairy gives a stone and hides, the stone says hot or warmer or colder, and feeling it on her tile finds her`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("wren").use { client ->
+                client.ready()
+                client.buyHouse()
+                val wren = server.world.playerNamed("wren")!!
+                val at = client.goIn(House.HOME)
+                val game = ZoneLoc(TreasureHunt.GAME, LocShape.CENTREPIECE_STRAIGHT, 0, at.x + 1, at.z, House.GROUND)
+                server.onTick {
+                    wren.house!!.room(House.STARTER_X, House.STARTER_Z)!!.built[-1] = TreasureHunt.GAME
+                    server.world.locs.add(game)
+                }
+                client.await("the game") { if (client.shown(TreasureHunt.GAME, at.x + 1, at.z)) Unit else null }
+                fun feel() = client.ifButton(InventoryTab.INTERFACE, InventoryTab.ITEMS, 2, client.slotOf(TreasureHunt.STONE), TreasureHunt.STONE)
+
+                client.locOp(TreasureHunt.GAME, at.x + 1, at.z, TreasureHunt.ACTIVATE)
+                client.await("the stone") { if (client.count(TreasureHunt.STONE) == 1) Unit else null }
+                client.await("the open house") { if (client.shown(TreasureHunt.OPEN, at.x + 1, at.z)) Unit else null }
+                val (fx, fz) = server.onTick { server.world.treasureHunt.fairyAt(wren) }!!
+                assertTrue(server.onTick { server.world.canStand(fx, fz, House.GROUND) && server.world.houses.houseAt(fx, fz) != null })
+
+                // Felt where it was given: no nearer or further, unless she is close.
+                val (px, pz) = server.onTick { wren.x to wren.z }
+                fun distance(x: Int, z: Int) = maxOf(kotlin.math.abs(x - fx), kotlin.math.abs(z - fz))
+                feel()
+                val first = if (distance(px, pz) <= TreasureHunt.HOT_DISTANCE) "hot" else "same"
+                client.await("the first feel") { client.messages().firstOrNull { it.text == "[construction_treasure_hunt.$first]" } }
+
+                // On her tile: she shows, the finder is told, and the stone goes back with the house closing.
+                client.walk(fx, fz)
+                client.await("her tile") { if (server.onTick { wren.x == fx && wren.z == fz }) Unit else null }
+                feel()
+                client.await("found") { client.messages().firstOrNull { it.text == "[construction_treasure_hunt.found name=wren]" } }
+                client.await("the fairy") { client.npcs().firstOrNull { it.id == TreasureHunt.FAIRY } }
+                client.await("the stone taken") { if (client.count(TreasureHunt.STONE) == 0) Unit else null }
+                client.await("the house closed") { if (server.onTick { server.world.locs.exists(game) }) Unit else null }
+
+                // With no hunt on, the stone says so; the hunt can start again.
+                server.onTick { wren.inventory.add(server.world.objTypes[TreasureHunt.STONE]!!, 1) }
+                client.await("a stone") { if (client.count(TreasureHunt.STONE) == 1) Unit else null }
+                feel()
+                client.await("no hunt") { client.messages().firstOrNull { it.text == "[construction_treasure_hunt.no_hunt]" } }
             }
         }
     }
