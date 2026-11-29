@@ -2565,12 +2565,8 @@ class HeadlessHouseTest {
                 assertEquals(0, server.onTick { player.prayerDrainCounter })
                 assertEquals(server.onTick { player.skills.baseLevel(Skill.PRAYER) }, server.onTick { player.skills.currentLevel(Skill.PRAYER) })
 
-                // The obelisk: nothing while Tele Blocked, else one of the six Wilderness obelisks.
-                server.onTick { player.teleblockTicks = 100 }
-                client.locOp(obelisk.id, obelisk.x, obelisk.z, SuperiorGarden.ACTIVATE)
-                repeat(4) { server.onTick { } }
-                assertNotNull(server.world.instances.at(player.x, player.z), "still in the house")
-                server.onTick { player.teleblockTicks = 0 }
+                // The obelisk: one of the six Wilderness obelisks. (No Tele Block reaches a house: it ends outside the
+                // Wilderness, so the handler's check has nothing to test here.)
                 client.locOp(obelisk.id, obelisk.x, obelisk.z, SuperiorGarden.ACTIVATE)
                 client.await("a Wilderness obelisk") { osrsps.game.content.WildernessObelisks.ALL.firstOrNull { it.x == player.x && it.z == player.z } }
                 client.await("the arrival message") { client.messages().firstOrNull { it.text == "[${osrsps.game.content.WildernessObeliskLines.TELEPORTED.key}]" } }

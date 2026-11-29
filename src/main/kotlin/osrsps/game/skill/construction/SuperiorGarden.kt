@@ -31,7 +31,8 @@ object SuperiorGardenLines : Lines("construction_superior_garden", "Superior gar
  *   [osrsps.game.content.FairyRings]).
  *
  * GUESSED: "soon after" PvP combat is [PVP_TICKS]; drinking has no animation or message; the obelisk lands in its
- * destination's centre, leaves a Tele Blocked player behind as the Wilderness's do, and says what they say on arrival.
+ * destination's centre and says what the Wilderness's say on arrival. No Tele Block reaches a house (it ends outside the
+ * Wilderness: [osrsps.game.combat.Teleblock.countDown]), so the obelisk doesn't check for one.
  * Left out: the obelisk's warning screen (the page shows one, but not which interface), the topiary bush's Clip (it
  * needs boss kill counts the house can't read yet), sitting on the benches, disease and bleed (not in the game), the
  * surge potion cooldown, and the goblin decorations.
@@ -67,7 +68,6 @@ class SuperiorGarden(private val world: World, private val houses: Houses) {
 
     private fun activate(player: Player, loc: ZoneLoc) {
         if (houses.houseAt(loc.x, loc.z) == null || !world.locs.exists(loc)) return
-        if (player.teleblockTicks > 0) return
         val to = WildernessObelisks.ALL[world.random.nextInt(WildernessObelisks.ALL.size)]
         world.teleport(player, to.x, to.z, 0)
         world.message(player, WildernessObeliskLines.TELEPORTED)
