@@ -1,6 +1,7 @@
 package osrsps.game.skill.construction
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import osrsps.game.GameLines
 import osrsps.game.InvObj
 import osrsps.game.Inventory
 import osrsps.game.Player
@@ -221,6 +222,8 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
         if (!settle(servant, npc)) return@with
         val type = world.objTypes[obj] ?: return@with
         if (obj == Servants.COINS) return@with
+        // House-only supplies stay in the house, not in the bank (Codex review on #1106).
+        if (obj in HouseOnly.OBJS) return@with world.message(player, GameLines.NOTHING_INTERESTING)
         // Every bone the cache files as bones, not only those with burial XP built (Codex review on #1106).
         val bones = type.category == BONES_CATEGORY || (type.isCert && world.objTypes[type.certlink]?.category == BONES_CATEGORY)
         if (bones && servant == Servants.Servant.DEMON_BUTLER) return@with chatNpc(ChatAnim.NEUTRAL, of(servant, "bones"))
@@ -296,18 +299,25 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
             if (world.tick < trip.back || player.scripts.delayed) continue
             trips.remove(player)
             val npc = trip.npc
+            // The trip counts now, whether or not the player stays for the dialogue (Codex review on #1106).
+            count(player, trip)
             if (world.npcs[npc.index] !== npc) {
                 bankAll(player)
                 continue
             }
-            // The trip counts now, whether or not the player stays for the dialogue (Codex review on #1106). A trip
-            // only starts with the fee paid, so this is at most the trip that makes it due.
-            player.house?.takeIf { it.servant == trip.servant }?.let { it.servantUses = minOf(USES, it.servantUses + 1) }
             if (player.level == npc.level) beside(player)?.let { (x, z) -> world.npcs.teleport(npc, x, z) }
             world.show(npc)
             world.scripts.start(player) { world.dialogues.start(this, npc) { back(trip) } }
         }
     }
+
+    /** [trip] towards the next fee: a trip only starts with the fee paid, so this is at most the trip that makes it due. */
+    private fun count(player: Player, trip: Trip) {
+        player.house?.takeIf { it.servant == trip.servant }?.let { it.servantUses = minOf(USES, it.servantUses + 1) }
+    }
+
+    /** Whether [npc] is a servant away on a bank trip now (kept where it is when the house's rooms change). */
+    fun travelling(npc: Npc): Boolean = trips.values.any { it.npc === npc }
 
     private fun beside(player: Player): Pair<Int, Int>? =
         listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1, 1 to 1, -1 to -1, 1 to -1, -1 to 1)
@@ -411,7 +421,11 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
 
     /** [player] has left their house or logged out: a trip ends there, and what the servant carried goes to the bank. */
     fun leftHouse(player: Player) {
-        trips.remove(player)?.let { trip -> if (world.npcs[trip.npc.index] === trip.npc) world.show(trip.npc) }
+        trips.remove(player)?.let { trip ->
+            // Its banking or un-noting is done already, so the trip counts (Codex review on #1106).
+            count(player, trip)
+            if (world.npcs[trip.npc.index] === trip.npc) world.show(trip.npc)
+        }
         bankAll(player)
         last.remove(player)
     }

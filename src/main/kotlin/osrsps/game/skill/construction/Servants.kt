@@ -254,7 +254,10 @@ class Servants(private val world: World, private val houses: Houses) {
         val here = world.npcs.all.filter { npc -> npc.type.id in NPCS && houses.houseAt(npc.x, npc.z) === house }
         var kept = false
         for (npc in here) {
-            val stays = !kept && servant != null && room != null && npc.type.id == servant.npc && inRoom(house, room, npc)
+            // A servant away on a bank trip stays as they are, so building while they're gone keeps the trip (Codex
+            // review on #1106); they're settled again by the next change after.
+            val ours = !kept && servant != null && npc.type.id == servant.npc
+            val stays = ours && (world.servantJobs.travelling(npc) || (room != null && inRoom(house, room, npc)))
             if (stays) kept = true else world.removeNpc(npc)
         }
         if (servant != null && room != null && !kept) arrive(house, servant, room)

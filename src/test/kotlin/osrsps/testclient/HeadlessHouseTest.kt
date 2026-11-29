@@ -199,6 +199,7 @@ class HeadlessHouseTest {
         LocType(TEAK_TREASURE_CHEST, "Treasure chest", ops = listOf("Open", null, null, "Upgrade", "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(OAK_TREASURE_CHEST + 1, "Treasure chest", ops = listOf("Search", "Close", null, null, null), collision = LocCollisionType(width = 1, length = 1)),
         LocType(Hangman.GAME, "Hangman game", ops = listOf("Activate", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(ServantJobs.MONEY_BAG, "Servant's money bag", ops = listOf("Use", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(OAK_PRIZE_CHEST, "Oak prize chest", ops = listOf("Open", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(OAK_PRIZE_CHEST - 1, "Oak prize chest", ops = listOf(null, null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(ElementalBalance.GAMES.first(), "Elemental balance", ops = listOf("Activate", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
@@ -1938,6 +1939,9 @@ class HeadlessHouseTest {
                 // What he carries is saved with the house while he's away, so a restart can't lose it (Codex review on #1106).
                 val away = server.onTick { osrsps.game.skill.construction.HouseSaves.fromJson(osrsps.game.skill.construction.HouseSaves.toJson(player.house!!)) }
                 assertEquals(listOf(osrsps.game.InvObj(OAK_PLANK, 6)), away.servantHeld)
+                // Building while he's away leaves him on his trip (Codex review on #1106).
+                server.onTick { server.world.servants.settle(server.world.houses.houseAt(at.x, at.z)!!, player.house!!) }
+                assertTrue(server.onTick { server.world.servantJobs.away(player) })
 
                 // Back after his trip with the six; that is his eighth, so he asks for his fee, and it's put off.
                 client.awaitDialogue("Rick back", timeoutMillis = 20_000) { it is DialogueView.Chat && it.text == "[construction_servant_jobs.rick_returned]" }
@@ -1994,6 +1998,57 @@ class HeadlessHouseTest {
                 assertEquals(0, player.house!!.moneyBag)
                 val saved = osrsps.game.skill.construction.HouseSaves.toJson(player.house!!)
                 assertNull(saved["moneyBag"])
+            }
+        }
+    }
+
+    @Test
+    fun `the servant's money bag takes coins in hundreds by its Use and by coins used on it, and gives them back`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("yul").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("yul")!!
+                val at = client.goIn(House.HOME)
+                val bag = ZoneLoc(ServantJobs.MONEY_BAG, LocShape.CENTREPIECE_STRAIGHT, 0, at.x + 1, at.z, House.GROUND)
+                server.onTick {
+                    player.house!!.room(House.STARTER_X, House.STARTER_Z)!!.built[-1] = bag.id
+                    server.world.locs.add(bag)
+                }
+                client.await("the bag") { if (client.shown(bag.id, bag.x, bag.z)) Unit else null }
+                client.command("item ${Servants.COINS} 1000")
+                client.await("the coins") { if (client.count(Servants.COINS) == 1000) Unit else null }
+                fun prompts() = client.clientScripts().count { it.id == osrsps.game.script.ScriptContext.MESLAYER_MODE7 }
+                fun amount(before: Int, count: Int) {
+                    client.await("the amount prompt") { if (prompts() > before) Unit else null }
+                    client.resumeCount(count)
+                }
+
+                // Use, Deposit: 250 asked, 200 go in (hundreds only).
+                client.locOp(bag.id, bag.x, bag.z, ServantJobs.USE)
+                client.menu("construction_servant_jobs.bag_deposit", "construction_servant_jobs.bag_withdraw")
+                var before = prompts()
+                client.chooseOption(1)
+                amount(before, 250)
+                client.await("200 in") { if (client.count(Servants.COINS) == 800) Unit else null }
+                assertEquals(200, player.house!!.moneyBag)
+
+                // Coins used on it: 300 more.
+                before = prompts()
+                client.locTarget(bag.id, bag.x, bag.z, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(Servants.COINS), Servants.COINS)
+                amount(before, 300)
+                client.await("500 in") { if (client.count(Servants.COINS) == 500) Unit else null }
+                assertEquals(500, player.house!!.moneyBag)
+                assertEquals(500, osrsps.game.skill.construction.HouseSaves.toJson(player.house!!)["moneyBag"].toString().toInt())
+
+                // Use, Withdraw: 100 back.
+                client.locOp(bag.id, bag.x, bag.z, ServantJobs.USE)
+                client.menu("construction_servant_jobs.bag_deposit", "construction_servant_jobs.bag_withdraw")
+                before = prompts()
+                client.chooseOption(2)
+                amount(before, 100)
+                client.await("100 back") { if (client.count(Servants.COINS) == 600) Unit else null }
+                assertEquals(400, player.house!!.moneyBag)
             }
         }
     }
