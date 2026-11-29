@@ -20,6 +20,7 @@ import osrsps.game.ObjType
 import osrsps.game.ObjTypes
 import osrsps.game.PlayerSave
 import osrsps.game.Skill
+import osrsps.map.Tile
 import osrsps.game.look.MakeoverCatalog
 import osrsps.game.look.MakeoverPage
 import osrsps.game.look.MakeoverScreen
@@ -61,6 +62,7 @@ import osrsps.game.skill.construction.CostumeData
 import osrsps.game.skill.construction.CostumeList
 import osrsps.game.skill.construction.CostumeRoom
 import osrsps.game.skill.construction.CostumeSet
+import osrsps.game.skill.construction.Dungeon
 import osrsps.game.skill.construction.EstateAgent
 import osrsps.game.skill.construction.Furniture
 import osrsps.game.skill.construction.FurnitureBuilds
@@ -187,6 +189,12 @@ class HeadlessHouseTest {
         hotspot(STAIR_SPACE, "Stair Space", 2), hotspot(STAIR_TOP_SPACE, "Stair Space", 2),
         hotspot(House.DUNGEON_DOOR_HOTSPOT, "Door hotspot"), hotspot(DUNGEON_LIGHTING_SPACE, "Lighting space"), built(DUNGEON_CANDLES, "Candles"),
         LocType(House.DUNGEON_WALL, "", collision = LocCollisionType(width = 1, length = 1)),
+        hotspot(DUNGEON_TRAP_SPACE, "Trap space"), hotspot(DUNGEON_DOOR_SPACE, "Door space"), hotspot(DUNGEON_DOOR_SPACE + 1, "Door space"), hotspot(LEVER_SPACE, "Lever space"),
+        LocType(OAK_LEVER, "Lever", ops = listOf("Pull", "Challenge-mode", null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        built(SPIKE_TRAP, "Spike trap"), built(SPIKE_TRAP + 5, "Spike hidden"),
+        LocType(OAK_DUNGEON_DOOR, "Door", ops = listOf("Open", "Pick-lock", "Force", null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(OAK_DUNGEON_DOOR + 1, "Door", ops = listOf("Open", "Pick-lock", "Force", null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        door(OAK_DUNGEON_DOOR + 6, "Close"), door(OAK_DUNGEON_DOOR + 7, "Close"),
         LocType(OAK_STAIRS, "Staircase", ops = listOf("Climb-up", null, null, "Remove-room", "Remove"), collision = LocCollisionType(width = 2, length = 2)),
         LocType(OAK_STAIRS_TOP, "Staircase", ops = listOf("Climb-down", null, null, "Remove-room", "Remove"), collision = LocCollisionType(width = 2, length = 2)),
         door(House.DOOR_LEFT, "Open"), door(House.DOOR_RIGHT, "Open"), door(House.DOOR_LEFT_OPEN, "Close"), door(House.DOOR_RIGHT_OPEN, "Close"),
@@ -314,6 +322,7 @@ class HeadlessHouseTest {
         objs[BAGGED_PLANT_1] = ObjType(BAGGED_PLANT_1, "Bagged plant 1")
         objs[WATERING_CAN_8] = ObjType(WATERING_CAN_8, "Watering can(8)")
         objs[KITTEN_OBJ] = ObjType(KITTEN_OBJ, "Pet kitten")
+        objs[Dungeon.LOCKPICK] = ObjType(Dungeon.LOCKPICK, "Lockpick")
         objs[osrsps.game.content.LumbridgeSwamp.DRAMEN_STAFF] = ObjType(osrsps.game.content.LumbridgeSwamp.DRAMEN_STAFF, "Dramen staff", iops = listOf(null, "Wield", null, null, "Drop"), wearpos1 = WearPos.WEAPON, internalName = "dramen_staff")
         objs[KNIFE] = ObjType(KNIFE, "Knife")
         objs[BONES] = ObjType(BONES, "Bones", iops = listOf("Bury", null, null, null, "Drop"), certlink = NOTED_BONES, category = ServantJobs.BONES_CATEGORY)
@@ -421,6 +430,12 @@ class HeadlessHouseTest {
                 add(ZoneLoc(DUNGEON_LIGHTING_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, dungeonStairs.templateX + 1, dungeonStairs.templateZ + 2, 0))
                 dungeonDoors(dungeonStairs.templateX, dungeonStairs.templateZ, listOf(0, 1, 2, 3)).forEach(::add)
                 dungeonDoors(RoomType.DUNGEON_CORRIDOR.templateX, RoomType.DUNGEON_CORRIDOR.templateZ, listOf(1, 3)).forEach(::add)
+                // The corridor's second trap space at 3,2 and its door spaces across it at 3,6 and 4,6, and a throne room's lever space.
+                val corridorRoom = RoomType.DUNGEON_CORRIDOR
+                add(ZoneLoc(DUNGEON_TRAP_SPACE, LocShape.GROUND_DECOR, 0, corridorRoom.templateX + 3, corridorRoom.templateZ + 2, 0))
+                add(ZoneLoc(DUNGEON_DOOR_SPACE, LocShape.WALL_STRAIGHT, 1, corridorRoom.templateX + 3, corridorRoom.templateZ + 6, 0))
+                add(ZoneLoc(DUNGEON_DOOR_SPACE + 1, LocShape.WALL_STRAIGHT, 1, corridorRoom.templateX + 4, corridorRoom.templateZ + 6, 0))
+                add(ZoneLoc(LEVER_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, RoomType.THRONE_ROOM.templateX + 5, RoomType.THRONE_ROOM.templateZ + 5, 0))
                 // A formal garden's centrepiece, a hedge's end and a small plant, where the cache has them.
                 add(ZoneLoc(FORMAL_CENTREPIECE, LocShape.CENTREPIECE_STRAIGHT, 0, formal.templateX + 3, formal.templateZ + 3, 0))
                 add(ZoneLoc(HEDGE_END_SPACE, LocShape.CENTREPIECE_STRAIGHT, 3, formal.templateX, formal.templateZ + 2, 0))
@@ -3102,6 +3117,187 @@ class HeadlessHouseTest {
     }
 
     @Test
+    fun `a dungeon's trap hides out of building mode and springs in challenge mode, set by a throne room lever, and its owner opens its door`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("tove").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("tove")!!
+                val hx = House.STARTER_X + 1
+                val hz = House.STARTER_Z
+                server.onTick {
+                    player.house!!.rooms += HouseRoom(RoomType.THRONE_ROOM, hx, hz, built = hashMapOf(LEVER_SPACE to OAK_LEVER))
+                    player.house!!.rooms += HouseRoom(
+                        RoomType.DUNGEON_CORRIDOR, hx, hz, House.DUNGEON,
+                        built = hashMapOf(DUNGEON_TRAP_SPACE to SPIKE_TRAP, DUNGEON_DOOR_SPACE to OAK_DUNGEON_DOOR, DUNGEON_DOOR_SPACE + 1 to OAK_DUNGEON_DOOR + 1),
+                    )
+                }
+                client.await("the rooms") { if (player.house!!.room(hx, hz, House.DUNGEON) != null) Unit else null }
+                client.tele(OUTSIDE.x, OUTSIDE.z)
+                client.locOp(House.RIMMINGTON_PORTAL, PORTAL_X, PORTAL_Z, House.ENTER)
+                client.menu("construction.enter_house", "construction.enter_building", "construction.enter_friend", "construction.enter_nothing")
+                client.chooseOption(1)
+                val at = client.await("the house") { client.position?.takeIf { it.x >= 6400 && it.level == House.GROUND } }
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val rx = instance.baseX + (hx shl 3)
+                val rz = instance.baseZ + (hz shl 3)
+                fun idsAt(x: Int, z: Int) = server.world.locs.at(x, z, House.DUNGEON).map { it.id }
+
+                // Out of building mode the trap shows its hidden form; the doors are shut.
+                assertEquals(listOf(SPIKE_TRAP + 5), idsAt(rx + 3, rz + 2).filter { it == SPIKE_TRAP || it == SPIKE_TRAP + 5 })
+                assertTrue(OAK_DUNGEON_DOOR in idsAt(rx + 3, rz + 6) && OAK_DUNGEON_DOOR + 1 in idsAt(rx + 4, rz + 6), "both leaves shut")
+
+                // The lever's Challenge-mode turns it on.
+                client.locOp(OAK_LEVER, rx + 5, rz + 5, Dungeon.CHALLENGE_MODE)
+                client.menu("construction_dungeon.challenge_on", "construction_dungeon.challenge_off")
+                client.chooseOption(1)
+                client.await("challenge mode") { client.messages().firstOrNull { it.text == "[construction_dungeon.challenge_now_on]" } }
+                assertTrue(server.world.houses.houseAt(rx, rz)!!.challenge)
+
+                // Over the trap: it springs or is dodged; sprung, it shows itself.
+                client.command("tele ${rx + 3} ${rz + 1} 0")
+                client.await("the dungeon") { client.position?.takeIf { it == Coord(rx + 3, rz + 1, House.DUNGEON) } }
+                client.walk(rx + 3, rz + 4)
+                val outcome = client.await("the trap") {
+                    client.messages().firstOrNull { it.text == "[construction_dungeon.spike_trap]" || it.text == "[construction_dungeon.trap_dodged]" }
+                }
+                if (outcome.text == "[construction_dungeon.spike_trap]") {
+                    client.await("the trap shown") { if (SPIKE_TRAP in idsAt(rx + 3, rz + 2)) Unit else null }
+                }
+
+                // Its owner opens the door: both leaves swing open together.
+                client.command("tele ${rx + 3} ${rz + 5} 0")
+                client.await("by the door") { client.position?.takeIf { it == Coord(rx + 3, rz + 5, House.DUNGEON) } }
+                client.locOp(OAK_DUNGEON_DOOR, rx + 3, rz + 6, Dungeon.OPEN)
+                client.await("the door open") {
+                    val near = (rx + 1..rx + 6).flatMap { x -> (rz + 4..rz + 7).flatMap { z -> idsAt(x, z) } }
+                    if (OAK_DUNGEON_DOOR + 6 in near && OAK_DUNGEON_DOOR + 7 in near) Unit else null
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a guest picks or forces a dungeon door, every trap's effect lands, and a run stops on a live trap`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("tyra").use { owner ->
+                owner.ready()
+                owner.buyHouse()
+                val player = server.world.playerNamed("tyra")!!
+                val hx = House.STARTER_X + 1
+                val hz = House.STARTER_Z
+                server.onTick {
+                    player.house!!.rooms += HouseRoom(RoomType.THRONE_ROOM, hx, hz, built = hashMapOf(LEVER_SPACE to OAK_LEVER))
+                    player.house!!.rooms += HouseRoom(
+                        RoomType.DUNGEON_CORRIDOR, hx, hz, House.DUNGEON,
+                        built = hashMapOf(DUNGEON_TRAP_SPACE to SPIKE_TRAP, DUNGEON_DOOR_SPACE to OAK_DUNGEON_DOOR, DUNGEON_DOOR_SPACE + 1 to OAK_DUNGEON_DOOR + 1),
+                    )
+                }
+                owner.await("the rooms") { if (player.house!!.room(hx, hz, House.DUNGEON) != null) Unit else null }
+                owner.tele(OUTSIDE.x, OUTSIDE.z)
+                owner.locOp(House.RIMMINGTON_PORTAL, PORTAL_X, PORTAL_Z, House.ENTER)
+                owner.menu("construction.enter_house", "construction.enter_building", "construction.enter_friend", "construction.enter_nothing")
+                owner.chooseOption(1)
+                val at = owner.await("the house") { owner.position?.takeIf { it.x >= 6400 && it.level == House.GROUND } }
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val rx = instance.baseX + (hx shl 3)
+                val rz = instance.baseZ + (hz shl 3)
+                fun idsAt(x: Int, z: Int) = server.world.locs.at(x, z, House.DUNGEON).map { it.id }
+                val house = assertNotNull(server.world.houses.houseAt(rx, rz))
+
+                server.login("ulla").use { guest ->
+                    guest.ready()
+                    val visitor = server.world.playerNamed("ulla")!!
+                    guest.command("setlevel strength 99")
+                    guest.command("setlevel thieving 99")
+                    guest.command("item ${Dungeon.LOCKPICK} 1")
+                    guest.await("the lockpick") { if (guest.count(Dungeon.LOCKPICK) == 1) Unit else null }
+                    guest.command("tele ${rx + 3} ${rz + 5} 0")
+                    guest.await("by the door") { guest.position?.takeIf { it == Coord(rx + 3, rz + 5, House.DUNGEON) } }
+
+                    // Open: locked to anyone but the owner.
+                    guest.locOp(OAK_DUNGEON_DOOR, rx + 3, rz + 6, Dungeon.OPEN)
+                    guest.await("locked") { guest.messages().firstOrNull { it.text == "[construction_dungeon.door_locked]" } }
+                    assertTrue(OAK_DUNGEON_DOOR in idsAt(rx + 3, rz + 6), "still shut")
+
+                    // Pick-lock, with a lockpick, until it gives: the door open and 10 Thieving XP.
+                    val thieving = server.onTick { visitor.skills.xp(Skill.THIEVING) }
+                    for (attempt in 1..20) {
+                        val seen = guest.messages().size
+                        guest.locOp(OAK_DUNGEON_DOOR, rx + 3, rz + 6, Dungeon.PICK_LOCK)
+                        val said = guest.await("the pick") {
+                            guest.messages().drop(seen).firstOrNull { it.text == "[construction_dungeon.pick_done]" || it.text == "[construction_dungeon.pick_failed]" }
+                        }
+                        if (said.text == "[construction_dungeon.pick_done]") break
+                    }
+                    guest.await("the door picked") { if (OAK_DUNGEON_DOOR !in idsAt(rx + 3, rz + 6)) Unit else null }
+                    assertEquals(thieving + 10, server.onTick { visitor.skills.xp(Skill.THIEVING) })
+
+                    // Shut again, then Force until it gives: 10 Strength XP.
+                    server.onTick {
+                        val leaf = (rx + 1..rx + 6).flatMap { x -> (rz + 4..rz + 7).flatMap { z -> server.world.locs.at(x, z, House.DUNGEON) } }.first { it.id == OAK_DUNGEON_DOOR + 6 }
+                        server.world.doors.toggle(leaf, 1)
+                    }
+                    guest.await("shut again") { if (OAK_DUNGEON_DOOR in idsAt(rx + 3, rz + 6)) Unit else null }
+                    val strength = server.onTick { visitor.skills.xp(Skill.STRENGTH) }
+                    for (attempt in 1..20) {
+                        val seen = guest.messages().size
+                        guest.locOp(OAK_DUNGEON_DOOR, rx + 3, rz + 6, Dungeon.FORCE)
+                        val said = guest.await("the force") {
+                            guest.messages().drop(seen).firstOrNull { it.text == "[construction_dungeon.force_done]" || it.text == "[construction_dungeon.force_failed]" }
+                        }
+                        if (said.text == "[construction_dungeon.force_done]") break
+                    }
+                    guest.await("the door forced") { if (OAK_DUNGEON_DOOR !in idsAt(rx + 3, rz + 6)) Unit else null }
+                    assertEquals(strength + 10, server.onTick { visitor.skills.xp(Skill.STRENGTH) })
+                }
+
+                // Each trap's effect, sprung on the owner (the dodge roll left out).
+                owner.command("setlevel hitpoints 99")
+                owner.command("setlevel agility 99")
+                owner.command("tele ${rx + 3} ${rz + 2} 0")
+                owner.await("on the trap") { owner.position?.takeIf { it == Coord(rx + 3, rz + 2, House.DUNGEON) } }
+                owner.await("full health") { Unit.takeIf { player.hitpoints == 99 } }
+                val trapLoc = server.onTick { server.world.locs.at(rx + 3, rz + 2, House.DUNGEON).first { Dungeon.Trap.at(it.id) != null } }
+                val from = Tile(rx + 3, rz + 1)
+                val dungeon = server.world.houseDungeon
+
+                // Out of challenge mode a trap tile doesn't stop a run; in it, it does.
+                assertTrue(server.onTick { server.world.stepStops.none { it(player) } }, "no stop out of challenge mode")
+                server.onTick { house.challenge = true }
+                assertTrue(server.onTick { server.world.stepStops.any { it(player) } }, "a run stops on a live trap")
+
+                val spike = server.onTick { val hp = player.hitpoints; dungeon.sprung(player, house, trapLoc, Dungeon.Trap.SPIKE, from); hp - player.hitpoints }
+                assertTrue(spike in 3..5, "a spike trap hurts 3 to 5, not $spike")
+                owner.await("thrown back") { owner.position?.takeIf { it == Coord(from.x, from.z, House.DUNGEON) } }
+                owner.await("the trap shown") { if (SPIKE_TRAP in idsAt(rx + 3, rz + 2)) Unit else null }
+
+                val man = server.onTick { val hp = player.hitpoints; dungeon.sprung(player, house, trapLoc, Dungeon.Trap.MAN, from); hp - player.hitpoints }
+                assertTrue(man in 9..11, "a man trap hurts 9 to 11, not $man")
+
+                assertEquals(Dungeon.VINE_TICKS, server.onTick { player.freezeTicks = 0; dungeon.sprung(player, house, trapLoc, Dungeon.Trap.TANGLE_VINE, from); player.freezeTicks })
+                server.onTick { player.freezeTicks = 0 }
+
+                assertEquals(99 - 5, server.onTick { dungeon.sprung(player, house, trapLoc, Dungeon.Trap.MARBLE, from); player.skills.currentLevel(Skill.AGILITY) })
+
+                // A teleport trap: a tile of the dungeon within twenty (tried a few times, its landing being random).
+                val start = server.onTick { Tile(player.x, player.z) }
+                val landed = (1..10).firstNotNullOfOrNull {
+                    server.onTick { dungeon.sprung(player, house, trapLoc, Dungeon.Trap.TELEPORT, from); Tile(player.x, player.z).takeIf { it != start } }
+                }
+                assertNotNull(landed, "a teleport trap moves its victim")
+                assertEquals(House.DUNGEON, server.onTick { player.level })
+                assertTrue(kotlin.math.abs(landed.x - start.x) <= Dungeon.TELEPORT_RANGE && kotlin.math.abs(landed.z - start.z) <= Dungeon.TELEPORT_RANGE)
+                assertNotNull(player.house!!.room((landed.x - instance.baseX) shr 3, (landed.z - instance.baseZ) shr 3, House.DUNGEON), "inside the dungeon")
+                owner.await("the trap messages") {
+                    val texts = owner.messages().map { it.text }
+                    Unit.takeIf { listOf("spike_trap", "man_trap", "tangle_vine", "marble_trap", "teleport_trap").all { "[construction_dungeon.$it]" in texts } }
+                }
+            }
+        }
+    }
+
+    @Test
     fun `a boxing ring is built over its whole space, its rope climbed both ways, and the rack's gloves stay in the house`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("lena").use { client ->
@@ -3985,6 +4181,12 @@ class HeadlessHouseTest {
         const val OAK_STAIRS_TOP = 13498
         const val DUNGEON_LIGHTING_SPACE = 15330
         const val DUNGEON_CANDLES = 13342
+        const val DUNGEON_TRAP_SPACE = 15325
+        const val DUNGEON_DOOR_SPACE = 15326
+        const val LEVER_SPACE = 15435
+        const val OAK_LEVER = 13674
+        const val SPIKE_TRAP = 13356
+        const val OAK_DUNGEON_DOOR = 13344
         const val LIT_CANDLE = 33
         const val TREE_SPACE = 15363
         const val SMALL_PLANT_SPACE = 15366

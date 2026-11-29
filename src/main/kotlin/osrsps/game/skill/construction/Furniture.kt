@@ -217,10 +217,18 @@ object FurnitureBuilds {
         15436 to Hotspot(RoomType.THRONE_ROOM, 4, THRONE),
         15437 to Hotspot(RoomType.THRONE_ROOM, 5, THRONE),
         15438 to Hotspot(RoomType.THRONE_ROOM, 6),
-        // poh_dungeon_6 and _7: the dungeon rooms' lighting and decoration spaces (step CON10e), the same loc types and
-        // the same places (the sixth and seventh of each room's menu) in the corridor, junction and stairs room; the
-        // oubliette and treasure room have the decoration space, and the treasure room the lighting space too. The guard,
-        // trap and door spaces wait for challenge mode.
+        // poh_dungeon_2 to _7: the dungeon rooms' trap, door, lighting and decoration spaces (steps CON10e and CON10f),
+        // the same loc types and the same places (the second to seventh of each room's menu) in the corridor and junction,
+        // the stairs room with no traps; the treasure room has the first door space (its doors, its menu's fourth place),
+        // the lighting and decoration spaces, and the oubliette the decoration space. Each door space is a double door,
+        // the left leaf on _4l and _5l (west of the right one facing north, east of it facing south, as the house's own
+        // doors lie). The guard spaces wait for the guards (CON10g).
+        15324 to Hotspot(RoomType.DUNGEON_CORRIDOR, 1, also = setOf(RoomType.DUNGEON_JUNCTION)),
+        15325 to Hotspot(RoomType.DUNGEON_CORRIDOR, 2, also = setOf(RoomType.DUNGEON_JUNCTION)),
+        15326 to Hotspot(RoomType.DUNGEON_CORRIDOR, 3, also = setOf(RoomType.DUNGEON_JUNCTION, RoomType.DUNGEON_STAIRS, RoomType.TREASURE_ROOM)),
+        15327 to Hotspot(RoomType.DUNGEON_CORRIDOR, 3, RIGHT, also = setOf(RoomType.DUNGEON_JUNCTION, RoomType.DUNGEON_STAIRS, RoomType.TREASURE_ROOM)),
+        15328 to Hotspot(RoomType.DUNGEON_CORRIDOR, 4, also = setOf(RoomType.DUNGEON_JUNCTION, RoomType.DUNGEON_STAIRS)),
+        15329 to Hotspot(RoomType.DUNGEON_CORRIDOR, 4, RIGHT, also = setOf(RoomType.DUNGEON_JUNCTION, RoomType.DUNGEON_STAIRS)),
         15330 to Hotspot(RoomType.DUNGEON_CORRIDOR, 5, also = setOf(RoomType.DUNGEON_JUNCTION, RoomType.DUNGEON_STAIRS, RoomType.TREASURE_ROOM)),
         15331 to Hotspot(RoomType.DUNGEON_CORRIDOR, 6, also = setOf(RoomType.DUNGEON_JUNCTION, RoomType.DUNGEON_STAIRS, RoomType.OUBLIETTE, RoomType.TREASURE_ROOM)),
         26296 to Hotspot(RoomType.MENAGERIE_OUTDOORS, 0),
@@ -689,6 +697,18 @@ object FurnitureBuilds {
         // torches and skull torches (poh_dungeon_candle, _torch, _skulltorch), and decorative blood, the decorative pipe and
         // the hanging skeleton (poh_dungeon_walldecor_blood, _pipe, _skeleton). The skeleton's page gives 246 XP, the
         // Dungeon page's table 3; INFERRED the piece's page, as 3 is far below the pieces either side of it.
+        // The dungeon's traps (step CON10f; the Dungeon page's XP, each trap's page's loc id): spike, man, tangle vine,
+        // marble and teleport traps (poh_trap_1 to _5), on both tiles of a trap space; out of building mode they show
+        // their _hidden forms (Dungeon). Oak, steel-plated and marble doors (poh_dungeon_ldoor_oak and _rdoor_oak, _steel,
+        // _marble), each leaf on its side.
+        5855 to Build(13356, 223),
+        5856 to Build(13357, 273),
+        5857 to Build(13358, 316),
+        5858 to Build(13359, 387),
+        5859 to Build(13360, 447),
+        5860 to Build(13344, 600, mapOf(RIGHT to 13345)),
+        5861 to Build(13346, 800, mapOf(RIGHT to 13347)),
+        5862 to Build(13348, 2_000, mapOf(RIGHT to 13349)),
         5846 to Build(13342, 243),
         5847 to Build(13341, 244),
         5848 to Build(13343, 246),
@@ -952,6 +972,10 @@ object FurnitureBuilds {
         (RoomType.MENAGERIE_OUTDOORS to 4) to 5958..5960,
         (RoomType.MENAGERIE_OUTDOORS to 5) to listOf(5961),
         (RoomType.MENAGERIE_OUTDOORS to 6) to 5962..5964,
+        (RoomType.DUNGEON_CORRIDOR to 1) to 5855..5859,
+        (RoomType.DUNGEON_CORRIDOR to 2) to 5855..5859,
+        (RoomType.DUNGEON_CORRIDOR to 3) to 5860..5862,
+        (RoomType.DUNGEON_CORRIDOR to 4) to 5860..5862,
         (RoomType.DUNGEON_CORRIDOR to 5) to 5846..5848,
         (RoomType.DUNGEON_CORRIDOR to 6) to 5852..5854,
         (RoomType.SKILL_HALL to 0) to listOf(5525, 5526, 5644, 5647, 5650, 5651, 5654, 5527, 5528),
