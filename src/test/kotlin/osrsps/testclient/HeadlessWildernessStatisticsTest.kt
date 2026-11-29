@@ -3,6 +3,7 @@ package osrsps.testclient
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import org.junit.jupiter.api.io.TempDir
 import osrsps.game.VarTypes
 import osrsps.game.VarbitType
@@ -23,7 +24,7 @@ import osrsps.map.LocShape
  * the kills and deaths the server keeps in its varbits.
  */
 class HeadlessWildernessStatisticsTest {
-    private fun server(dir: Path) = TestServer(dir, cycleMillis = 30) { crcs, millis ->
+    private fun server(dir: Path, killBits: Int = 30) = TestServer(dir, cycleMillis = 30) { crcs, millis ->
         World(
             crcs,
             CollisionMap().apply { markLoaded(3095 shr 6, 3500 shr 6) },
@@ -41,7 +42,7 @@ class HeadlessWildernessStatisticsTest {
                 mapOf(
                     WildernessStatistics.VARBIT_TOGGLE to VarbitType(STATISTICS, 0, 0),
                     WildernessStatistics.VARBIT_KDR_DEATHS to VarbitType(DEATHS, 0, 30),
-                    WildernessStatistics.VARBIT_KDR_KILLS to VarbitType(KILLS, 0, 30),
+                    WildernessStatistics.VARBIT_KDR_KILLS to VarbitType(KILLS, 0, killBits),
                 ),
             ),
             cycleMillis = millis,
@@ -88,6 +89,35 @@ class HeadlessWildernessStatisticsTest {
                     abe.locOp(WildernessStatistics.BOARD, 3095, 3500, WildernessStatistics.TOGGLE)
                     abe.await("K/D off") { Unit.takeIf { a.vars.getVarbit(WildernessStatistics.VARBIT_TOGGLE) == 0 } }
                 }
+            }
+        }
+    }
+
+    @Test
+    fun `a count past the overlay's varbit shows as its most, and nobody is kicked`(@TempDir dir: Path) {
+        server(dir, killBits = 9).use { server ->
+            server.login("cy").use { cy ->
+                cy.ready(3095, 3499)
+                val world = server.world
+                val c = world.playerNamed("cy")!!
+                c.vars[world.customVars.wildernessKillsVarp] = 5_000
+                cy.await("held at 1,023") { Unit.takeIf { c.vars.getVarbit(WildernessStatistics.VARBIT_KDR_KILLS) == 1_023 } }
+                cy.awaitTicks(3)
+                assertTrue(world.playerNamed("cy") === c, "still logged in")
+                assertEquals(5_000, WildernessStatistics.kills(world, c), "the count itself kept")
+            }
+        }
+    }
+
+    @Test
+    fun `a full-width varbit shows the count as it is`(@TempDir dir: Path) {
+        server(dir, killBits = 31).use { server ->
+            server.login("di").use { di ->
+                di.ready(3095, 3499)
+                val world = server.world
+                val d = world.playerNamed("di")!!
+                d.vars[world.customVars.wildernessKillsVarp] = 5_000
+                di.await("shown as 5,000") { Unit.takeIf { d.vars.getVarbit(WildernessStatistics.VARBIT_KDR_KILLS) == 5_000 } }
             }
         }
     }

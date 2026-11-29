@@ -202,6 +202,17 @@ class GroundObjsTest {
     }
 
     @Test
+    fun `a full tile never pushes a loot key off`() {
+        val key = ObjType(osrsps.game.content.LootKeys.KEY0, "Loot key", tradeable = false)
+        val ground = GroundObjs(zones, ObjTypes.of(axe, key), scripts, collision, online::contains, { population }) { _, _ -> }
+        ground.addPrivate(key, 1, 3222, 3218, 0, "alice", 100, 300)
+        repeat(GroundObjs.MAX_PER_TILE + 5) { ground.addPrivate(axe, 1, 3222, 3218, 0, "alice", 100, 300) }
+        val left = zones.objsAt(3222, 3218, 0)
+        assertTrue(left.any { it.id == key.id }, "the key stays")
+        assertEquals(GroundObjs.MAX_PER_TILE, left.size)
+    }
+
+    @Test
     fun `nobody can take another player's private drop`() {
         val obj = dropAxe()
         assertNull(ground.click(bob, 1351, obj.x, obj.z, GroundObjs.TAKE_OPTION))
