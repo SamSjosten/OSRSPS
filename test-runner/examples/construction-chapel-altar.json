@@ -1,0 +1,287 @@
+{
+ "name": "Construction step CON8b: a chapel's oak altar and oak incense burners; both burners lit with a tinderbox and marrentill, three bones offered at 200% (27 Prayer XP), and Pray (::keys on)",
+ "account": "test",
+ "steps": [
+  {
+   "step": "waitForLogin"
+  },
+  {
+   "step": "command",
+   "text": "::keys on",
+   "expectMessage": "Dialogue shows keys"
+  },
+  {
+   "step": "command",
+   "text": "::scenario construction",
+   "expectMessage": "Started scenario construction.",
+   "comment": "beside the estate agent with 1,000 coins and no house; ::reset at the end takes the house away again"
+  },
+  {
+   "step": "npcOption",
+   "npc": "Estate agent",
+   "option": "Talk-to"
+  },
+  {
+   "step": "assertDialogue",
+   "contains": "[estate_agent.greeting]"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "chooseOption",
+   "text": "[estate_agent.how_get]"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "chooseOption",
+   "text": "[estate_agent.yes_please]"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "assertDialogue",
+   "contains": "[estate_agent.sold_book]"
+  },
+  {
+   "step": "continueDialogue"
+  },
+  {
+   "step": "assertInventory",
+   "item": "Construction guide",
+   "count": 1
+  },
+  {
+   "step": "command",
+   "text": "::setlevel construction 61",
+   "expectMessage": "61",
+   "comment": "the chapel needs 45, the oak incense burners 61"
+  },
+  {
+   "step": "command",
+   "text": "::item 995 50000",
+   "expectMessage": "50,000",
+   "comment": "the chapel's price"
+  },
+  {
+   "step": "command",
+   "text": "::tele 2953 3224 0",
+   "expectMessage": "Teleported to 2953, 3224, 0"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 3
+  },
+  {
+   "step": "locOption",
+   "locId": 15478,
+   "option": "Build mode"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 4,
+   "comment": "the house is a new instance: the region redraws"
+  },
+  {
+   "step": "assertVarbit",
+   "id": 2176,
+   "value": 1,
+   "comment": "poh_building_mode on"
+  },
+  {
+   "step": "locOption",
+   "locId": 15313,
+   "option": "Build",
+   "comment": "the nearest door hotspot to where entering puts you: the garden's south doorway, onto the yard"
+  },
+  {
+   "step": "assertInterface",
+   "interfaceId": 212,
+   "timeoutMs": 10000,
+   "comment": "poh_add_room"
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 212,
+   "component": 21,
+   "comment": "the chapel's button"
+  },
+  {
+   "step": "chooseOption",
+   "text": "[construction.build_room]",
+   "comment": "the ghost first faces a door north, onto the garden"
+  },
+  {
+   "step": "assertNoDialogue"
+  },
+  {
+   "step": "command",
+   "text": "::setlevel prayer 1",
+   "expectMessage": "1",
+   "comment": "Prayer XP from nothing"
+  },
+  {
+   "step": "command",
+   "text": "::item 8778 8",
+   "expectMessage": "Oak plank",
+   "comment": "the oak altar's 4 and the oak burners' 4"
+  },
+  {
+   "step": "command",
+   "text": "::item 2353 2",
+   "expectMessage": "Steel bar",
+   "comment": "the oak burners' 2"
+  },
+  {
+   "step": "command",
+   "text": "::item 2347 1",
+   "expectMessage": "Hammer"
+  },
+  {
+   "step": "command",
+   "text": "::item 8794 1",
+   "expectMessage": "Saw"
+  },
+  {
+   "step": "command",
+   "text": "::item 590 1",
+   "expectMessage": "Tinderbox"
+  },
+  {
+   "step": "command",
+   "text": "::item 251 2",
+   "expectMessage": "Marrentill",
+   "comment": "one a burner"
+  },
+  {
+   "step": "command",
+   "text": "::item 526 3",
+   "expectMessage": "Bones"
+  },
+  {
+   "step": "locOption",
+   "locId": 15270,
+   "option": "Build",
+   "comment": "the altar space; slot 1: the oak altar"
+  },
+  {
+   "step": "assertInterface",
+   "interfaceId": 458,
+   "timeoutMs": 10000
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 458,
+   "component": 4
+  },
+  {
+   "step": "assertStat",
+   "skill": "Construction",
+   "xp": 302528,
+   "timeoutMs": 5000,
+   "comment": "level 61's XP (302,288) and the oak altar's 240"
+  },
+  {
+   "step": "locOption",
+   "locId": 15271,
+   "option": "Build",
+   "comment": "a lamp space; slot 5: the oak incense burners, on both spaces"
+  },
+  {
+   "step": "assertInterface",
+   "interfaceId": 458,
+   "timeoutMs": 10000
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 458,
+   "component": 8
+  },
+  {
+   "step": "assertStat",
+   "skill": "Construction",
+   "xp": 302808,
+   "timeoutMs": 5000,
+   "comment": "and the burners' 280"
+  },
+  {
+   "step": "locOption",
+   "locId": 13208,
+   "option": "Light",
+   "comment": "the nearer burner: the tinderbox and a marrentill"
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_chapel.lit]",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 2
+  },
+  {
+   "step": "locOption",
+   "locId": 13208,
+   "option": "Light",
+   "comment": "the other burner"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 3
+  },
+  {
+   "step": "assertInventory",
+   "item": "Marrentill",
+   "count": 0
+  },
+  {
+   "step": "useItemOnLoc",
+   "item": "Bones",
+   "locId": 13179,
+   "comment": "both lit: the oak altar's 100% and 50% a burner, so 9 XP a bone, all three in turn"
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[construction_chapel.very_pleased]",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "assertStat",
+   "skill": "Prayer",
+   "xp": 27,
+   "timeoutMs": 15000
+  },
+  {
+   "step": "assertInventory",
+   "item": "Bones",
+   "count": 0
+  },
+  {
+   "step": "locOption",
+   "locId": 13179,
+   "option": "Pray"
+  },
+  {
+   "step": "assertMessage",
+   "contains": "[altar.full]",
+   "timeoutMs": 5000
+  },
+  {
+   "step": "command",
+   "text": "::reset",
+   "expectMessage": "Back to how you were"
+  }
+ ]
+}

@@ -761,7 +761,7 @@ object FurnitureBuilds {
     }
 
     /** Every built loc type, each with Remove as its op 5. */
-    val BUILT_LOCS: Set<Int> get() = BUILDS.values.flatMapTo(HashSet()) { it.variants.values + it.loc } + PortalDestinations.DIRECTED + Chapel.THEMED_LOCS - NONE
+    val BUILT_LOCS: Set<Int> get() = BUILDS.values.flatMapTo(HashSet()) { it.variants.values + it.loc } + PortalDestinations.DIRECTED + Chapel.THEMED_LOCS + Chapel.LIT - NONE
 
     /** Hotspots and what is built on them: the house's locs that need handlers in its instance. */
     val INSTANCE_LOCS: Set<Int> get() = HOTSPOTS.keys + BUILT_LOCS
@@ -932,7 +932,8 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         val player = context.player
         val (house, room) = houses.buildingRoom(player, loc.x, loc.z, loc.level) ?: return world.message(player, GameLines.NOTHING_INTERESTING)
         val hotspot = house.hotspots[Houses.slot(loc.x, loc.z, loc.level, loc.layer)] ?: return
-        if (room.built[hotspot.id] != loc.id) return
+        // A lit lamp is removed as the lamp built there (CON8b).
+        if (room.built[hotspot.id] != Chapel.unlit(loc.id)) return
         // A house needs an exit portal: the last one stays (the Exit portal page).
         if (loc.id == House.EXIT_PORTAL && portals(player) <= 1) return world.message(player, ConstructionLines.REMOVE_ONLY_PORTAL)
         // A staircase to the other floor stays while the room at its top does (step CON5; GUESSED), so nobody is left upstairs.
@@ -945,7 +946,7 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         world.dialogues.start(context) {
             pick = choice(ConstructionLines.REMOVE_FURNITURE_YES, ConstructionLines.REMOVE_FURNITURE_NO, title = text(ConstructionLines.REMOVE_FURNITURE_TITLE))
         }
-        if (pick != 1 || !houses.stillHere(house, player) || room.built[hotspot.id] != loc.id || !world.locs.exists(loc)) return
+        if (pick != 1 || !houses.stillHere(house, player) || room.built[hotspot.id] != Chapel.unlit(loc.id) || !world.locs.exists(loc)) return
         if (loc.id == House.EXIT_PORTAL && portals(player) <= 1) return
         if (connects(player, room)) return
         player.anim(BUILD_ANIM)

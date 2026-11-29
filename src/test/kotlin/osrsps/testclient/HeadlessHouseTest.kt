@@ -19,6 +19,8 @@ import osrsps.game.ObjType
 import osrsps.game.ObjTypes
 import osrsps.game.PlayerSave
 import osrsps.game.Skill
+import osrsps.game.skill.construction.Chapel
+import osrsps.game.skill.construction.ChapelRoom
 import osrsps.game.skill.construction.GamesRoom
 import osrsps.game.skill.construction.Hangman
 import osrsps.game.skill.construction.Jester
@@ -168,9 +170,14 @@ class HeadlessHouseTest {
         hotspot(ALTAR_SPACE, "Altar space"),
         hotspot(STATUE_SPACE, "Statue space"),
         hotspot(WINDOW_SPACE, "Window space"),
+        hotspot(LAMP_SPACE, "Lamp space"),
+        LocType(OAK_BURNER, "Incense burner", ops = listOf("Light", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(OAK_BURNER + 1, "Incense burner", ops = listOf("Re-light", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(WOODEN_TORCHES, "Torch", ops = listOf("Light", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(WOODEN_TORCHES + 1, "Torch", ops = listOf(null, null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         built(ZAMORAK_SYMBOL, "Zamorak symbol"),
-        built(OAK_ALTAR, "Oak altar"),
-        built(OAK_ALTAR + 1, "Oak altar"),
+        LocType(OAK_ALTAR, "Altar", ops = listOf("Pray", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(OAK_ALTAR + 1, "Altar", ops = listOf("Pray", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         built(SMALL_STATUE, "Small statue"),
         built(SMALL_STATUE + 6, "Small statue"),
         built(DECORATIVE_WINDOW, "Decorative window"),
@@ -247,6 +254,9 @@ class HeadlessHouseTest {
         objs[BAGGED_PLANT_1] = ObjType(BAGGED_PLANT_1, "Bagged plant 1")
         objs[WATERING_CAN_8] = ObjType(WATERING_CAN_8, "Watering can(8)")
         objs[KNIFE] = ObjType(KNIFE, "Knife")
+        objs[BONES] = ObjType(BONES, "Bones", iops = listOf("Bury", null, null, null, "Drop"))
+        objs[TINDERBOX] = ObjType(TINDERBOX, "Tinderbox")
+        objs[MARRENTILL] = ObjType(MARRENTILL, "Marrentill")
         objs[SLAYER_HELMET] = ObjType(SLAYER_HELMET, "Slayer helmet", wearpos1 = WearPos.HEAD)
         objs[SLAYER_HELMET_I] = ObjType(SLAYER_HELMET_I, "Slayer helmet (i)", wearpos1 = WearPos.HEAD)
         for (gloves in listOf(CombatRoom.RED_GLOVES, CombatRoom.BLUE_GLOVES)) {
@@ -330,6 +340,9 @@ class HeadlessHouseTest {
                 // Two window spaces in the north wall, which one build fills.
                 add(ZoneLoc(WINDOW_SPACE, LocShape.WALL_STRAIGHT, 1, chapel.templateX + 2, chapel.templateZ + 7, 0))
                 add(ZoneLoc(WINDOW_SPACE, LocShape.WALL_STRAIGHT, 1, chapel.templateX + 5, chapel.templateZ + 7, 0))
+                // Its two lamp spaces, either side of the altar a row up.
+                add(ZoneLoc(LAMP_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, chapel.templateX + 2, chapel.templateZ + 4, 0))
+                add(ZoneLoc(LAMP_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, chapel.templateX + 4, chapel.templateZ + 4, 0))
                 doors(hallTop.templateX, hallTop.templateZ, listOf(0, 1, 2, 3)).forEach(::add)
                 // A combat room's ring cut down to one rope, on the east side of 2,3, and the mat's middle inside it at 3,3
                 // (the cache's is 6 by 6 round a 4 by 4 mat), and its storage space.
@@ -1599,6 +1612,57 @@ class HeadlessHouseTest {
     }
 
     @Test
+    fun `incense burners are lit with a tinderbox and marrentill, and bones offered on the altar give their XP times its multiplier, more with each lit`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("wes").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("wes")!!
+                player.house!!.rooms += HouseRoom(RoomType.CHAPEL, House.STARTER_X + 1, House.STARTER_Z + 1).also { it.built[ALTAR_SPACE] = OAK_ALTAR; it.built[LAMP_SPACE] = OAK_BURNER }
+                client.command("item $TINDERBOX 1")
+                client.command("item $MARRENTILL 1")
+                client.command("item $BONES 3")
+                client.await("the items") { if (client.count(BONES) == 3 && client.count(MARRENTILL) == 1) Unit else null }
+                val prayer = client.await("Prayer") { client.stat(Skill.PRAYER.id) }.xp
+                val at = client.goIn(House.HOME)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val rx = instance.baseX + ((House.STARTER_X + 1) shl 3)
+                val rz = instance.baseZ + ((House.STARTER_Z + 1) shl 3)
+                client.await("the burners") { if (client.shown(OAK_BURNER, rx + 2, rz + 4) && client.shown(OAK_BURNER, rx + 4, rz + 4)) Unit else null }
+
+                // One burner lit takes the marrentill; the second, with none left, is refused.
+                client.locOp(OAK_BURNER, rx + 2, rz + 4, ChapelRoom.LIGHT)
+                client.await("lit") { if (client.shown(OAK_BURNER + 1, rx + 2, rz + 4)) Unit else null }
+                client.await("the marrentill used") { if (client.count(MARRENTILL) == 0) Unit else null }
+                client.locOp(OAK_BURNER, rx + 4, rz + 4, ChapelRoom.LIGHT)
+                client.await("no marrentill") { client.messages().firstOrNull { it.text == "[construction_chapel.need_marrentill]" } }
+                client.command("item $MARRENTILL 1")
+                client.await("another") { if (client.count(MARRENTILL) == 1) Unit else null }
+                client.locOp(OAK_BURNER, rx + 4, rz + 4, ChapelRoom.LIGHT)
+                client.await("both lit") { if (client.shown(OAK_BURNER + 1, rx + 4, rz + 4)) Unit else null }
+
+                // Bones on the oak altar with both lit: 4,5 XP times 200% each, all three offered one after another.
+                val altar = ZoneLoc(OAK_ALTAR, LocShape.CENTREPIECE_STRAIGHT, 0, rx + 3, rz + 3, House.GROUND)
+                assertEquals(2, server.onTick { server.world.chapel.litBurners(altar) })
+                client.locTarget(OAK_ALTAR, rx + 3, rz + 3, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(BONES), BONES)
+                client.await("very pleased") { client.messages().firstOrNull { it.text == "[construction_chapel.very_pleased]" } }
+                client.await("every bone offered") { if (client.count(BONES) == 0) Unit else null }
+                client.await("the XP") { client.stat(Skill.PRAYER.id)?.takeIf { it.xp == prayer + 27 } }
+
+                // Pray recharges prayer points, as other altars do.
+                client.locOp(OAK_ALTAR, rx + 3, rz + 3, ChapelRoom.PRAY)
+                client.await("prayed") { client.messages().firstOrNull { it.text == "[altar.full]" } }
+
+                // The multipliers and the burn, from the Wiki: gilded 250% and 50 more a burner; 200 + level + roll ticks.
+                assertEquals(350, Chapel.multiplier(13198, 2))
+                assertEquals(100, Chapel.multiplier(OAK_ALTAR, 0))
+                assertEquals(150, Chapel.multiplier(OAK_ALTAR + 1, 1))
+                assertEquals(301, Chapel.burnTicks(60, 41))
+            }
+        }
+    }
+
+    @Test
     fun `a tree or plant needs a watering can but no hammer or saw, gives Farming XP too, and the only exit portal stays`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("jade").use { client ->
@@ -2704,6 +2768,12 @@ class HeadlessHouseTest {
         const val ICON_SPACE = 15269
         const val ALTAR_SPACE = 15270
         const val STATUE_SPACE = 15275
+        const val LAMP_SPACE = 15271
+        const val OAK_BURNER = 13208
+        const val WOODEN_TORCHES = 13200
+        const val BONES = 526
+        const val TINDERBOX = 590
+        const val MARRENTILL = 251
         const val ZAMORAK_SYMBOL_ROW = 5719
         const val ZAMORAK_SYMBOL = 13173
         const val OAK_ALTAR_ROW = 5726
