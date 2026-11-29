@@ -37,6 +37,31 @@ class HeadlessBountyHunterTargetsTest {
         await("at $x, $z") { position?.takeIf { it == Coord(x, z, 0) } }
     }
 
+    @Test
+    fun `a scenario and its reset keep the Bounty Hunter timers`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("gus").use { g ->
+                g.await("the login rebuild") { g.position }
+                val world = server.world
+                val gus = world.playerNamed("gus")!!
+                val scenario = osrsps.game.Scenario.parse("bare", """{ "position": { "x": 3222, "z": 3218 } }""")
+                val done = java.util.concurrent.CompletableFuture<Pair<Long, Long>>()
+                world.npcScripts.later(1) {
+                    gus.bounty.victims["vic"] = world.tick
+                    gus.bounty.cooldownUntil = world.tick + 500
+                    gus.bounty.penaltyUntil = world.tick + 3_000
+                    osrsps.game.command.startScenario(world, gus, scenario)
+                    osrsps.game.command.resetScenario(world, gus)
+                    done.complete(gus.bounty.cooldownUntil to gus.bounty.penaltyUntil)
+                }
+                val (cooldown, penalty) = done.get(10, java.util.concurrent.TimeUnit.SECONDS)
+                assertTrue(cooldown > world.tick, "the cooldown kept (exploit review R72C-1)")
+                assertTrue(penalty > world.tick, "the skip penalty kept")
+                assertTrue("vic" in gus.bounty.victims, "the repeat-victim window kept")
+            }
+        }
+    }
+
     private fun HeadlessClient.saw(key: String, times: Int = 1) =
         await("$key x$times") { Unit.takeIf { messages().count { it.text.startsWith("[$key") } >= times } }
 

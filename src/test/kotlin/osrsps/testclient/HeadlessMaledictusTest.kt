@@ -87,4 +87,26 @@ class HeadlessMaledictusTest {
             }
         }
     }
+
+    @Test
+    fun `its own table's looting bag is the only one rolled`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("cy").use { c ->
+                c.await("the login rebuild") { c.position }
+                c.commandReply("god") { it.startsWith("You can") }
+                c.tele(3238, 10165)
+                val world = server.world
+                val cy = world.playerNamed("cy")!!
+                val npc = world.npcs.all.first { it.type.id == Maledictus.BOSS }
+                val top = java.util.concurrent.CompletableFuture<String?>()
+                world.npcScripts.later(1) {
+                    world.wildernessBosses.damaged(npc, cy, 100)
+                    world.wildernessBosses.loot(npc)
+                    top.complete(world.wildernessBosses.handledTop(npc))
+                }
+                // No top damage dealer for World.dropLoot's second looting bag roll (exploit review R72B-2).
+                kotlin.test.assertNull(top.get(10, java.util.concurrent.TimeUnit.SECONDS))
+            }
+        }
+    }
 }
