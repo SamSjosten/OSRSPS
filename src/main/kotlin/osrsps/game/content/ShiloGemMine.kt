@@ -23,14 +23,20 @@ object ShiloGemMine {
     /** atjun_med_reward: the Medium Karamja Diary's reward, which shows the ladder hole. */
     const val VARBIT_MEDIUM_REWARD = 3598
 
+    /** Where each ladder stands: a click on any other copy does nothing (exploit review R70, hardening). */
+    val PLACED = mapOf(LADDER_DOWN to Destination(2825, 2998, 0), LADDER_UP to Destination(2838, 9388, 0))
+
     val BELOW = Destination(2838, 9387, 0)
     val ABOVE = Destination(2825, 2997, 0)
 }
 
 fun registerShiloGemMine(world: World) {
     for ((ladder, to) in listOf(ShiloGemMine.LADDER_DOWN to ShiloGemMine.BELOW, ShiloGemMine.LADDER_UP to ShiloGemMine.ABOVE)) {
-        world.handlers.onLoc(ladder, ShiloGemMine.CLIMB) {
+        val at = ShiloGemMine.PLACED.getValue(ladder)
+        world.handlers.onLoc(ladder, ShiloGemMine.CLIMB) { op ->
+            val loc = op.loc!!
             arriveDelay()
+            if (loc.x != at.x || loc.z != at.z || loc.level != at.level) return@onLoc world.message(player, osrsps.game.GameLines.NOTHING_INTERESTING)
             player.anim(Climbing.ANIM_REACH_FOR_LADDER)
             delay(1)
             world.teleport(player, to.x, to.z, to.level)

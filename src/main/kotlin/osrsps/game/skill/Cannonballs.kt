@@ -78,7 +78,7 @@ object Cannonballs {
                     val held = held(this)
                     // Guessed: a bar on the furnace without a mould does what any other item would.
                     if (held.isEmpty()) return@onObjOnLoc player.message(world.textFor(player)[GameLines.NOTHING_INTERESTING])
-                    world.making.choose(this, held)
+                    world.making.choose(this, held, fee = world.smithing.fees[furnace])
                 }
             }
         }
