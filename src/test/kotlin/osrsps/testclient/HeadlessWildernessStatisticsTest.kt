@@ -109,6 +109,19 @@ class HeadlessWildernessStatisticsTest {
         }
     }
 
+    @Test
+    fun `a full-width varbit shows the count as it is`(@TempDir dir: Path) {
+        server(dir, killBits = 31).use { server ->
+            server.login("di").use { di ->
+                di.ready(3095, 3499)
+                val world = server.world
+                val d = world.playerNamed("di")!!
+                d.vars[world.customVars.wildernessKillsVarp] = 5_000
+                di.await("shown as 5,000") { Unit.takeIf { d.vars.getVarbit(WildernessStatistics.VARBIT_KDR_KILLS) == 5_000 } }
+            }
+        }
+    }
+
     private companion object {
         const val STATISTICS = 1_105
         const val DEATHS = 718
