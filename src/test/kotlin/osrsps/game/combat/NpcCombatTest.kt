@@ -667,6 +667,18 @@ class NpcCombatTest {
     }
 
     @Test
+    fun `the Karamja Shipyard's workers fight at full XP and the foreman at the Wiki's reduced XP`() {
+        val names = listOf("shipyardworker1", "shipyardworker2", "grandtree_foreman")
+        val types = NpcTypes.of(*names.mapIndexed { i, name -> NpcType(2600 + i, name, internalName = name) }.toTypedArray())
+        val combat = NpcCombat.load(types, seqs)
+        fun def(name: String) = combat[types.find(name)!!]!!
+        // The foreman's infobox: XP bonus -97.5%, slash and crush defence +1.
+        assertEquals(listOf(0, 0, -975), names.map { def(it).xpBonusTenths })
+        assertEquals(listOf(0, 1, 1), listOf(AttackType.STAB, AttackType.SLASH, AttackType.CRUSH).map { def("grandtree_foreman").defence.against(it) })
+        assertEquals(listOf(2, 2, 3), names.map { def(it).maxHit })
+    }
+
+    @Test
     fun `a spell on a magic NPC fails the file`() {
         val bad = """{ "npcs": [ { "npcs": ["cow"], "attackSpeed": 4, "maxHit": 1, "attackType": "magic", "attackBonus": 0, "strengthBonus": 0,
             "defence": { "stab": 0, "slash": 0, "crush": 0, "magic": 0, "light": 0, "standard": 0, "heavy": 0 },

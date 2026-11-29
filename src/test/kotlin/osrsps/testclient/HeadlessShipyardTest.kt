@@ -72,11 +72,12 @@ class HeadlessShipyardTest {
                 client.npcOp(client.npcIndex(Shipyard.WORKER_1), Shipyard.TALK_TO)
                 val first = client.awaitDialogue("the worker's talk") { it is DialogueView.Chat }
                 assertTrue((first as DialogueView.Chat).text.startsWith("[shipyard_worker.hello"), first.text)
+                // Each continue waits for the next page or for the talk to end; no talk has more than seven pages.
                 repeat(10) {
-                    if (client.dialogueView != null) {
-                        client.continueDialogue()
-                        Thread.sleep(150)
-                    }
+                    if (client.dialogueView == null) return@repeat
+                    val before = client.dialogueView
+                    client.continueDialogue()
+                    client.await("the next page or the end of the talk") { client.dialogueView.let { if (it == null || it !== before) Unit else null } }
                 }
                 client.await("the talk over") { if (client.dialogueView == null) Unit else null }
 
