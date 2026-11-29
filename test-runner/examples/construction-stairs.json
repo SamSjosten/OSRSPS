@@ -172,31 +172,6 @@
   },
   {
    "step": "chooseOption",
-   "text": "[construction.stairs_down]",
-   "comment": "Down waits for the dungeon (CON10)"
-  },
-  {
-   "step": "assertMessage",
-   "contains": "[construction.stairs_down_later]",
-   "timeoutMs": 5000
-  },
-  {
-   "step": "locOption",
-   "locId": 15380,
-   "option": "Build"
-  },
-  {
-   "step": "assertInterface",
-   "interfaceId": 458,
-   "timeoutMs": 10000
-  },
-  {
-   "step": "clickWidget",
-   "interfaceId": 458,
-   "component": 6
-  },
-  {
-   "step": "chooseOption",
    "text": "[construction.stairs_up]"
   },
   {

@@ -44,14 +44,16 @@ object ConstructionLines : Lines("construction", "Portal (Player-owned house)") 
     val STAIRS_TITLE = line("stairs_title", "Building a staircase in a ground floor hall: the prompt asking which way it goes (the Hall pages: \"Up\" or \"Down\"; no source for the words)")
     val STAIRS_UP = line("stairs_up", "The staircase prompt's option for a staircase going up (the Hall pages: \"Up\")")
     val STAIRS_DOWN = line("stairs_down", "The staircase prompt's option for a staircase going down (the Hall pages: \"Down\")")
-    val STAIRS_DOWN_LATER = line("stairs_down_later", "Picking Down for a staircase before the dungeon is built here, step CON10 (ours)")
+    val STAIRS_BOTTOM_TITLE = line("stairs_bottom_title", "Climb-down on a staircase going down with nothing below it, in building mode: the prompt asking whether to build the dungeon's stairs room at its foot (step CON10e; no source for the words)")
+    val STAIRS_BOTTOM_DUNGEON = line("stairs_bottom_dungeon", "The bottom room prompt's option building the dungeon's stairs room (the Dungeon page's \"Stairs\"; no source for the words)")
+    val STAIRS_NOTHING_BELOW = line("stairs_nothing_below", "Climb-down on a staircase going down with nothing below it, out of building mode (no source yet)")
     val STAIRS_TOP_TITLE = line("stairs_top_title", "Climb-up on a staircase with nothing above it, in building mode: the prompt asking which room to build at the top (the Hall pages: an interface asks; no source for the words)")
     val STAIRS_TOP_SKILL_HALL = line("stairs_top_skill_hall", "The top room prompt's option building a skill hall (no source yet)")
     val STAIRS_TOP_QUEST_HALL = line("stairs_top_quest_hall", "The top room prompt's option building a quest hall (no source yet)")
     val STAIRS_TOP_CANCEL = line("stairs_top_cancel", "The top room prompt's option building nothing (no source yet)")
     val STAIRS_NOTHING_ABOVE = line("stairs_nothing_above", "Climb-up on a staircase with nothing above it, out of building mode (no source yet)")
-    val STAIRS_BLOCKED = line("stairs_blocked", "Climb-up where the room above isn't a hall with the same staircase, facing the same way (no source yet)")
-    val STAIRS_NO_MATCH = line("stairs_no_match", "Building a staircase upstairs that isn't the one in the hall below, facing the same way (the Hall pages: the room above needs the same staircase; no source for the words)")
+    val STAIRS_BLOCKED = line("stairs_blocked", "Climbing where the room at the other end isn't one with the same staircase, facing the same way (no source yet)")
+    val STAIRS_NO_MATCH = line("stairs_no_match", "Building a staircase that isn't the one at the other end, facing the same way (the Hall pages: the room above needs the same staircase; no source for the words)")
     val STAIRS_CONNECTED = line("stairs_connected", "Remove on a staircase that leads to the other floor (ours: the room upstairs goes first; no source yet)")
     val ROOM_LIMIT = line("room_limit", "Adding a room with as many as the player's level allows, {max} (no source yet)", "max")
     val ROOM_TOO_FAR = line("room_too_far", "Adding a room that would make the house wider than the player's level allows, {size} by {size} (no source yet)", "size")
@@ -154,6 +156,14 @@ object House {
     const val DOOR_HOTSPOT_LEFT = 15313
     const val DOOR_HOTSPOT_RIGHT = 15314
 
+    /**
+     * The dungeon rooms' door hotspot (`poh_hotspot_door_dungeon`, step CON10e), a pair in the middle of each open side,
+     * and the wall out of building mode where no room lies beyond (`dungeon_outsidewall`; GUESSED: the cache has no wall
+     * named for a dungeon doorway, and this is the dungeon's straight wall, as `village_wall` is the house's).
+     */
+    const val DUNGEON_DOOR_HOTSPOT = 15317
+    const val DUNGEON_WALL = 13048
+
     /** Basic wood's wall (`village_wall`) and doors (`village_door_l`, `_r`, and their `_open` types). */
     const val WALL = 13098
     const val DOOR_LEFT = 13100
@@ -195,7 +205,7 @@ object House {
     fun maxSize(level: Int): Int = yardSize(level) - 2
 
     /** The house's own locs that need handlers in its instance. */
-    val INSTANCE_LOCS: Set<Int> = setOf(EXIT_PORTAL, DOOR_LEFT, DOOR_RIGHT, DOOR_LEFT_OPEN, DOOR_RIGHT_OPEN, DOOR_HOTSPOT_LEFT, DOOR_HOTSPOT_RIGHT)
+    val INSTANCE_LOCS: Set<Int> = setOf(EXIT_PORTAL, DOOR_LEFT, DOOR_RIGHT, DOOR_LEFT_OPEN, DOOR_RIGHT_OPEN, DOOR_HOTSPOT_LEFT, DOOR_HOTSPOT_RIGHT, DUNGEON_DOOR_HOTSPOT, DUNGEON_WALL)
 }
 
 /**
@@ -230,7 +240,11 @@ object House {
  * template area keeps a house style's rooms on one level). Only its rooms are drawn: an empty cell upstairs is open air.
  * A room goes upstairs through a doorway there only over a room below, and a ground floor room under one can't be
  * removed (the Wiki's Player-owned house); gardens and the other ground floor rooms stay downstairs, and a hall upstairs
- * is the hall at a staircase's top ([Stairs]). Dungeon rooms wait for CON10.
+ * is the hall at a staircase's top ([Stairs]).
+ *
+ * Step CON10e: the dungeon is level 0 of the instance, each room there its template on that level, and only its rooms
+ * drawn: an empty cell below is solid. A staircase down from a hall reaches it ([Stairs]), and its rooms go on through
+ * their doorways, as anywhere else; out of building mode a doorway with a room beyond is open.
  *
  * Entering puts the player beside the exit portal ([House.ARRIVE_DX]); its Enter, a logout inside and the end of the
  * instance put them outside the portal they came in by ([House.RIMMINGTON_OUTSIDE]). A house is built afresh each time
@@ -252,7 +266,7 @@ class Houses(private val world: World) {
         val dummies = HashMap<Long, CombatRoom.Attached>()
     }
 
-    /** A cell of the house's grid on one of its floors ([House.GROUND] or [House.UPPER]). */
+    /** A cell of the house's grid on one of its floors ([House.DUNGEON], [House.GROUND] or [House.UPPER]). */
     data class Cell(val x: Int, val z: Int, val floor: Int)
 
     companion object {
@@ -307,7 +321,7 @@ class Houses(private val world: World) {
             val outside = outside(house.instance)
             world.teleport(player, outside.x, outside.z, 0)
         }
-        for (hotspot in listOf(House.DOOR_HOTSPOT_LEFT, House.DOOR_HOTSPOT_RIGHT)) {
+        for (hotspot in listOf(House.DOOR_HOTSPOT_LEFT, House.DOOR_HOTSPOT_RIGHT, House.DUNGEON_DOOR_HOTSPOT)) {
             world.handlers.onLoc(hotspot, House.BUILD) { op ->
                 arriveDelay()
                 doorway(this, op.loc ?: return@onLoc)
@@ -408,14 +422,17 @@ class Houses(private val world: World) {
                 } else if (x < yard && z < yard) {
                     parts += part(RoomType.YARD, x, z, 0)
                 }
-                // Upstairs only the rooms: an empty cell there is open air (step CON5).
+                // Upstairs only the rooms: an empty cell there is open air (step CON5); below, only the dungeon's rooms (CON10e).
                 state.room(x, z, House.UPPER)?.let { parts += part(it.type, x, z, it.rotation, House.UPPER) }
+                state.room(x, z, House.DUNGEON)?.let { parts += part(it.type, x, z, it.rotation, House.DUNGEON) }
             }
         }
         val outside = outsideTile(state.location)
         val instance = world.instances.create(House.GRID, House.GRID, parts, outside.x, outside.z, 0) ?: return null
         // Open air upstairs can't be walked into (Codex review on #990).
-        for (x in 0 until House.GRID) for (z in 0 until House.GRID) if (state.room(x, z, House.UPPER) == null) world.instances.clear(instance, x, z, House.UPPER)
+        for (x in 0 until House.GRID) for (z in 0 until House.GRID) for (floor in listOf(House.UPPER, House.DUNGEON)) {
+            if (state.room(x, z, floor) == null) world.instances.clear(instance, x, z, floor)
+        }
         val house = Open(player.saveKey, instance, buildingMode)
         for (room in state.rooms) furnish(house, state, room)
         open[player.saveKey] = house
@@ -443,7 +460,7 @@ class Houses(private val world: World) {
                     house.hotspots[slot(loc.x, loc.z, loc.level, loc.layer)] = loc
                     val built = room.built[loc.id]
                     val shows = when {
-                        built != null -> loc.copy(id = built)
+                        built != null -> loc.copy(id = Stairs.shown(room, loc.id, built))
                         buildingMode -> continue
                         isDoorHotspot(loc.id) -> door(state, room, loc, dx, dz)
                         else -> null
@@ -454,15 +471,21 @@ class Houses(private val world: World) {
         }
     }
 
-    private fun isDoorHotspot(id: Int) = id == House.DOOR_HOTSPOT_LEFT || id == House.DOOR_HOTSPOT_RIGHT
+    private fun isDoorHotspot(id: Int) = id == House.DOOR_HOTSPOT_LEFT || id == House.DOOR_HOTSPOT_RIGHT || id == House.DUNGEON_DOOR_HOTSPOT
 
-    /** A door hotspot out of building mode: nothing out of doors, else a door where a room lies beyond, else a wall. */
+    /**
+     * A door hotspot out of building mode: nothing out of doors, else a door where a room lies beyond, else a wall. In
+     * the dungeon (step CON10e) the way to a room beyond is open, as the dungeon's doors are furniture on their own
+     * spaces (the Dungeon page's door space), and elsewhere it is the dungeon's wall.
+     */
     private fun door(state: HouseState, room: HouseRoom, hotspot: ZoneLoc, dx: Int, dz: Int): ZoneLoc? {
         if (room.type.outdoors) return null
-        val side = side(dx, dz) ?: return hotspot.copy(id = House.WALL)
+        val wall = hotspot.copy(id = if (hotspot.id == House.DUNGEON_DOOR_HOTSPOT) House.DUNGEON_WALL else House.WALL)
+        val side = side(dx, dz) ?: return wall
         val (bx, bz) = beyond(room.x, room.z, side)
         val beyond = state.room(bx, bz, room.floor)
-        if (beyond == null || (side + 2) % 4 !in sides(beyond.type, beyond.rotation)) return hotspot.copy(id = House.WALL)
+        if (beyond == null || (side + 2) % 4 !in sides(beyond.type, beyond.rotation)) return wall
+        if (hotspot.id == House.DUNGEON_DOOR_HOTSPOT) return null
         // The cache's left hotspot is the door's right leaf: the double door's right leaf is the next tile clockwise along
         // the wall from its left one ([osrsps.game.loc.Doors]), and the left hotspot is the other way (Codex review on #788).
         return hotspot.copy(id = if (hotspot.id == House.DOOR_HOTSPOT_LEFT) House.DOOR_RIGHT else House.DOOR_LEFT)
@@ -659,15 +682,19 @@ class Houses(private val world: World) {
         if (supports(state, room)) return world.message(player, ConstructionLines.REMOVE_SUPPORTING)
         // A games room whose prize chest holds coins stays, as its chest does (Codex review on #1090).
         if (world.prizeChest.holdsRoom(player, room)) return world.message(player, PrizeChestLines.NOT_EMPTY)
+        // GUESSED: a hall whose staircase leads down stays while the dungeon's stairs room does, as a room upstairs holds
+        // up the one below (step CON10e), so nobody is left in the dungeon with no way up.
+        if (room.floor == House.GROUND && Stairs.down(room) && Stairs.connected(state, room)) return world.message(player, ConstructionLines.STAIRS_CONNECTED)
         var pick = 0
         world.dialogues.start(context) {
             pick = choice(ConstructionLines.REMOVE_YES, ConstructionLines.REMOVE_NO, title = text(ConstructionLines.REMOVE_TITLE))
         }
         if (pick != 1 || !stillHere(house, player) || state.room(room.x, room.z, room.floor) !== room || supports(state, room)) return
+        if (room.floor == House.GROUND && Stairs.down(room) && Stairs.connected(state, room)) return
         state.rooms.remove(room)
         val cell = Cell(room.x, room.z, room.floor)
         lay(house, state, if (room.floor == House.GROUND) RoomType.YARD else null, cell, 0)
-        if (room.floor == House.UPPER) Stairs.strand(world, house, state, cell)
+        if (room.floor != House.GROUND) Stairs.strand(world, house, state, cell)
         // A servant whose bedroom this was goes, or moves to the bedroom now second (Codex review on #1104).
         world.servants.settle(house, state)
         logger.info { "${player.username} removed the ${room.type.key} at ${room.x}, ${room.z} on floor ${room.floor}" }
@@ -718,7 +745,7 @@ class Houses(private val world: World) {
         house.ghost = null
         if (state.room(cell.x, cell.z, cell.floor) != null) return
         lay(house, state, if (cell.floor == House.GROUND) RoomType.YARD else null, cell, 0)
-        if (cell.floor == House.UPPER) Stairs.strand(world, house, state, cell)
+        if (cell.floor != House.GROUND) Stairs.strand(world, house, state, cell)
     }
 
     /**

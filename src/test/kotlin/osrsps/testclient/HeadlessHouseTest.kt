@@ -185,6 +185,8 @@ class HeadlessHouseTest {
         hotspot(TREE_SPACE, "Tree space"), hotspot(SMALL_PLANT_SPACE, "Small Plant space 1"),
         built(DEAD_TREE, "Dead Tree"), built(PLANT, "Plant"),
         hotspot(STAIR_SPACE, "Stair Space", 2), hotspot(STAIR_TOP_SPACE, "Stair Space", 2),
+        hotspot(House.DUNGEON_DOOR_HOTSPOT, "Door hotspot"), hotspot(DUNGEON_LIGHTING_SPACE, "Lighting space"), built(DUNGEON_CANDLES, "Candles"),
+        LocType(House.DUNGEON_WALL, "", collision = LocCollisionType(width = 1, length = 1)),
         LocType(OAK_STAIRS, "Staircase", ops = listOf("Climb-up", null, null, "Remove-room", "Remove"), collision = LocCollisionType(width = 2, length = 2)),
         LocType(OAK_STAIRS_TOP, "Staircase", ops = listOf("Climb-down", null, null, "Remove-room", "Remove"), collision = LocCollisionType(width = 2, length = 2)),
         door(House.DOOR_LEFT, "Open"), door(House.DOOR_RIGHT, "Open"), door(House.DOOR_LEFT_OPEN, "Close"), door(House.DOOR_RIGHT_OPEN, "Close"),
@@ -259,6 +261,9 @@ class HeadlessHouseTest {
         }
     }
 
+    /** [doors]' places with the dungeon's one door hotspot (step CON10e). */
+    private fun dungeonDoors(x: Int, z: Int, sides: List<Int>): List<ZoneLoc> = doors(x, z, sides).map { it.copy(id = House.DUNGEON_DOOR_HOTSPOT) }
+
     private fun server(dir: Path) = TestServer(dir) { crcs, millis ->
         val objs = arrayOfNulls<ObjType>(Furniture.ANY_NAILS + 1)
         // The teleport spells and their tablets, for the lecterns.
@@ -285,6 +290,7 @@ class HeadlessHouseTest {
         objs[PLANK] = ObjType(PLANK, "Plank")
         objs[Study.SOFT_CLAY] = ObjType(Study.SOFT_CLAY, "Soft clay")
         objs[BOLT_OF_CLOTH] = ObjType(BOLT_OF_CLOTH, "Bolt of cloth")
+        objs[LIT_CANDLE] = ObjType(LIT_CANDLE, "Lit candle")
         objs[SOFT_CLAY] = ObjType(SOFT_CLAY, "Soft clay")
         objs[TEA_LEAVES] = ObjType(TEA_LEAVES, "Tea leaves")
         objs[MILK] = ObjType(MILK, "Bucket of milk")
@@ -408,6 +414,13 @@ class HeadlessHouseTest {
                 add(ZoneLoc(STAIR_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, hall.templateX + 3, hall.templateZ + 3, 0))
                 add(ZoneLoc(STAIR_TOP_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, hallTop.templateX + 3, hallTop.templateZ + 3, 0))
                 doors(hall.templateX, hall.templateZ, listOf(0, 1, 2, 3)).forEach(::add)
+                // The dungeon's stairs room, with its stair space, doorways all round and a lighting space at 1,2, and a
+                // corridor with doorways north and south, where the cache has them.
+                val dungeonStairs = RoomType.DUNGEON_STAIRS
+                add(ZoneLoc(STAIR_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, dungeonStairs.templateX + 3, dungeonStairs.templateZ + 3, 0))
+                add(ZoneLoc(DUNGEON_LIGHTING_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, dungeonStairs.templateX + 1, dungeonStairs.templateZ + 2, 0))
+                dungeonDoors(dungeonStairs.templateX, dungeonStairs.templateZ, listOf(0, 1, 2, 3)).forEach(::add)
+                dungeonDoors(RoomType.DUNGEON_CORRIDOR.templateX, RoomType.DUNGEON_CORRIDOR.templateZ, listOf(1, 3)).forEach(::add)
                 // A formal garden's centrepiece, a hedge's end and a small plant, where the cache has them.
                 add(ZoneLoc(FORMAL_CENTREPIECE, LocShape.CENTREPIECE_STRAIGHT, 0, formal.templateX + 3, formal.templateZ + 3, 0))
                 add(ZoneLoc(HEDGE_END_SPACE, LocShape.CENTREPIECE_STRAIGHT, 3, formal.templateX, formal.templateZ + 2, 0))
@@ -488,6 +501,8 @@ class HeadlessHouseTest {
                     RoomType.WORKSHOP.id to listOf(workbenches, emptyList(), toolStores),
                     RoomType.GARDEN.id to listOf(emptyList(), emptyList(), trees, emptyList(), emptyList(), smallPlants),
                     RoomType.SKILL_HALL.id to listOf(staircases),
+                    RoomType.DUNGEON_STAIRS.id to listOf(staircases),
+                    RoomType.DUNGEON_CORRIDOR.id to List(5) { emptyList<FurnitureOption>() } + listOf(dungeonLighting),
                     RoomType.COMBAT_ROOM.id to listOf(rings, emptyList(), emptyList(), racks),
                     RoomType.COSTUME_ROOM.id to List(4) { emptyList<FurnitureOption>() } + listOf(treasureChests),
                     RoomType.CHAPEL.id to listOf(icons, altars, emptyList(), windows, emptyList(), statues),
@@ -583,6 +598,9 @@ class HeadlessHouseTest {
      * The skill hall's stair space's first staircase (row 5644) at the Stair Space page's level; half its materials (10 oak
      * planks and 4 steel bars), so twice them fit in a backpack.
      */
+    /** The dungeon's lighting space's first choice (row 5846), with the Dungeon page's materials. */
+    private val dungeonLighting = listOf(FurnitureOption(5846, "Candles", 8128, listOf(OAK_PLANK to 4, LIT_CANDLE to 4), level = 72))
+
     private val staircases = listOf(FurnitureOption(OAK_STAIRCASE_ROW, "Oak staircase", 8249, listOf(OAK_PLANK to 5, STEEL_BAR to 2), level = 27))
 
     /** The rug space's first choice (row 5524). */
@@ -2898,11 +2916,7 @@ class HeadlessHouseTest {
                     client.menu("construction.stairs_up", "construction.stairs_down")
                 }
 
-                // Down waits for the dungeon; Up builds the staircase's foot.
-                build()
-                client.chooseOption(2)
-                client.await("the refusal for Down") { client.messages().firstOrNull { it.text == "[construction.stairs_down_later]" } }
-                assertEquals(10, client.count(OAK_PLANK))
+                // Up builds the staircase's foot.
                 build()
                 client.chooseOption(1)
                 client.await("the staircase") { if (client.shown(OAK_STAIRS, sx, sz)) Unit else null }
@@ -2970,6 +2984,108 @@ class HeadlessHouseTest {
                 client.chooseOption(1)
                 client.await("back down") { client.position?.takeIf { it.level == House.GROUND } }
                 assertNull(player.house!!.room(hx, hz, House.UPPER))
+            }
+        }
+    }
+
+    @Test
+    fun `a staircase goes down from a hall to the dungeon's stairs room, the dungeon's rooms go on through its doorways, and its doorways are open or walled`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("mira").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("mira")!!
+                val hx = House.STARTER_X + 1
+                val hz = House.STARTER_Z
+                player.house!!.rooms += HouseRoom(RoomType.SKILL_HALL, hx, hz)
+                client.command("setlevel construction 72")
+                for (obj in listOf(HAMMER, SAW)) client.command("item $obj 1")
+                // One staircase's materials at a time: two and the candles wouldn't fit in the backpack.
+                fun give(vararg items: Pair<Int, Int>) {
+                    val want = items.map { (obj, count) -> obj to client.count(obj) + count }
+                    for ((obj, count) in items) client.command("item $obj $count")
+                    client.await("the materials") { if (want.all { (obj, count) -> client.count(obj) == count }) Unit else null }
+                }
+                give(OAK_PLANK to 10, STEEL_BAR to 4, EstateAgent.COINS to 15_000)
+                val xp = client.await("level 72") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.level == 72 } }.xp
+                val at = client.goIn(House.BUILD_MODE)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val rx = instance.baseX + (hx shl 3)
+                val rz = instance.baseZ + (hz shl 3)
+                val sx = rx + 3
+                val sz = rz + 3
+
+                // Down: the staircase shows its top in the hall, and is saved as its foot with its way.
+                client.locOp(STAIR_SPACE, sx, sz, House.BUILD)
+                client.await("the creation menu") { if (Furniture.MENU in client.openInterfaces()) Unit else null }
+                client.resumePause(Furniture.MENU, Furniture.MENU_CONTENTS, 1)
+                client.menu("construction.stairs_up", "construction.stairs_down")
+                client.chooseOption(2)
+                client.await("the staircase's top") { if (client.shown(OAK_STAIRS_TOP, sx, sz)) Unit else null }
+                client.await("its XP") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.xp == xp + 680 } }
+                val hall = player.house!!.room(hx, hz)!!
+                assertEquals(mapOf(STAIR_SPACE to OAK_STAIRS, Stairs.DOWN to Stairs.DOWN_VALUE), hall.built.toMap())
+                give(OAK_PLANK to 10, STEEL_BAR to 4)
+
+                // Climb-down with nothing below: the prompt; the stairs room goes under the hall with the staircase's foot,
+                // for its coins and the staircase's materials again, and the player with it.
+                client.locOp(OAK_STAIRS_TOP, sx, sz, 1)
+                client.menu("construction.stairs_bottom_dungeon", "construction.stairs_top_cancel")
+                client.chooseOption(1)
+                client.await("the dungeon") { client.position?.takeIf { it.level == House.DUNGEON } }
+                val bottom = assertNotNull(player.house!!.room(hx, hz, House.DUNGEON))
+                assertEquals(RoomType.DUNGEON_STAIRS, bottom.type)
+                assertEquals(mapOf(STAIR_SPACE to OAK_STAIRS), bottom.built.toMap())
+                client.await("the foot's XP") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.xp == xp + 1_360 } }
+                assertEquals(7_500, client.count(EstateAgent.COINS))
+                assertEquals(OAK_STAIRS, server.world.locs.at(sx, sz, House.DUNGEON).firstOrNull { it.id == OAK_STAIRS }?.id)
+
+                // A corridor through the stairs room's east doorway, turned to put a door on it.
+                client.locOp(House.DUNGEON_DOOR_HOTSPOT, rx + 7, rz + 3, House.BUILD)
+                client.await("the add-room menu") { if (House.ADD_ROOM in client.openInterfaces()) Unit else null }
+                client.resumePause(House.ADD_ROOM, House.ADD_ROOM_LIST, RoomType.DUNGEON_CORRIDOR.id)
+                client.menu("construction.rotate_clockwise", "construction.rotate_anticlockwise", "construction.build_room", "construction.cancel_room")
+                client.chooseOption(3)
+                val corridor = client.await("the corridor") { player.house!!.room(hx + 1, hz, House.DUNGEON) }
+                assertEquals(RoomType.DUNGEON_CORRIDOR, corridor.type)
+                assertEquals(0, client.count(EstateAgent.COINS))
+
+                // Candles on the stairs room's lighting space.
+                give(OAK_PLANK to 4, LIT_CANDLE to 4)
+                client.locOp(DUNGEON_LIGHTING_SPACE, rx + 1, rz + 2, House.BUILD)
+                client.await("the lighting menu") { if (Furniture.MENU in client.openInterfaces()) Unit else null }
+                client.resumePause(Furniture.MENU, Furniture.MENU_CONTENTS, 1)
+                client.await("the candles") { if (client.shown(DUNGEON_CANDLES, rx + 1, rz + 2, House.DUNGEON)) Unit else null }
+                client.await("their XP") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.xp == xp + 1_360 + 243 } }
+
+                // Up again; the hall stays while its staircase leads down.
+                client.locOp(OAK_STAIRS, sx, sz, 1)
+                client.await("back up") { client.position?.takeIf { it.level == House.GROUND } }
+                client.locOp(OAK_STAIRS_TOP, sx, sz, Stairs.REMOVE_ROOM)
+                client.await("the hall's refusal") { client.messages().firstOrNull { it.text == "[construction.stairs_connected]" } }
+
+                // The save keeps the dungeon and the staircase's way.
+                val read = assertNotNull(PlayerSave.fromJson(server.world.snapshot(player).toJson("mira")).house)
+                assertEquals(RoomType.DUNGEON_STAIRS, read.room(hx, hz, House.DUNGEON)?.type)
+                assertEquals(Stairs.DOWN_VALUE, read.room(hx, hz)?.built?.get(Stairs.DOWN))
+                assertEquals(DUNGEON_CANDLES, read.room(hx, hz, House.DUNGEON)?.built?.get(DUNGEON_LIGHTING_SPACE))
+
+                // Out of building mode: the doorway to the corridor is open, the stairs room's north one and the corridor's
+                // far end walled, and the climb down still goes.
+                client.tele(OUTSIDE.x, OUTSIDE.z)
+                client.locOp(House.RIMMINGTON_PORTAL, PORTAL_X, PORTAL_Z, House.ENTER)
+                client.menu("construction.enter_house", "construction.enter_building", "construction.enter_friend", "construction.enter_nothing")
+                client.chooseOption(1)
+                val inside = client.await("the house") { client.position?.takeIf { it.x >= 6400 && it.level == House.GROUND } }
+                val home = assertNotNull(server.world.instances.at(inside.x, inside.z))
+                val bx = home.baseX + (hx shl 3)
+                val bz = home.baseZ + (hz shl 3)
+                fun idsAt(x: Int, z: Int) = server.world.locs.at(x, z, House.DUNGEON).map { it.id }
+                assertTrue(House.DUNGEON_WALL !in idsAt(bx + 7, bz + 3) && House.DUNGEON_DOOR_HOTSPOT !in idsAt(bx + 7, bz + 3), "the doorway to the corridor is open")
+                assertTrue(House.DUNGEON_WALL in idsAt(bx + 3, bz + 7), "the stairs room's north doorway is walled")
+                assertTrue(House.DUNGEON_WALL in idsAt(bx + 15, bz + 3), "the corridor's far end is walled")
+                client.locOp(OAK_STAIRS_TOP, bx + 3, bz + 3, 1)
+                client.await("down out of building mode") { client.position?.takeIf { it.level == House.DUNGEON } }
             }
         }
     }
@@ -3856,6 +3972,9 @@ class HeadlessHouseTest {
         const val OAK_STAIRCASE_ROW = 5644
         const val OAK_STAIRS = 13497
         const val OAK_STAIRS_TOP = 13498
+        const val DUNGEON_LIGHTING_SPACE = 15330
+        const val DUNGEON_CANDLES = 13342
+        const val LIT_CANDLE = 33
         const val TREE_SPACE = 15363
         const val SMALL_PLANT_SPACE = 15366
         const val DEAD_TREE_ROW = 5880
