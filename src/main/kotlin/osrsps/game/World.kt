@@ -221,6 +221,7 @@ import osrsps.game.content.registerVetion
 import osrsps.game.content.registerKingBlackDragon
 import osrsps.game.tzhaar.FightCaves
 import osrsps.game.content.MemberGates
+import osrsps.game.content.BountyHunter
 import osrsps.game.content.registerBountyHunter
 import osrsps.game.content.registerFeroxEnclave
 import osrsps.game.content.registerKaramjaShips
@@ -939,6 +940,7 @@ class World(
         },
         forfeit = { WildernessLairFee.forfeit(it) + RevenantCaves.forfeit(it) },
         diedUnkilled = RevenantCaves::lose,
+        diedLosing = { BountyHunter.payDeathFee(this, it) },
         // The victim's, seen by the killer alone at first: a pickup is a hand-over, which saves the victim with the
         // taker. Never merged into a stack already there, so the loot keeps its own timers.
         dropForKiller = { victim, killer, type, count, x, z, level ->

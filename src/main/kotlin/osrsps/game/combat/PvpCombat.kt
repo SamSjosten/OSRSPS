@@ -1,5 +1,6 @@
 package osrsps.game.combat
 
+import osrsps.game.content.BountyHunter
 import osrsps.game.FountainOfRune
 import osrsps.game.GameRandom
 import osrsps.game.Interaction
@@ -603,6 +604,9 @@ class PvpCombat(
     /** [player] is frozen by [caster]'s [spell] for its ticks, unless frozen or immune already; see the class note. */
     private fun freeze(player: Player, caster: Player, spell: CombatSpell) {
         if (player.freezeTicks > 0 || player.freezeImmunityTicks > 0) return
+        // Nothing binds a player in Bounty Hunter's arena: "binding spells such as ice and grasp spells will not stop
+        // players' movement" (the Wiki's Bounty Hunter page; step N6).
+        if (BountyHunter.inArena(player)) return
         player.freezeTicks = spell.freezeTicks
         player.frozenBy = caster
         player.waypoints.clear()

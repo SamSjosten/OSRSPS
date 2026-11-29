@@ -2,6 +2,7 @@ package osrsps.game.content
 
 import java.util.Locale
 import osrsps.game.Player
+import osrsps.game.Wilderness
 import osrsps.game.World
 import osrsps.game.dialogue.ChatAnim
 import osrsps.game.dialogue.Dialogue
@@ -19,6 +20,7 @@ object BountyHunterLines : Lines("bounty_hunter", "Bounty_Hunter") {
     val WITHDRAW = line("withdraw", "the coffer's second option (Wiki transcript)")
     val COFFER_FULL = line("coffer_full", "a deposit past the coffer's 2,000,000 coins (HELD, words not on the Wiki)")
     val NO_COINS = line("no_coins", "Deposit with no coins in the backpack (HELD, words not on the Wiki)")
+    val NO_PROTECT = line("no_protect", "a protection prayer turned on in the arena (HELD, words not on the Wiki)")
     val COFFER_EMPTY = line("coffer_empty", "Withdraw from an empty coffer (HELD, words not on the Wiki)")
 }
 
@@ -33,10 +35,14 @@ object BountyHunterLines : Lines("bounty_hunter", "Bounty_Hunter") {
  *   The arena's four entrances ([ENTRANCE], Enter) let a player in only with at least [minimum] in it, to a random
  *   spawn tile of [SPAWNS] ("you will spawn somewhere in the arena"); its exits ([EXIT]) put them back in the fort.
  * - In the crater no teleport works ([osrsps.game.combat.Teleblock.refusal]).
+ * - Step N6, the arena's rules (the Wiki's Bounty Hunter page): protection prayers can't be turned on there and go off on
+ *   the way in ([osrsps.game.combat.Prayers]); no ice or bind spell holds a player there
+ *   ([osrsps.game.combat.PvpCombat]); and a death there costs the coffer [deathFee] ([payDeathFee]). Phoenix
+ *   necklaces aren't in the game yet. GUESSED: the fort counts as outside the arena for all three.
  *
  * GUESSED: the arrival tiles; the spawn tiles (open arena tiles picked from the 242 map, spread around it); the coffer
  * loc's Use goes straight to the choice; the amounts asked with the count box; Deposit tops the coffer up to its limit
- * and says so past it. The death fee, targets, emblems and the Emblem Trader's talk and store are steps N6 to N9.
+ * and says so past it. Targets, emblems and the Emblem Trader's talk and store are steps N7 to N9.
  */
 object BountyHunter {
     const val PORTAL = 47346
@@ -55,6 +61,7 @@ object BountyHunter {
     const val MIN_COMBAT = 32
     const val COFFER_MAX = 2_000_000
     const val COINS = 995
+    const val SKULLED_FEE = 10_000
 
     /** Where the Ferox portal lands, south of the fort's portal. GUESSED. */
     val FORT = Tile(3423, 4060)
@@ -111,6 +118,21 @@ object BountyHunter {
         return added
     }
 
+    /** Whether [player] is in the arena: the crater outside its fort, where players fight at level 5. */
+    fun inArena(player: Player): Boolean = Wilderness.inCrater(player.x, player.z) && !Wilderness.inCraterFort(player.x, player.z)
+
+    /** The coffer's fee for a death in the arena: the minimum, or [SKULLED_FEE] when skulled as the player fell. */
+    fun deathFee(player: Player): Int = if (player.deathSkulled) SKULLED_FEE else minimum(player.skills.combatLevel)
+
+    /**
+     * Takes [deathFee] from the coffer of [player], who died in the arena losing items (step N6, the Wiki's Bounty Hunter
+     * page). GUESSED: a coffer short of it is emptied; the coins go to nobody.
+     */
+    fun payDeathFee(world: World, player: Player) {
+        if (!inArena(player)) return
+        setCoffer(world, player, coffer(world, player) - deathFee(player))
+    }
+
     internal fun number(n: Int): String = String.format(Locale.ROOT, "%,d", n)
 }
 
@@ -162,6 +184,7 @@ fun registerBountyHunter(world: World) {
             arriveDelay()
             val spawn = SPAWNS[world.random.nextInt(SPAWNS.size)]
             world.teleport(player, spawn.x, spawn.z, 0)
+            world.prayers.deactivateProtection(player)
         }
         world.handlers.onLoc(EXIT, LEAVE) { op ->
             val loc = op.loc ?: return@onLoc

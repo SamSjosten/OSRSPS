@@ -1,0 +1,29 @@
+{
+  "name": "Bounty Hunter step N6: Protect from Melee comes on in Daimon's Crater's fort, goes off on the way into the arena and can't be turned on there; a death in the arena takes the coffer's 30,000 minimum (::keys on)",
+  "account": "test",
+  "steps": [
+    {"step": "waitForLogin"},
+    {"step": "command", "text": "::keys on", "expectMessage": "Dialogue shows keys"},
+    {"step": "command", "text": "::scenario lumbridge-bare", "expectMessage": "Started scenario lumbridge-bare.", "comment": "::reset at the end puts the account back"},
+    {"step": "command", "text": "::god off", "expectMessage": "You can be hurt again.", "comment": "at the Lumbridge spawn, before the crater"},
+    {"step": "command", "text": "::setlevel all 43", "comment": "combat level 50 or so: the coffer's minimum is 30,000"},
+    {"step": "command", "text": "::varp bounty_hunter.coffer 40000", "expectMessage": "Varp bounty_hunter.coffer"},
+    {"step": "command", "text": "::tele 3417 4063 0", "expectMessage": "Teleported to 3417, 4063, 0", "comment": "the fort, inside the west entrance"},
+    {"step": "waitTicks", "ticks": 3},
+    {"step": "clickWidget", "interfaceId": 541, "component": 23, "op": 1, "comment": "Protect from Melee"},
+    {"step": "assertVarp", "id": 83, "value": 16384, "timeoutMs": 5000, "comment": "on in the fort"},
+    {"step": "locOption", "loc": "Arena", "option": "Enter", "x": 3416, "y": 4063, "timeoutMs": 20000},
+    {"step": "assertVarp", "id": 83, "value": 0, "timeoutMs": 10000, "comment": "off on the way in"},
+    {"step": "clickWidget", "interfaceId": 541, "component": 23, "op": 1},
+    {"step": "assertMessage", "contains": "[bounty_hunter.no_protect]", "timeoutMs": 10000},
+    {"step": "assertVarp", "id": 83, "value": 0, "timeoutMs": 5000},
+    {"step": "command", "text": "::hit 99 me", "expectMessage": ", dead"},
+    {"step": "assertMessage", "contains": "[combat.dead]", "timeoutMs": 10000},
+    {"step": "waitTicks", "ticks": 8, "comment": "the death animation, then the respawn"},
+    {"step": "command", "text": "::varp bounty_hunter.coffer", "expectMessage": "Varp bounty_hunter.coffer = 10000", "comment": "40,000 less the 30,000 minimum"},
+    {"step": "command", "text": "::varp bounty_hunter.coffer 0", "expectMessage": "Varp bounty_hunter.coffer"},
+    {"step": "command", "text": "::tele 3222 3218 0", "expectMessage": "Teleported to 3222, 3218, 0"},
+    {"step": "command", "text": "::reset", "expectMessage": "Back to how you were"},
+    {"step": "command", "text": "::keys off", "expectMessage": "Dialogue shows words"}
+  ]
+}
