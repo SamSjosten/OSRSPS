@@ -156,9 +156,19 @@ object LootChest {
         refresh(world, player)
     }
 
+    /**
+     * Shows the chests open while [player] holds a key with loot left in it, sending the varbit only when that changed.
+     * Run every tick (World), so a key got, picked up, dropped or lost on death shows at once (Codex review on #1089).
+     */
+    fun sync(world: World, player: Player) {
+        if (player.vars.types.varbit(VARBIT_HAS_LOOT) == null) return
+        val loot = if ((0 until LootKeys.MAX).any { held(player, it) && !player.lootKeys[it].isEmpty() }) 1 else 0
+        if (player.vars.getVarbit(VARBIT_HAS_LOOT) != loot) world.interfaces.setVarbitNow(player, VARBIT_HAS_LOOT, loot)
+    }
+
     /** Sends the held keys' loot (an empty inv for the rest), their values and the open tab's slot count. */
     private fun refresh(world: World, player: Player) {
-        setVarbit(world, player, VARBIT_HAS_LOOT, if ((0 until LootKeys.MAX).any { held(player, it) && !player.lootKeys[it].isEmpty() }) 1 else 0)
+        sync(world, player)
         if (!isOpen(player)) return
         val send = { message: net.rsprot.protocol.message.OutgoingGameMessage -> player.session.queue(message) }
         for ((index, key) in player.lootKeys.withIndex()) {
@@ -224,7 +234,7 @@ object LootChest {
         val taken = player.inventory.add(type, wanted)
         if (taken > 0) {
             key.remove(slot, taken)
-            claimed(world, player, index, before - value(world, key))
+            claimed(world, player, index, before - value(world, key), moved = true)
         }
         if (taken < wanted && !quiet) player.message(world.textFor(player)[LootChestLines.NO_ROOM])
         emptied(world, player, index)
@@ -235,11 +245,12 @@ object LootChest {
         if (ironman(world, player)) return
         val key = player.lootKeys[index]
         val before = value(world, key)
+        val items = count(key)
         val result = world.bank.deposit(player.bank, world.bankScreen.tabs(player), key, slot, count)
         if (result is Bank.Deposit.Partly || result == Bank.Deposit.BankFull || result == Bank.Deposit.FullStack) {
             player.message(world.textFor(player)[osrsps.game.bank.BankLines.BANK_FULL])
         }
-        claimed(world, player, index, before - value(world, key))
+        claimed(world, player, index, before - value(world, key), moved = count(key) < items)
         emptied(world, player, index)
     }
 
@@ -267,8 +278,9 @@ object LootChest {
         if (!isOpen(player) || !held(player, index) || ironman(world, player)) return
         val key = player.lootKeys[index]
         val before = value(world, key)
+        val items = count(key)
         world.bankScreen.depositAll(player, key)
-        claimed(world, player, index, before - value(world, key))
+        claimed(world, player, index, before - value(world, key), moved = count(key) < items)
         emptied(world, player, index)
     }
 
@@ -285,7 +297,11 @@ object LootChest {
         if (value > 0) player.vars[varp] = (player.vars[varp].toLong() + value).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     }
 
-    private fun claimed(world: World, player: Player, index: Int, value: Long) {
+    private fun count(inv: Inventory): Long = inv.contents().sumOf { it.second.count.toLong() }
+
+    /** Loot out of key [index] into the backpack or bank: claimed only if any of it [moved] (Codex review on #1089). */
+    private fun claimed(world: World, player: Player, index: Int, value: Long, moved: Boolean) {
+        if (!moved) return
         player.lootKeysTaken += index
         add(player, world.customVars.lootValueClaimedVarp, value)
     }

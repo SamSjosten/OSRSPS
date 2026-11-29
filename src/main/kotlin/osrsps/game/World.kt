@@ -1982,6 +1982,7 @@ class World(
             perPlayer(player, "farming") { farming.process(player) }
             perPlayer(player, "random events") { randomEvents.process(player) }
             perPlayer(player, "White Tree") { osrsps.game.content.PalaceGarden.process(this, player) }
+            perPlayer(player, "loot chest") { LootChest.sync(this, player) }
         }
         trails.process()
         phase = TickPhase.MOVEMENT

@@ -211,6 +211,51 @@ class HeadlessLootChestTest {
         }
     }
 
+    @Test
+    fun `a full bank claims nothing, the chest shows held loot at once, and a lost key forgets its claim`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("eve").use { client ->
+                client.ready(3138, 3625)
+                val world = server.world
+                val eve = world.playerNamed("eve")!!
+                val vars = world.customVars
+
+                // Loot put in a key with no chest touched: the chests show open within a tick, from the key alone.
+                eve.lootKeys[0][0] = GameObj(coins.id, 1_000)
+                client.giveKey(0)
+                client.await("the chest open without a look") { Unit.takeIf { eve.vars.getVarbit(LootChest.VARBIT_HAS_LOOT) == 1 } }
+
+                // A bank whose coins can't grow: Bank-All moves nothing, so the key isn't claimed when it's destroyed.
+                eve.bank.add(coins, Int.MAX_VALUE)
+                client.locOp(LootChest.CHEST, 3138, 3626, LootChest.LOOT)
+                client.await("the window") { Unit.takeIf { LootChest.ID in client.openInterfaces() } }
+                client.ifButton(LootChest.ID, LootChest.WITHDRAW_BANK, 1)
+                client.awaitTicks(2)
+                assertEquals(listOf(GameObj(coins.id, 1_000)), LootKeys.loot(eve, 0))
+                assertTrue(0 !in eve.lootKeysTaken, "nothing went to the bank")
+                client.ifButton(LootChest.ID, LootChest.DESTROY_CONFIRM, 1)
+                client.await("key 0 gone") { client.held().takeIf { it.none { obj -> LootKeys.isKey(obj.id) } } }
+                assertEquals(0, eve.vars[vars.lootKeysClaimedVarp])
+                client.await("the chest shut") { Unit.takeIf { eve.vars.getVarbit(LootChest.VARBIT_HAS_LOOT) == 0 } }
+
+                // Some of key 1 taken, then the key lost on death: its claim goes with it, and the chests shut.
+                client.giveKey(1)
+                eve.lootKeys[1][0] = GameObj(sword.id, 1)
+                eve.lootKeys[1][1] = GameObj(lobster.id, 1)
+                client.locOp(LootChest.CHEST, 3138, 3626, LootChest.LOOT)
+                client.await("key 1's loot sent") { client.inventory(LootKeys.INV0 + 1).filterNotNull().takeIf { it.size == 2 } }
+                client.ifButton(LootChest.ID, LootChest.ITEMS, 1, LootKeys.CAPACITY, sword.id)
+                client.await("the sword") { client.held().takeIf { InvObj(sword.id, 1) in it } }
+                assertTrue(1 in eve.lootKeysTaken)
+                val lost = java.util.concurrent.CompletableFuture<Int>()
+                world.npcScripts.later(1) { lost.complete(LootKeys.takeAll(eve).size) }
+                assertEquals(1, lost.get(10, java.util.concurrent.TimeUnit.SECONDS))
+                assertTrue(eve.lootKeysTaken.isEmpty(), "a lost key's claim is forgotten")
+                client.await("the chest shut after the loss") { Unit.takeIf { eve.vars.getVarbit(LootChest.VARBIT_HAS_LOOT) == 0 } }
+            }
+        }
+    }
+
     private companion object {
         const val BACKPACK = 93
         const val VARPS = 2_000
