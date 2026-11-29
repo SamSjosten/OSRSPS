@@ -162,10 +162,19 @@ class HouseState(
     var prizeRoom: Houses.Cell? = null,
     /** The servant hired from the Servants' Guild, or null for none ([Servants]). */
     var servant: Servants.Servant? = null,
+    /** The servant's paid trips since their fee was last paid, up to [ServantJobs.USES] ([ServantJobs]). */
+    var servantUses: Int = 0,
+    /** The coins in the servant's money bag, shared by every bag in the house ([ServantJobs]). */
+    var moneyBag: Int = 0,
+    /**
+     * What the servant carries for the owner: fetched or un-noted on a trip, or back and not yet handed over or banked.
+     * Saved, so nothing carried is lost to a restart or a full bank (Codex review on #1106).
+     */
+    val servantHeld: MutableList<osrsps.game.InvObj> = ArrayList(),
 ) {
     fun room(x: Int, z: Int, floor: Int = House.GROUND): HouseRoom? = rooms.firstOrNull { it.x == x && it.z == z && it.floor == floor }
 
-    fun copy(): HouseState = HouseState(location, rooms.mapTo(ArrayList()) { it.copy() }, prizeCoins, prizeRoom, servant)
+    fun copy(): HouseState = HouseState(location, rooms.mapTo(ArrayList()) { it.copy() }, prizeCoins, prizeRoom, servant, servantUses, moneyBag, ArrayList(servantHeld))
 
     companion object {
         /**
@@ -211,6 +220,16 @@ object HouseSaves {
             }
         }
         house.servant?.let { put("servant", it.key) }
+        if (house.servantUses > 0) put("servantUses", house.servantUses)
+        if (house.moneyBag > 0) put("moneyBag", house.moneyBag)
+        if (house.servantHeld.isNotEmpty()) {
+            putJsonArray("servantHeld") {
+                for (obj in house.servantHeld) addJsonObject {
+                    put("id", obj.id)
+                    put("count", obj.count)
+                }
+            }
+        }
         putJsonArray("rooms") {
             for (room in house.rooms) {
                 addJsonObject {
@@ -273,7 +292,20 @@ object HouseSaves {
             require(prizeRoom != null && rooms.any { Houses.Cell(it.x, it.z, it.floor) == prizeRoom }) { "Prize coins with no room to hold them" }
         }
         val servant = json["servant"]?.jsonPrimitive?.content?.let { key -> requireNotNull(Servants.Servant.byKey(key)) { "A servant $key" } }
-        return HouseState(location, rooms, prizeCoins, if (prizeCoins > 0) prizeRoom else null, servant)
+        val servantUses = json["servantUses"]?.jsonPrimitive?.int ?: 0
+        require(servantUses in 0..ServantJobs.USES) { "A servant with $servantUses trips unpaid" }
+        val moneyBag = json["moneyBag"]?.jsonPrimitive?.int ?: 0
+        require(moneyBag in 0..ServantJobs.BAG_LIMIT && moneyBag % ServantJobs.BAG_STEP == 0) { "A money bag holding $moneyBag coins" }
+        // What the servant carries is kept whoever the servant is (or none, after a firing with a full bank); a bad
+        // entry is dropped, not the house.
+        val servantHeld = ArrayList<osrsps.game.InvObj>()
+        for (element in json["servantHeld"]?.jsonArray.orEmpty()) {
+            val entry = element.jsonObject
+            val id = entry["id"]?.jsonPrimitive?.int ?: -1
+            val count = entry["count"]?.jsonPrimitive?.int ?: 0
+            if (id >= 0 && count > 0) servantHeld += osrsps.game.InvObj(id, count) else logger.warn { "Dropped a servant's held $count x $id" }
+        }
+        return HouseState(location, rooms, prizeCoins, if (prizeCoins > 0) prizeRoom else null, servant, if (servant == null) 0 else servantUses, moneyBag, servantHeld)
     }
 
     /** Whether this server builds [loc] on [hotspot] in a [type] room: the garden's exit portal, or CON3's furniture. */

@@ -24,6 +24,7 @@ import osrsps.game.look.MakeoverPage
 import osrsps.game.look.MakeoverScreen
 import osrsps.game.skill.construction.Bedroom
 import osrsps.game.skill.construction.Chapel
+import osrsps.game.skill.construction.ServantJobs
 import osrsps.game.skill.construction.Servants
 import osrsps.game.skill.construction.ChapelRoom
 import osrsps.game.skill.construction.GamesRoom
@@ -100,6 +101,7 @@ class HeadlessHouseTest {
         NpcType(id, "Elemental balance", ops = listOf(null, "Banish", null, null, null), internalName = "poh_elemental_balance_1$look")
     }
     private val rick = NpcType(Servants.Servant.RICK.npc, "Rick", ops = listOf("Talk-to", null, null, null, null), internalName = "poh_servant_dogsbody")
+    private val demonButler = NpcType(Servants.Servant.DEMON_BUTLER.npc, "Demon butler", ops = listOf("Talk-to", null, null, null, null), internalName = "poh_servant_demon")
     private val treasureFairy = NpcType(TreasureHunt.FAIRY, "Treasure fairy", internalName = "poh_treasure_hunt_fairy")
     private val jackyJester = NpcType(Jester.JESTER, "Jacky Jester", ops = listOf("Banish", null, null, null, null), internalName = "poh_mimic")
     private val ornateDummyNpc = NpcType(ORNATE_DUMMY_NPC, "<col=00ffff>Ornate undead combat dummy</col>", ops = listOf(null, "Attack", "Detach", "Swap", "Remove"), internalName = "poh_combat_dummy_upgraded_undeadslayer_npc")
@@ -198,6 +200,7 @@ class HeadlessHouseTest {
         LocType(TEAK_TREASURE_CHEST, "Treasure chest", ops = listOf("Open", null, null, "Upgrade", "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(OAK_TREASURE_CHEST + 1, "Treasure chest", ops = listOf("Search", "Close", null, null, null), collision = LocCollisionType(width = 1, length = 1)),
         LocType(Hangman.GAME, "Hangman game", ops = listOf("Activate", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(ServantJobs.MONEY_BAG, "Servant's money bag", ops = listOf("Use", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(OAK_PRIZE_CHEST, "Oak prize chest", ops = listOf("Open", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(OAK_PRIZE_CHEST - 1, "Oak prize chest", ops = listOf(null, null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(ElementalBalance.GAMES.first(), "Elemental balance", ops = listOf("Activate", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
@@ -266,7 +269,8 @@ class HeadlessHouseTest {
         objs[BAGGED_PLANT_1] = ObjType(BAGGED_PLANT_1, "Bagged plant 1")
         objs[WATERING_CAN_8] = ObjType(WATERING_CAN_8, "Watering can(8)")
         objs[KNIFE] = ObjType(KNIFE, "Knife")
-        objs[BONES] = ObjType(BONES, "Bones", iops = listOf("Bury", null, null, null, "Drop"))
+        objs[BONES] = ObjType(BONES, "Bones", iops = listOf("Bury", null, null, null, "Drop"), certlink = NOTED_BONES, category = ServantJobs.BONES_CATEGORY)
+        objs[NOTED_BONES] = ObjType(NOTED_BONES, "Bones", stackable = true, certlink = BONES, certtemplate = 799)
         objs[TINDERBOX] = ObjType(TINDERBOX, "Tinderbox")
         objs[MARRENTILL] = ObjType(MARRENTILL, "Marrentill")
         objs[SLAYER_HELMET] = ObjType(SLAYER_HELMET, "Slayer helmet", wearpos1 = WearPos.HEAD)
@@ -288,7 +292,7 @@ class HeadlessHouseTest {
         val costume = RoomType.COSTUME_ROOM
         val chapel = RoomType.CHAPEL
         val bedroom = RoomType.BEDROOM
-        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, rick, *spheres.toTypedArray())
+        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, rick, demonButler, *spheres.toTypedArray())
         World(
             crcs,
             CollisionMap().apply {
@@ -487,6 +491,12 @@ class HeadlessHouseTest {
             awaitDialogue(key) { it is DialogueView.Chat && it.text == "[$key]" }
             continueDialogue()
         }
+    }
+
+    /** A chat line whose words take values: keys mode shows them after the key. */
+    private fun HeadlessClient.chatWith(shown: String) {
+        awaitDialogue(shown) { it is DialogueView.Chat && it.text == "[$shown]" }
+        continueDialogue()
     }
 
     private fun HeadlessClient.menu(vararg keys: String) {
@@ -1865,8 +1875,8 @@ class HeadlessHouseTest {
                 val servant = client.await("Rick back with the bed") { rickHome() }
                 client.npcOp(servant.index, Servants.TALK_TO)
                 client.chats("construction_servant.rick_talk")
-                client.menu("construction_servant.fire", "construction_servant.never_mind")
-                client.chooseOption(1)
+                client.menu("construction_servant_jobs.go_bank", "construction_servant.fire")
+                client.chooseOption(2)
                 client.menu("construction_servant.fire_yes", "construction_servant.fire_no")
                 client.chooseOption(1)
                 client.chats("construction_servant.youre_fired")
@@ -1876,6 +1886,237 @@ class HeadlessHouseTest {
                 client.continueDialogue()
                 client.awaitClosed()
                 client.await("Rick gone") { if (client.npcs().none { it.id == Servants.Servant.RICK.npc && it.coord.x >= 6400 }) Unit else null }
+            }
+        }
+    }
+
+    @Test
+    fun `Rick fetches planks from the bank after his trip, asks for his fee after eight trips, banks what he is given, and the money bag pays him`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("yul").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("yul")!!
+                client.command("item ${Servants.COINS} 500")
+                client.await("the coins") { if (client.count(Servants.COINS) == 500) Unit else null }
+                // Hired already, on his seventh trip, with ten oak planks in the bank.
+                server.onTick {
+                    val house = player.house!!
+                    house.rooms += HouseRoom(RoomType.BEDROOM, House.STARTER_X + 1, House.STARTER_Z).also { it.built[BED_SPACE] = OAK_BED }
+                    house.rooms += HouseRoom(RoomType.BEDROOM, House.STARTER_X + 1, House.STARTER_Z + 1).also { it.built[BED_SPACE] = OAK_BED }
+                    house.servant = Servants.Servant.RICK
+                    house.servantUses = ServantJobs.USES - 1
+                    player.bank[0] = osrsps.game.InvObj(OAK_PLANK, 10)
+                }
+                val at = client.goIn(House.HOME)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                fun rick() = client.await("Rick") { client.npcs().firstOrNull { it.id == Servants.Servant.RICK.npc && it.coord.x >= instance.baseX } }
+                fun bankOaks() = server.onTick { player.bank.count(OAK_PLANK) }
+                // The amount prompt answered once it is up, not after a guessed wait (Codex review on #1106).
+                fun prompts() = client.clientScripts().count { it.id == osrsps.game.script.ScriptContext.MESLAYER_MODE7 }
+                fun amount(before: Int, count: Int) {
+                    client.await("the amount prompt") { if (prompts() > before) Unit else null }
+                    client.resumeCount(count)
+                }
+
+                // Bring something from the bank: oak planks, as many as he carries (six of the ten).
+                client.npcOp(rick().index, Servants.TALK_TO)
+                client.chats("construction_servant.rick_talk")
+                client.menu("construction_servant_jobs.go_bank", "construction_servant.fire")
+                client.chooseOption(1)
+                client.menu("construction_servant_jobs.take_option", "construction_servant_jobs.bring_option")
+                client.chooseOption(2)
+                client.chats("construction_servant_jobs.ask_fetch", "construction_servant_jobs.rick_fetch_ask")
+                client.menu(
+                    "construction_servant_fetch.plank", "construction_servant_fetch.oak_plank", "construction_servant_fetch.teak_plank",
+                    "construction_servant_fetch.mahogany_plank", "construction_servant_jobs.more",
+                )
+                val fetchPrompts = prompts()
+                client.chooseOption(2)
+                amount(fetchPrompts, 10)
+                client.chats("construction_servant_jobs.rick_very_good")
+                client.awaitClosed()
+                assertEquals(4L, bankOaks())
+                assertTrue(server.onTick { server.world.servantJobs.away(player) })
+                // What he carries is saved with the house while he's away, so a restart can't lose it (Codex review on #1106).
+                val away = server.onTick { osrsps.game.skill.construction.HouseSaves.fromJson(osrsps.game.skill.construction.HouseSaves.toJson(player.house!!)) }
+                assertEquals(listOf(osrsps.game.InvObj(OAK_PLANK, 6)), away.servantHeld)
+                // Building while he's away leaves him on his trip (Codex review on #1106).
+                server.onTick { server.world.servants.settle(server.world.houses.houseAt(at.x, at.z)!!, player.house!!) }
+                assertTrue(server.onTick { server.world.servantJobs.away(player) })
+
+                // Back after his trip with the six; that is his eighth, so he asks for his fee, and it's put off.
+                client.awaitDialogue("Rick back", timeoutMillis = 20_000) { it is DialogueView.Chat && it.text == "[construction_servant_jobs.rick_returned]" }
+                // Counted as he comes back, so walking off from his line doesn't skip it (Codex review on #1106).
+                assertEquals(ServantJobs.USES, player.house!!.servantUses)
+                client.continueDialogue()
+                client.await("the planks") { if (client.count(OAK_PLANK) == 6) Unit else null }
+                client.chatWith("construction_servant_jobs.rick_request fee=500")
+                client.menu("construction_servant_jobs.pay fee=500", "construction_servant_jobs.pay_later", "construction_servant_jobs.fired")
+                client.chooseOption(2)
+                client.chats("construction_servant_jobs.pay_later")
+                client.awaitClosed()
+                assertEquals(ServantJobs.USES, player.house!!.servantUses)
+
+                // Talk-to now asks first; paid, the count starts again, and the last task is offered.
+                client.npcOp(rick().index, Servants.TALK_TO)
+                client.chatWith("construction_servant_jobs.rick_due fee=500")
+                client.menu("construction_servant_jobs.pay fee=500", "construction_servant_jobs.pay_later", "construction_servant_jobs.fired")
+                client.chooseOption(1)
+                client.chatWith("construction_servant_jobs.pay fee=500")
+                client.chats("construction_servant_jobs.rick_paid", "construction_servant.rick_talk")
+                assertEquals(0, client.count(Servants.COINS))
+                assertEquals(0, player.house!!.servantUses)
+                client.menu("construction_servant_jobs.task_fetch count=10 item=Oak plank", "construction_servant_jobs.something_else")
+                client.chooseOption(2)
+                client.menu("construction_servant_jobs.go_bank", "construction_servant.fire")
+                client.chooseOption(1)
+                client.menu("construction_servant_jobs.take_option", "construction_servant_jobs.bring_option")
+                client.chooseOption(1)
+                client.chats("construction_servant_jobs.ask_take", "construction_servant_jobs.rick_take_reply")
+                client.awaitClosed()
+
+                // Three planks used on him go to the bank at once.
+                client.npcTarget(rick().index, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(OAK_PLANK), OAK_PLANK)
+                client.chats("construction_servant_jobs.rick_offer")
+                client.menu("construction_servant_jobs.yes", "construction_servant_jobs.no")
+                val bankPrompts = prompts()
+                client.chooseOption(1)
+                amount(bankPrompts, 3)
+                client.chats("construction_servant_jobs.rick_very_good")
+                client.awaitClosed()
+                assertEquals(3, client.count(OAK_PLANK))
+                assertEquals(7L, bankOaks())
+
+                // On his eighth trip the money bag pays him itself.
+                server.onTick {
+                    player.house!!.servantUses = ServantJobs.USES - 1
+                    player.house!!.moneyBag = 500
+                }
+                client.awaitDialogue("Rick back again", timeoutMillis = 20_000) { it is DialogueView.Chat && it.text == "[construction_servant_jobs.rick_deposited]" }
+                client.continueDialogue()
+                client.awaitClosed()
+                assertEquals(0, player.house!!.servantUses)
+                assertEquals(0, player.house!!.moneyBag)
+                val saved = osrsps.game.skill.construction.HouseSaves.toJson(player.house!!)
+                assertNull(saved["moneyBag"])
+            }
+        }
+    }
+
+    @Test
+    fun `a servant un-notes notes up to what they carry, banks noted bones instead, and the Demon butler won't take bones`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("yul").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("yul")!!
+                server.onTick {
+                    val house = player.house!!
+                    house.rooms += HouseRoom(RoomType.BEDROOM, House.STARTER_X + 1, House.STARTER_Z).also { it.built[BED_SPACE] = OAK_BED }
+                    house.rooms += HouseRoom(RoomType.BEDROOM, House.STARTER_X + 1, House.STARTER_Z + 1).also { it.built[BED_SPACE] = OAK_BED }
+                    house.servant = Servants.Servant.RICK
+                }
+                client.command("item $NOTED_BANANA 10")
+                client.command("item $NOTED_BONES 2")
+                client.command("item $BONES 1")
+                client.await("the items") { if (client.count(NOTED_BANANA) == 10 && client.count(NOTED_BONES) == 2 && client.count(BONES) == 1) Unit else null }
+                val at = client.goIn(House.HOME)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                fun servant(id: Int) = client.await("the servant") { client.npcs().firstOrNull { it.id == id && it.coord.x >= instance.baseX } }
+                fun prompts() = client.clientScripts().count { it.id == osrsps.game.script.ScriptContext.MESLAYER_MODE7 }
+                fun amount(before: Int, count: Int) {
+                    client.await("the amount prompt") { if (prompts() > before) Unit else null }
+                    client.resumeCount(count)
+                }
+
+                // Noted bananas used on Rick: un-noted, six of the ten (what he carries a trip).
+                client.npcTarget(servant(Servants.Servant.RICK.npc).index, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(NOTED_BANANA), NOTED_BANANA)
+                client.menu("construction_servant_jobs.unnote_option", "construction_servant_jobs.bank_option")
+                var before = prompts()
+                client.chooseOption(1)
+                amount(before, 10)
+                client.chats("construction_servant_jobs.rick_very_good")
+                client.awaitClosed()
+                assertEquals(4, client.count(NOTED_BANANA))
+                client.awaitDialogue("Rick back", timeoutMillis = 20_000) { it is DialogueView.Chat && it.text == "[construction_servant_jobs.rick_returned]" }
+                client.continueDialogue()
+                client.await("six bananas") { if (client.count(TeleportObjs.BANANA) == 6) Unit else null }
+                client.awaitClosed()
+
+                // Noted bones aren't offered un-noting: they go to the bank.
+                // Counted before the use: noted bones go straight to the amount prompt (Codex review on #1106).
+                before = prompts()
+                client.npcTarget(servant(Servants.Servant.RICK.npc).index, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(NOTED_BONES), NOTED_BONES)
+                amount(before, 2)
+                client.chats("construction_servant_jobs.rick_very_good")
+                client.awaitClosed()
+                assertEquals(0, client.count(NOTED_BONES))
+                assertEquals(2L, server.onTick { player.bank.count(BONES) + player.bank.count(NOTED_BONES) })
+                client.awaitDialogue("Rick back", timeoutMillis = 20_000) { it is DialogueView.Chat && it.text == "[construction_servant_jobs.rick_deposited]" }
+                client.continueDialogue()
+                client.awaitClosed()
+
+                // The Demon butler won't touch bones.
+                server.onTick {
+                    player.house!!.servant = Servants.Servant.DEMON_BUTLER
+                    server.world.servants.settle(server.world.houses.houseAt(at.x, at.z)!!, player.house!!)
+                }
+                client.npcTarget(servant(Servants.Servant.DEMON_BUTLER.npc).index, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(BONES), BONES)
+                client.chats("construction_servant_jobs.demon_butler_bones")
+                client.awaitClosed()
+                assertEquals(1, client.count(BONES))
+            }
+        }
+    }
+
+    @Test
+    fun `the servant's money bag takes coins in hundreds by its Use and by coins used on it, and gives them back`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("yul").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("yul")!!
+                val at = client.goIn(House.HOME)
+                val bag = ZoneLoc(ServantJobs.MONEY_BAG, LocShape.CENTREPIECE_STRAIGHT, 0, at.x + 1, at.z, House.GROUND)
+                server.onTick {
+                    player.house!!.room(House.STARTER_X, House.STARTER_Z)!!.built[-1] = bag.id
+                    server.world.locs.add(bag)
+                }
+                client.await("the bag") { if (client.shown(bag.id, bag.x, bag.z)) Unit else null }
+                client.command("item ${Servants.COINS} 1000")
+                client.await("the coins") { if (client.count(Servants.COINS) == 1000) Unit else null }
+                fun prompts() = client.clientScripts().count { it.id == osrsps.game.script.ScriptContext.MESLAYER_MODE7 }
+                fun amount(before: Int, count: Int) {
+                    client.await("the amount prompt") { if (prompts() > before) Unit else null }
+                    client.resumeCount(count)
+                }
+
+                // Use, Deposit: 250 asked, 200 go in (hundreds only).
+                client.locOp(bag.id, bag.x, bag.z, ServantJobs.USE)
+                client.menu("construction_servant_jobs.bag_deposit", "construction_servant_jobs.bag_withdraw")
+                var before = prompts()
+                client.chooseOption(1)
+                amount(before, 250)
+                client.await("200 in") { if (client.count(Servants.COINS) == 800) Unit else null }
+                assertEquals(200, player.house!!.moneyBag)
+
+                // Coins used on it: 300 more.
+                before = prompts()
+                client.locTarget(bag.id, bag.x, bag.z, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(Servants.COINS), Servants.COINS)
+                amount(before, 300)
+                client.await("500 in") { if (client.count(Servants.COINS) == 500) Unit else null }
+                assertEquals(500, player.house!!.moneyBag)
+                assertEquals(500, osrsps.game.skill.construction.HouseSaves.toJson(player.house!!)["moneyBag"].toString().toInt())
+
+                // Use, Withdraw: 100 back.
+                client.locOp(bag.id, bag.x, bag.z, ServantJobs.USE)
+                client.menu("construction_servant_jobs.bag_deposit", "construction_servant_jobs.bag_withdraw")
+                before = prompts()
+                client.chooseOption(2)
+                amount(before, 100)
+                client.await("100 back") { if (client.count(Servants.COINS) == 600) Unit else null }
+                assertEquals(400, player.house!!.moneyBag)
             }
         }
     }
@@ -2997,6 +3238,7 @@ class HeadlessHouseTest {
         const val OAK_BURNER = 13208
         const val WOODEN_TORCHES = 13200
         const val BONES = 526
+        const val NOTED_BONES = 527
         const val TINDERBOX = 590
         const val MARRENTILL = 251
         const val ZAMORAK_SYMBOL_ROW = 5719

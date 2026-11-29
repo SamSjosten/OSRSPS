@@ -352,6 +352,7 @@ class Houses(private val world: World) {
             setVarbit(player, House.BUILDING_MODE_VARBIT, 0)
             dropHouseOnly(player)
             world.pvpCombat.leftHouse(player)
+            world.servantJobs.leftHouse(player)
         }
     }
 
@@ -362,6 +363,8 @@ class Houses(private val world: World) {
         setVarbit(player, House.BUILDING_MODE_VARBIT, 0)
         if (houseAt(player.x, player.z) != null) world.poison.curePoison(player)
         dropHouseOnly(player)
+        // What a servant carries goes to the bank before the save (step CON9c).
+        world.servantJobs.leftHouse(player)
     }
 
     /**

@@ -72,6 +72,8 @@ import osrsps.game.skill.construction.PrizeChestLines
 import osrsps.game.skill.construction.ChapelLines
 import osrsps.game.skill.construction.ChiefServantLines
 import osrsps.game.skill.construction.ServantLines
+import osrsps.game.skill.construction.ServantJobLines
+import osrsps.game.skill.construction.ServantFetchLines
 import osrsps.game.skill.construction.CostumeLines
 import osrsps.game.skill.construction.EstateAgentLines
 import osrsps.game.skill.SlayerLines
@@ -208,6 +210,8 @@ object DialogueLines {
         ChapelLines,
         ServantLines,
         ChiefServantLines,
+        ServantJobLines,
+        ServantFetchLines,
         CostumeLines,
         CookLines,
         CookingLines,
