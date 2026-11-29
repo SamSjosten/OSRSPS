@@ -1720,7 +1720,13 @@ final class Steps
 			run.markAction();
 			String error = run.game.itemOption(item, itemId, option);
 			// An item the last command gave may not be in the client's inventory yet: keep trying.
-			return error == null ? Poll.pass("clicked") : Poll.waiting(error);
+			if (error != null)
+			{
+				return Poll.waiting(error);
+			}
+			// (0.31.1) Which op went, and from what, so a wrong op shows in the results (runecraft-pouches s14, Nov 28).
+			String click = run.game.lastItemClick();
+			return Poll.pass(click == null ? "clicked" : "clicked " + click);
 		}
 
 		@Override
