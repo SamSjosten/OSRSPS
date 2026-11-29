@@ -165,6 +165,22 @@ class HeadlessBountyHunterTest {
                 assertTrue(spawn.level == 0)
 
                 client.tele(3412, 4063)
+                // Tele Blocked, then hit by a player: the exit holds them (exploit review R71B-3).
+                fun held(set: () -> Unit) {
+                    val done = java.util.concurrent.CompletableFuture<Unit>()
+                    world.npcScripts.later(1) { set(); done.complete(Unit) }
+                    done.get(10, java.util.concurrent.TimeUnit.SECONDS)
+                    val text = "[${BountyHunterLines.EXIT_COMBAT.key}]"
+                    val before = client.messages().count { it.text == text }
+                    client.locOp(BountyHunter.EXIT, 3413, 4063, BountyHunter.LEAVE)
+                    client.await("held back") { Unit.takeIf { client.messages().count { it.text == text } > before } }
+                    assertEquals(Coord(3412, 4063, 0), client.position)
+                }
+                held { cal.teleblockTicks = 100 }
+                held { cal.teleblockTicks = 0; cal.attackedByPlayerTick = world.tick }
+                val clear = java.util.concurrent.CompletableFuture<Unit>()
+                world.npcScripts.later(1) { cal.attackedByPlayerTick = -1; clear.complete(Unit) }
+                clear.get(10, java.util.concurrent.TimeUnit.SECONDS)
                 client.locOp(BountyHunter.EXIT, 3413, 4063, BountyHunter.LEAVE)
                 client.await("back in the fort") { client.position?.takeIf { it == Coord(3417, 4063, 0) } }
             }
