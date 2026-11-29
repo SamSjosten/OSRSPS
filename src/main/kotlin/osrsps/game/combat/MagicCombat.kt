@@ -109,6 +109,28 @@ class MagicCombat(
     private val inFlight = ArrayList<Cast>()
 
     /**
+     * NPCs a spell is cast on without a fight, as the games room's elemental balance is ([osrsps.game.skill.construction.ElementalBalance]):
+     * for such an NPC, what takes spells there, else null. The cast walks into range, pays and flies as one on a monster
+     * does, and rolls nothing.
+     */
+    var spellTarget: (Npc) -> SpellTarget? = { null }
+
+    /** What takes spells on an NPC that isn't fought ([spellTarget]). */
+    interface SpellTarget {
+        /** Whether [player] may not cast [spell] there now; true once they have been told why. */
+        fun refuses(player: Player, spell: CombatSpell): Boolean
+
+        /** [spell], cast by [player], is on its way: paid for and released, landing later. */
+        fun released(player: Player, spell: CombatSpell) {}
+
+        /** [spell], cast by [player], has landed. */
+        fun landed(player: Player, spell: CombatSpell)
+    }
+
+    /** Spells on their way to a [spellTarget] NPC: the tick each lands, and what it does there. */
+    private val targetFlights = ArrayList<Pair<Long, () -> Unit>>()
+
+    /**
      * Told of every spell that lands on an NPC, as it lands: the caster, the NPC, the spell, and whether it hit (false for
      * a splash). A boss fight listens: the Dagon'hai's channels, stopped by a spell of their element (raid step 23).
      */
@@ -127,6 +149,10 @@ class MagicCombat(
         }
         if (spell.spellbook != Spellbook.of(player)) {
             logger.info { "${player.username} cast ${spell.name} on $npc from spellbook ${Spellbook.of(player)}, not its ${spell.spellbook}" }
+            return
+        }
+        if (spellTarget(npc) != null && !spell.teleblock && spell.staff == null) {
+            player.interaction = MagicInteraction(npc, spell, this)
             return
         }
         if (combat.npcCombat[npc.type] == null) {
@@ -208,6 +234,7 @@ class MagicCombat(
             stopFacing(player)
             return true
         }
+        spellTarget(npc)?.let { target -> return castAtTarget(player, interaction, target) }
         // Checked at every attack, not just the first: a boosted Slayer level can drop back mid-fight, and a player can
         // leave where the NPC is fought.
         val barred = combat.barred(player, npc, type = AttackType.MAGIC)
@@ -269,6 +296,53 @@ class MagicCombat(
         // something else; and that a powered staff takes over after a spellbook cast, as autocast does.
         interaction.spell = null
         return fightSpell(player) == null
+    }
+
+    /**
+     * A spellbook spell on a [spellTarget] NPC: walked into range as on a monster, then cast once (the runes, the casting
+     * animation and the projectile, and the spell's base XP) unless [target] refuses it, and [target] takes it when it
+     * lands. No fight: no roll, no hitsplat, and no autocast after it. Guessed: the base XP, as a cast on a monster gives it whatever it hits.
+     */
+    private fun castAtTarget(player: Player, interaction: MagicInteraction, target: SpellTarget): Boolean {
+        val npc = interaction.npc
+        val spell = interaction.spell
+        if (spell == null) {
+            stopFacing(player)
+            return true
+        }
+        val size = npc.type.size
+        if (!LineOfSight.inRange(collision, player.level, player.x, player.z, 1, npc.x, npc.z, size, size, RANGE)) {
+            interaction.inRange = false
+            val at = Tile(npc.x, npc.z)
+            if (interaction.routedTo != at) {
+                interaction.routedTo = at
+                movement.request(player, RouteTarget.entity(npc.x, npc.z, size), player.invertRun)
+            }
+            return false
+        }
+        interaction.inRange = true
+        interaction.routedTo = null
+        player.waypoints.clear()
+        val tick = currentTick()
+        if (tick < player.nextAttackTick) return false
+        interaction.spell = null
+        if (target.refuses(player, spell) || !ready(player, spell, "$npc", null) || !pay(player, spell, tick, SPEED)) {
+            stopFacing(player)
+            return true
+        }
+        face(player, npc)
+        val distance = LineOfSight.distance(player.x, player.z, 1, npc.x, npc.z, size, size)
+        val landTick = tick + HitDelay.MAGIC.ticks(distance) + HitDelay.ON_NPC
+        if (spell.travel >= 0) projectile(flight(player, npc.x, npc.z, npc.index + 1, spell.travel, landTick - tick))
+        player.skills.addTenths(Skill.MAGIC, spell.xpTenths)
+        target.released(player, spell)
+        targetFlights += landTick to {
+            if (npcs[npc.index] === npc && !npc.outOfPlay) {
+                if (spell.impact >= 0) npc.effects.spotanim(0, spell.impact, IMPACT_HEIGHT)
+                target.landed(player, spell)
+            }
+        }
+        return true
     }
 
     /**
@@ -463,6 +537,11 @@ class MagicCombat(
      */
     fun process() {
         val tick = currentTick()
+        if (targetFlights.isNotEmpty()) {
+            val landing = targetFlights.filter { it.first <= tick }
+            targetFlights.removeAll(landing)
+            for ((_, land) in landing) land()
+        }
         val iterator = inFlight.iterator()
         while (iterator.hasNext()) {
             val cast = iterator.next()
