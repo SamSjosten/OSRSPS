@@ -76,7 +76,9 @@ class Kitchen(private val world: World, private val houses: Houses) {
          * house-only gameval names (poh_kettle_empty, poh_teapot_*, poh_*cup_empty, poh_beer_glass). Milk, eggs, flour
          * and the rest of the ordinary ingredients and tools leave with the player.
          */
-        val HOUSE_ONLY: Set<Int> = setOf(TEA_LEAVES, KETTLE, CLAY_TEAPOT, PORCELAIN_TEAPOT, GILT_TEAPOT, CLAY_CUP, PORCELAIN_CUP, GILT_CUP, BEER_GLASS)
+        val HOUSE_ONLY: Set<Int> = setOf(TEA_LEAVES, KETTLE, CLAY_TEAPOT, PORCELAIN_TEAPOT, GILT_TEAPOT, CLAY_CUP, PORCELAIN_CUP, GILT_CUP, BEER_GLASS) +
+            // A servant's teas, plain and milky (the Wiki's Cup of tea (Player-owned house): leaving the house takes them; step CON9e).
+            ServantServing.TEAS.keys
 
         /** What each larder (poh_larder_1 to 3) and each shelves (poh_kitchen_shelves_1 to 7, and their crockery) gives. */
         val SUPPLIES: Map<Int, List<Int>> = buildMap {

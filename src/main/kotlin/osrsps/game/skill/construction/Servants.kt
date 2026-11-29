@@ -174,15 +174,19 @@ class Servants(private val world: World, private val houses: Houses) {
         chatNpc(ChatAnim.HAPPY, of(servant, "hired"))
     }
 
-    private suspend fun Dialogue.inHouse(servant: Servant, npc: Npc) = with(ServantLines) {
+    /**
+     * Talk-to on [servant] in the owner's house, or the owner [rang] a bell-pull: wages and anything held first (step
+     * CON9c), then their greeting, the last trip again, and their menu (Transcript:Butler).
+     */
+    internal suspend fun Dialogue.inHouse(servant: Servant, npc: Npc, rang: Boolean = false) = with(ServantLines) {
         val jobs = world.servantJobs
-        // Wages owed and anything held come first (step CON9c).
         if (!with(jobs) { settle(servant, npc) }) return@with
-        chatNpc(ChatAnim.NEUTRAL, of(servant, "talk"))
+        chatNpc(ChatAnim.NEUTRAL, if (rang) ServantServingLines.of(servant, "rang") else of(servant, "talk"))
         if (with(jobs) { repeatLast(servant, npc) }) return@with
         // Only the Cook and the butlers go to the sawmill (step CON9d).
-        val options = listOfNotNull(ServantJobLines.GO_BANK, ServantJobLines.GO_SAWMILL.takeIf { servant.sawmill }, FIRE)
+        val options = listOfNotNull(ServantServingLines.SERVE, ServantJobLines.GO_BANK, ServantJobLines.GO_SAWMILL.takeIf { servant.sawmill }, FIRE)
         when (options.getOrNull(choice(*options.toTypedArray()) - 1)) {
+            ServantServingLines.SERVE -> with(world.servantServing) { serve(servant) }
             ServantJobLines.GO_BANK -> with(jobs) { bankMenu(servant, npc) }
             ServantJobLines.GO_SAWMILL -> chatNpc(ChatAnim.HAPPY, ServantJobLines.of(servant, "sawmill_ask"))
             FIRE -> {

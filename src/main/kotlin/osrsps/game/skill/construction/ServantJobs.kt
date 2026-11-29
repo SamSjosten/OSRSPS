@@ -117,7 +117,8 @@ object ServantJobLines : Lines("construction_servant_jobs", "Transcript:Butler a
  * paid as they leave after the fee is said and confirmed; noted logs are un-noted first, as any note. Their Talk-to
  * has Go to the sawmill..., which only asks for the logs. GUESSED: the fee is asked again on Repeat last task, and a
  * player without the coins gets a box saying so.
- * Left out until its step: serving (CON9e). Also left out: a servant holding items following the owner as a pet.
+ * Serving and the bell-pull are [ServantServing] (step CON9e). Left out: a servant holding items following the owner as
+ * a pet.
  */
 class ServantJobs(private val world: World, private val houses: Houses, private val servants: Servants) {
     /** What a servant was asked to do on a bank trip: [obj] is the item fetched or banked, or the note un-noted. */
@@ -376,8 +377,8 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
                 bankAll(player)
                 continue
             }
-            if (player.level == npc.level) beside(player)?.let { (x, z) -> world.npcs.teleport(npc, x, z) }
             world.show(npc)
+            summon(player, npc)
             world.scripts.start(player) { world.dialogues.start(this, npc) { back(trip) } }
         }
     }
@@ -390,7 +391,16 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
     /** Whether [npc] is a servant away on a bank trip now (kept where it is when the house's rooms change). */
     fun travelling(npc: Npc): Boolean = trips.values.any { it.npc === npc }
 
-    private fun beside(player: Player): Pair<Int, Int>? =
+    /**
+     * Brings [npc] to stand beside [player], on their floor whichever floor its bedroom is on, and keeps it there,
+     * facing them, while they talk (Codex review on #1111).
+     */
+    internal fun summon(player: Player, npc: Npc) {
+        beside(player)?.let { (x, z) -> world.npcs.teleport(npc, x, z, player.level) }
+        world.npcs.engage(npc, player, world.tick)
+    }
+
+    internal fun beside(player: Player): Pair<Int, Int>? =
         listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1, 1 to 1, -1 to -1, 1 to -1, -1 to 1)
             .map { (dx, dz) -> player.x + dx to player.z + dz }
             .firstOrNull { (x, z) -> world.canStand(x, z, player.level) && houses.houseAt(x, z) != null }

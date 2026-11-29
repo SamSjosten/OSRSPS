@@ -186,14 +186,15 @@ class Npcs(
     }
 
     /**
-     * Moves [npc] straight to [x], [z] on its level, as a fishing spot moves: the client draws it there with no walk in
-     * between (NPC info's teleport with jump). Anything it was walking to is dropped.
+     * Moves [npc] straight to [x], [z] on [level] (its own unless given), as a fishing spot moves: the client draws it
+     * there with no walk in between (NPC info's teleport with jump). Anything it was walking to is dropped.
      */
-    fun teleport(npc: Npc, x: Int, z: Int) {
+    fun teleport(npc: Npc, x: Int, z: Int, level: Int = npc.level) {
         if (npcs[npc.index] !== npc) return
         occupy(npc, -1)
         npc.x = x
         npc.z = z
+        npc.level = level
         npc.destination = null
         occupy(npc, 1)
         npc.avatar?.teleport(npc.level, x, z, true)
