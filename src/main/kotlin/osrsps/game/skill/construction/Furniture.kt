@@ -663,11 +663,15 @@ object FurnitureBuilds {
         5813 to Build(13670, 15_000),
         5814 to Build(13671, 25_000),
         // The floor decoration (the basic wood style's, poh_floordecor_rimmington) and the steel cage on each floor tile.
-        // Left out until the oubliette (step CON10e) gives them somewhere to drop players: the trapdoor (built as the floor
-        // decoration, so no loc of its own to tell it by) and the lesser and greater magic cages (one 2 by 2 loc over the
-        // four floor spaces, which share one hotspot type).
+        // The trapdoor (step CON10h) is kept as the pitfall the Trapdoor page gives it (deserttreasure_pitfall, its
+        // opening), shown as the floor decoration until the lever opens it ([Stairs.shown]); the lesser and greater
+        // magic cages (poh_magic_cage_lesser, _greater) are one 2 by 2 loc over the four floor spaces, which share one
+        // hotspot type, put down on the first of them ([Houses] furnish).
         5815 to Build(13689, 700),
         5816 to Build(13681, 1_100),
+        5817 to Build(6521, 770),
+        5818 to Build(13682, 2_700),
+        5819 to Build(13683, 4_700),
         // Oak, teak and mahogany levers (poh_lever_oak_4, _teak_4, _mag_4) and trapdoors (poh_trapdoor_oak_7 to _mag_7).
         // Pull, Challenge-mode, Open and Go-down need the dungeon below (step CON10e).
         5824 to Build(13674, 300),
@@ -1010,7 +1014,7 @@ object FurnitureBuilds {
         (RoomType.SUPERIOR_GARDEN to 5) to 5987..5990,
         (RoomType.SUPERIOR_GARDEN to 6) to 5987..5990,
         (RoomType.THRONE_ROOM to 0) to 5808..5814,
-        (RoomType.THRONE_ROOM to 1) to listOf(5815, 5816),
+        (RoomType.THRONE_ROOM to 1) to 5815..5819,
         (RoomType.THRONE_ROOM to 2) to listOf(5587, 5588, 5589, 5820, 5821, 5822, 6027),
         (RoomType.THRONE_ROOM to 3) to 5824..5826,
         (RoomType.THRONE_ROOM to 4) to 5584..5586,

@@ -322,6 +322,8 @@ class Stairs(private val world: World, private val houses: Houses, private val f
 
         /** What [hotspot] in [room] shows with [built] on it: a staircase going down shows its top. */
         fun shown(room: HouseRoom, hotspot: Int, built: Int): Int {
+            // A throne room's trapdoor shows as its floor decoration (step CON10h).
+            if (built == Oubliette.FLOOR_TRAPDOOR) return Oubliette.FLOOR_DECORATION
             if (hotspot != stairSpace(room.type) || !down(room)) return built
             return staircase(room)?.let { FurnitureBuilds.BUILDS[it]?.locFor(FurnitureBuilds.STAIRS_TOP) } ?: built
         }
