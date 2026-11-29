@@ -245,7 +245,8 @@ object Beekeeper : RandomEvent("beekeeper", 6747) {
         else world.randomEvents.reward(player, NOTED_FLAX, 1 + world.random.nextInt(FLAX_MAX))
     }
 
-    private fun owns(player: Player, id: Int) = player.inventory.count(id) > 0 || player.equipment.count(id) > 0 || player.bank.count(id) > 0
+    private fun owns(player: Player, id: Int) =
+        player.inventory.count(id) > 0 || player.equipment.count(id) > 0 || player.bank.count(id) > 0 || (player.costumes[id] ?: 0) > 0
 
     private fun setVarbit(player: Player, id: Int, value: Int) {
         if (player.vars.types.varbit(id) != null) player.vars.setVarbit(id, value)

@@ -176,7 +176,8 @@ object Mime : RandomEvent("mime", 6753) {
         }
     }
 
-    private fun owns(player: Player, id: Int) = player.inventory.count(id) > 0 || player.equipment.count(id) > 0 || player.bank.count(id) > 0
+    private fun owns(player: Player, id: Int) =
+        player.inventory.count(id) > 0 || player.equipment.count(id) > 0 || player.bank.count(id) > 0 || (player.costumes[id] ?: 0) > 0
 
     /** IF_SETEVENTS events2 bit for op 1. */
     private const val OP1 = 1 shl 0

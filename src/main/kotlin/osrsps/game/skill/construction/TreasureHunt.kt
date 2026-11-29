@@ -96,6 +96,8 @@ class TreasureHunt(private val world: World, private val houses: Houses) {
         val house = houses.houseAt(loc.x, loc.z) ?: return
         val hunt = current(house) ?: return
         if (hunt.game.x != loc.x || hunt.game.z != loc.z || hunt.game.level != loc.level || player.inventory.count(STONE) > 0) return
+        // One stone a hunt: a dropped stone isn't given again (exploit review R70B-1).
+        if (player.saveKey in hunt.last) return
         give(hunt, player)
     }
 

@@ -1456,6 +1456,17 @@ class HeadlessHouseTest {
                 client.ifButton(CostumeRoom.MAIN, CostumeRoom.ITEMS, 1, 0)
                 client.await("the teak plank back") { if (client.count(TEAK_PLANK) == 1 && stored().isEmpty()) Unit else null }
                 assertTrue(!server.onTick { server.world.costumeRoom.holdsAny(player, OAK_TREASURE_CHEST) })
+
+                // Remove-room keeps a costume room whose storage holds anything, as removing its piece does (exploit review
+                // R70B-2): Build on the parlour's east doorway, onto the costume room, refuses.
+                server.onTick { player.costumes[TEAK_PLANK] = 1 }
+                val build = client.goIn(House.BUILD_MODE)
+                val home = assertNotNull(server.world.instances.at(build.x, build.z))
+                val px = home.baseX + (House.STARTER_X shl 3)
+                val pz = home.baseZ + ((House.STARTER_Z + 1) shl 3)
+                client.locOp(House.DOOR_HOTSPOT_LEFT, px + 7, pz + 3, House.BUILD)
+                client.await("the costume room kept") { client.messages().firstOrNull { it.text == "[construction_costume.not_empty]" } }
+                assertNotNull(player.house!!.room(House.STARTER_X + 1, House.STARTER_Z + 1))
             }
         }
     }
@@ -1648,6 +1659,14 @@ class HeadlessHouseTest {
                 client.locOp(TreasureHunt.GAME, at.x + 1, at.z, TreasureHunt.ACTIVATE)
                 client.await("a stone at last") { if (client.count(TreasureHunt.STONE) == 1) Unit else null }
                 client.await("the house open again") { if (client.shown(TreasureHunt.OPEN, at.x + 1, at.z)) Unit else null }
+
+                // One stone a hunt: one dropped isn't given again (exploit review R70B-1), and it stays in the house.
+                assertTrue(TreasureHunt.STONE in osrsps.game.skill.construction.HouseOnly.OBJS)
+                server.onTick { wren.inventory.remove((0 until 28).first { wren.inventory[it]?.id == TreasureHunt.STONE }) }
+                client.await("the stone gone") { if (client.count(TreasureHunt.STONE) == 0) Unit else null }
+                client.locOp(TreasureHunt.OPEN, at.x + 1, at.z, TreasureHunt.ACTIVATE)
+                client.awaitTicks(5)
+                assertEquals(0, client.count(TreasureHunt.STONE))
             }
         }
     }
