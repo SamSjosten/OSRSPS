@@ -36,14 +36,17 @@ object EmblemTraderLines : Lines("emblem_trader", "Transcript:Emblem Trader") {
  *   player after the warning, or for a skulled one the offer to make it last the full 20 minutes.
  * - **Rewards**: his two lines, no rewards out here. **Skull**: the skull menu, or the extension for a skulled player.
  *
- * Live, "he will only accept [ancient artefacts] on the official Bounty Hunter world"; this server has no Bounty Hunter,
- * so as on every other world he takes none (artefacts sell on the Grand Exchange). INFERRED: Skull going straight to
+ * Live, "he will only accept [ancient artefacts] on the official Bounty Hunter world"; GUESSED: here he takes none,
+ * his transcript having no words for it (artefacts sell on the Grand Exchange). INFERRED: Skull going straight to
  * the menu that Talk-to's option opens; a skull that "can be extended" as one with less than the 20 minutes left; the
- * skull's 20 minutes. GUESSED: the chathead faces. Not built: the skull colours by risk, his Daimon's Crater and Grand
- * Exchange forms, the Bounty Hunter store.
+ * skull's 20 minutes. GUESSED: the chathead faces. His Edgeville and Grand Exchange form ([OUTSIDE]) talks the same; his Daimon's
+ * Crater form and the Bounty Hunter store are [BountyHunterTrader]'s. Not built: the skull colours by risk.
  */
 object EmblemTrader {
     const val ID = 7943
+
+    /** `emblem_trader` 308, the same man at Edgeville and the Grand Exchange (Bounty Hunter step N9). */
+    const val OUTSIDE = 308
     const val TALK_TO = 1
     const val REWARDS = 3
     const val SKULL = 5
@@ -57,10 +60,12 @@ object EmblemTrader {
 
 fun registerEmblemTrader(world: World) {
     with(EmblemTrader) {
-        world.handlers.onNpc(ID, TALK_TO) { op -> world.dialogues.start(this, op.npc) { talk(player) } }
-        world.handlers.onNpc(ID, REWARDS) { op -> world.dialogues.start(this, op.npc) { noRewards() } }
-        world.handlers.onNpc(ID, SKULL) { op ->
-            world.dialogues.start(this, op.npc) { if (player.skullTicks > 0) extend(player) else skull(player) }
+        for (id in listOf(ID, OUTSIDE)) {
+            world.handlers.onNpc(id, TALK_TO) { op -> world.dialogues.start(this, op.npc) { talk(player) } }
+            world.handlers.onNpc(id, REWARDS) { op -> world.dialogues.start(this, op.npc) { noRewards() } }
+            world.handlers.onNpc(id, SKULL) { op ->
+                world.dialogues.start(this, op.npc) { if (player.skullTicks > 0) extend(player) else skull(player) }
+            }
         }
     }
 }
@@ -85,18 +90,18 @@ private suspend fun Dialogue.talk(player: Player) = with(EmblemTraderLines) {
     }
 }
 
-private suspend fun Dialogue.noRewards() = with(EmblemTraderLines) {
+internal suspend fun Dialogue.noRewards() = with(EmblemTraderLines) {
     chatNpc(ChatAnim.NEUTRAL, NO_REWARDS)
     chatNpc(ChatAnim.NEUTRAL, DAIMON)
 }
 
-private suspend fun Dialogue.skull(player: Player) = with(EmblemTraderLines) {
+internal suspend fun Dialogue.skull(player: Player) = with(EmblemTraderLines) {
     if (choice(SKULL_GIVE, CANCEL, title = text(SKULL_WARNING)) != 1) return
     player.skullTicks = EmblemTrader.SKULL_TICKS
     objbox(EmblemTrader.SKULL_OBJ, SKULLED)
 }
 
-private suspend fun Dialogue.extend(player: Player) = with(EmblemTraderLines) {
+internal suspend fun Dialogue.extend(player: Player) = with(EmblemTraderLines) {
     if (!EmblemTrader.canExtend(player)) return chatNpc(ChatAnim.NEUTRAL, CANT_EXTEND)
     if (choice(YES, NO, title = text(EXTEND_TITLE)) != 1) return
     player.skullTicks = EmblemTrader.SKULL_TICKS

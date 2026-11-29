@@ -91,7 +91,7 @@ class OmnishopScreen(
         openModal(player, FrameSlot.MAINMODAL, MAIN)
         openModal(player, FrameSlot.SIDEMODAL, SIDE)
         open[player] = Open(shop, owner)
-        // The stock before the scripts that count it; a shop with no stock inv (the Agility Arena Store) has none to send.
+        // The stock before the scripts that count it; a shop with no stock inv (the Agility Arena Store, Bounty Hunter's) has none to send.
         if (shop.inv >= 0) {
             val stock = owner.stock(player)
             stock.resendAll()
@@ -106,7 +106,7 @@ class OmnishopScreen(
 
     /** A reconnect: the open shop's stock goes again in full with the next [flush], as an update may have been lost. */
     fun resync(player: Player) {
-        open[player]?.let { it.owner.stock(player).resendAll() }
+        open[player]?.takeIf { it.shop.inv >= 0 }?.let { it.owner.stock(player).resendAll() }
     }
 
     /** The window closed. */
