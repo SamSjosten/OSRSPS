@@ -90,6 +90,8 @@ final class ClientGame implements Game
 	 * RSMod), for when the slot's component has no ops of its own to read.
 	 */
 	private static final int[] INVENTORY_IOP_BUTTON_OPS = {2, 3, 4, 6, 7};
+	/** See {@link #lastItemClick()}. */
+	private volatile String lastItemClick;
 
 	/** The equipment tab's slot components by wearpos (0 head to 13 ammo); 0 where no slot is shown. */
 	private static final int[] WORN_SLOT_COMPONENTS = {
@@ -1353,6 +1355,7 @@ final class ClientGame implements Game
 		int itemId = items[slot].getId();
 		ItemComposition c = client.getItemDefinition(itemId);
 		int op = -1;
+		String[] slotActions = null;
 		if (isExamine(option))
 		{
 			op = EXAMINE_OP;
@@ -1362,7 +1365,8 @@ final class ClientGame implements Game
 			// The slot's own ops, as the client builds its menu from them: action i is op i + 1. Not yet seen in the
 			// client: whether the inventory's slots carry the item's ops; if not, the item's iops as our server maps them.
 			Widget child = panel.getChild(slot);
-			op = actionOp(child == null ? null : child.getActions(), option);
+			slotActions = child == null ? null : child.getActions();
+			op = actionOp(slotActions, option);
 			String[] iops = c.getInventoryActions();
 			for (int i = 0; op < 0 && iops != null && i < iops.length && i < INVENTORY_IOP_BUTTON_OPS.length; i++)
 			{
@@ -1376,8 +1380,16 @@ final class ClientGame implements Game
 		{
 			return what + " has no option \"" + option + "\"";
 		}
+		lastItemClick = "op " + op + " on slot " + slot + " (slot actions " + Arrays.toString(slotActions) + ", iops "
+			+ Arrays.toString(c.getInventoryActions()) + ")";
 		client.menuAction(slot, InterfaceID.Inventory.ITEMS, ccOp(op), op, itemId, option, c.getName());
 		return null;
+	}
+
+	@Override
+	public String lastItemClick()
+	{
+		return lastItemClick;
 	}
 
 	@Override
