@@ -180,6 +180,27 @@ class HeadlessWildernessAgilityTest {
                 client.await("stopped on the way") { Unit.takeIf { refusals() == 4 } }
                 client.awaitTicks(3)
                 assertTrue(client.position != Coord(3004, 3937, 0) && client.position!!.z < 3940, "short of the pipe: ${client.position}")
+                // Codex review on #1072: a freeze landing as the walk's last step is taken (PvP hits land in the
+                // movement phase, after scripts) finds the walk done; it is checked again there, so the pipe doesn't go.
+                player.freezeTicks = 0
+                client.tele(3004, 3941)
+                val frozeAtStart = java.util.concurrent.CompletableFuture<Unit>()
+                fun watchStart() {
+                    server.world.npcScripts.later(1) {
+                        if (player.x == 3004 && player.z == 3937) {
+                            player.freezeTicks = 50
+                            frozeAtStart.complete(Unit)
+                        } else if (!frozeAtStart.isDone) {
+                            watchStart()
+                        }
+                    }
+                }
+                watchStart()
+                client.locOp(PIPE, 3004, 3938, 1)
+                frozeAtStart.get(10, java.util.concurrent.TimeUnit.SECONDS)
+                client.await("refused at the start") { Unit.takeIf { refusals() == 5 } }
+                client.awaitTicks(3)
+                assertEquals(Coord(3004, 3937, 0), client.position, "still at the pipe's start, not through it")
             }
         }
     }

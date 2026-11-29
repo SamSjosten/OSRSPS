@@ -395,6 +395,12 @@ class Agility(private val world: World, val data: AgilityData) {
             return
         }
         if (!walkTo(route.from)) return
+        // Again once there: a freeze landing in the movement phase of the walk's last step (PvP hits land just before
+        // movement) finds the walk already done, so the check in it never sees it (Codex review on #1072).
+        if (obstacle.frozenGraceTicks >= 0 && maxOf(player.freezeTicks, player.rootedTicks) > obstacle.frozenGraceTicks) {
+            player.message(world.textFor(player)[osrsps.game.combat.PvpLines.MAGICAL_FORCE])
+            return
+        }
         val success = when {
             obstacle.rigged -> rigs[obstacle.key]?.invoke(player, loc) ?: true
             player.hitpoints <= obstacle.safeAtHp -> true
