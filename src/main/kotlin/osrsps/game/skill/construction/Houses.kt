@@ -597,6 +597,8 @@ class Houses(private val world: World) {
             return world.message(player, ConstructionLines.REMOVE_PORTAL)
         }
         if (supports(state, room)) return world.message(player, ConstructionLines.REMOVE_SUPPORTING)
+        // A games room whose prize chest holds coins stays, as its chest does (Codex review on #1090).
+        if (world.prizeChest.holdsRoom(player, room)) return world.message(player, PrizeChestLines.NOT_EMPTY)
         var pick = 0
         world.dialogues.start(context) {
             pick = choice(ConstructionLines.REMOVE_YES, ConstructionLines.REMOVE_NO, title = text(ConstructionLines.REMOVE_TITLE))

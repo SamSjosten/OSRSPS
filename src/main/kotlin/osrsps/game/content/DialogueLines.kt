@@ -68,6 +68,7 @@ import osrsps.game.skill.construction.HangmanLines
 import osrsps.game.skill.construction.JesterLines
 import osrsps.game.skill.construction.TreasureHuntLines
 import osrsps.game.skill.construction.ElementalBalanceLines
+import osrsps.game.skill.construction.PrizeChestLines
 import osrsps.game.skill.construction.CostumeLines
 import osrsps.game.skill.construction.EstateAgentLines
 import osrsps.game.skill.SlayerLines
@@ -200,6 +201,7 @@ object DialogueLines {
         JesterLines,
         TreasureHuntLines,
         ElementalBalanceLines,
+        PrizeChestLines,
         CostumeLines,
         CookLines,
         CookingLines,

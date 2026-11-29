@@ -102,7 +102,7 @@ class MakeRecipe(
  */
 class Making(private val world: World) {
     /** What each player is making: the recipe and how many are left. */
-    private class Job(val recipe: MakeRecipe, var left: Int, var made: Int = 0)
+    private class Job(val recipe: MakeRecipe, var left: Int, val fee: Smithing.FurnaceFee?, var made: Int = 0)
 
     /**
      * [recipes] (what one pair of items can make, in the box's order), offered in the Make-X box under [title], then
@@ -115,11 +115,13 @@ class Making(private val world: World) {
         title: Line = MakeLines.TITLE,
         alwaysAsk: Boolean = true,
         fromMovement: Boolean = false,
+        fee: Smithing.FurnaceFee? = null,
     ) {
         require(recipes.size in 1..Chatbox.SKILLMULTI_MAX_ITEMS) { "The Make-X box shows 1 to ${Chatbox.SKILLMULTI_MAX_ITEMS} items, not ${recipes.size}" }
         val player = context.player
         val most = recipes.maxOf { it.times(player.inventory) }
         if (most <= 0) return
+        if (fee != null && !fee.canPay(player)) return fee.refuse(context)
         val skipped = !alwaysAsk && recipes.size == 1 && most == 1
         val (index, quantity) = if (skipped) {
             0 to 1
@@ -130,14 +132,15 @@ class Making(private val world: World) {
         }
         val recipe = recipes.getOrNull(index) ?: return
         // A box answered resumes in the input phase, whatever started it.
-        start(context, recipe, quantity, fromMovement = skipped && fromMovement)
+        start(context, recipe, quantity, fromMovement = skipped && fromMovement, fee = fee)
     }
 
     /**
      * Starts making [quantity] of [recipe] for the context's player, after checking their level. [fromMovement] when it
-     * starts in the movement phase, as an item used on a loc on arrival does.
+     * starts in the movement phase, as an item used on a loc on arrival does. [fee] is a furnace's charge for each one
+     * made (Shilo Village's, R70A-1), taken as each is made and stopping it when it can't be paid.
      */
-    fun start(context: ScriptContext, recipe: MakeRecipe, quantity: Int, fromMovement: Boolean = false) {
+    fun start(context: ScriptContext, recipe: MakeRecipe, quantity: Int, fromMovement: Boolean = false, fee: Smithing.FurnaceFee? = null) {
         val player = context.player
         // The box closes as the making starts, so the weak queue isn't held up by it.
         world.interfaces.closeChatModal(player)
@@ -150,7 +153,7 @@ class Making(private val world: World) {
         if (!levelled(player, recipe, tell = true)) return
         if (quantity <= 0 || recipe.times(player.inventory) <= 0) return
         if (keptInRaid(player, recipe)) return
-        val job = Job(recipe, quantity)
+        val job = Job(recipe, quantity, fee)
         if (recipe.anim >= 0) player.anim(recipe.anim)
         // The movement phase comes after the tick's script phase, which is where this queue's delay first counts down.
         val delay = if (fromMovement) recipe.first - 1 else recipe.first
@@ -183,7 +186,11 @@ class Making(private val world: World) {
         // Guessed: a boost wearing off below the level stops it without a word.
         if (!levelled(player, recipe, tell = false)) return
         val before = player.skills.baseLevel(recipe.skill)
+        // Checked before and paid after, so a product that won't fit costs nothing; nothing runs in between.
+        val fee = job.fee
+        if (fee != null && !fee.canPay(player)) return
         if (!make(player, recipe)) return
+        fee?.pay(player)
         job.left--
         job.made++
         if (player.skills.baseLevel(recipe.skill) > before) return
