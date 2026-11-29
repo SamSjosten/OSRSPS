@@ -7,6 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.math.abs
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.io.TempDir
 import osrsps.game.InvObj
@@ -25,6 +26,7 @@ import osrsps.game.look.MakeoverScreen
 import osrsps.game.skill.construction.Bedroom
 import osrsps.game.skill.construction.Chapel
 import osrsps.game.skill.construction.ServantJobs
+import osrsps.game.skill.construction.ServantServing
 import osrsps.game.skill.construction.Servants
 import osrsps.game.skill.construction.ChapelRoom
 import osrsps.game.skill.construction.GamesRoom
@@ -201,6 +203,7 @@ class HeadlessHouseTest {
         LocType(TEAK_TREASURE_CHEST, "Treasure chest", ops = listOf("Open", null, null, "Upgrade", "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(OAK_TREASURE_CHEST + 1, "Treasure chest", ops = listOf("Search", "Close", null, null, null), collision = LocCollisionType(width = 1, length = 1)),
         LocType(Hangman.GAME, "Hangman game", ops = listOf("Activate", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(ServantServing.BELL_PULLS[0], "Rope bell-pull", ops = listOf("Ring"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(ServantJobs.MONEY_BAG, "Servant's money bag", ops = listOf("Use", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(OAK_PRIZE_CHEST, "Oak prize chest", ops = listOf("Open", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(OAK_PRIZE_CHEST - 1, "Oak prize chest", ops = listOf(null, null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
@@ -2243,6 +2246,51 @@ class HeadlessHouseTest {
                 client.await("the plain tea") { if (client.count(PORCELAIN_TEA) == 1) Unit else null }
                 client.command("tele $AGENT_X $AGENT_Z 0")
                 client.await("the tea gone") { if (client.count(PORCELAIN_TEA) == 0 && client.count(PORCELAIN_CUP) == 0) Unit else null }
+            }
+        }
+    }
+
+    @Test
+    fun `a bell-pull brings Rick down from an upstairs bedroom to stand beside the ringer, and he stays while they talk`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("yul").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("yul")!!
+                server.onTick {
+                    val house = player.house!!
+                    house.rooms += HouseRoom(RoomType.BEDROOM, House.STARTER_X + 1, House.STARTER_Z).also { it.built[BED_SPACE] = OAK_BED }
+                    // The second bedroom, Rick's, is upstairs.
+                    house.rooms += HouseRoom(RoomType.BEDROOM, House.STARTER_X + 1, House.STARTER_Z, floor = House.GROUND + 1).also { it.built[BED_SPACE] = OAK_BED }
+                    house.servant = Servants.Servant.RICK
+                }
+                val at = client.goIn(House.HOME)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                // The house's Rick, not the guild's.
+                fun rick() = server.onTick { server.world.npcs.all.first { it.type.id == Servants.Servant.RICK.npc && it.x >= instance.baseX } }
+                assertEquals(House.GROUND + 1, rick().level)
+                // The bell-pull beside the owner, built there as far as the house knows (Codex review on #1111).
+                val pull = ZoneLoc(ServantServing.BELL_PULLS[0], LocShape.CENTREPIECE_STRAIGHT, 0, at.x + 1, at.z, House.GROUND)
+                server.onTick {
+                    player.house!!.room(House.STARTER_X, House.STARTER_Z)!!.built[-1] = pull.id
+                    server.world.locs.add(pull)
+                }
+                client.await("the bell-pull") { if (client.shown(pull.id, pull.x, pull.z)) Unit else null }
+
+                client.locOp(pull.id, pull.x, pull.z, ServantServing.RING)
+                client.chats("construction_servant_serving.rick_rang")
+                val npc = rick()
+                assertEquals(House.GROUND, npc.level)
+                assertTrue(maxOf(abs(npc.x - player.x), abs(npc.z - player.z)) == 1, "Rick at ${npc.x}, ${npc.z}, the owner at ${player.x}, ${player.z}")
+                assertTrue(server.onTick { npc.engagedWith === player })
+                client.menu("construction_servant_serving.serve", "construction_servant_jobs.go_bank", "construction_servant.fire")
+                client.chooseOption(1)
+                client.menu("construction_servant_serving.tea", "construction_servant_serving.dinner", "construction_servant_serving.drinks")
+                client.chooseOption(2)
+                client.chats("construction_servant_serving.rick_dinner", "construction_servant_serving.rick_no_table")
+                client.awaitClosed()
+                // Still beside the owner: he didn't wander back upstairs mid-talk.
+                assertEquals(House.GROUND, rick().level)
             }
         }
     }

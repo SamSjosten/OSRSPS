@@ -79,7 +79,7 @@ class ServantServing(private val world: World, private val houses: Houses, priva
                 val servant = player.house?.servant ?: return@onLoc
                 if (world.servantJobs.away(player)) return@onLoc
                 val npc = world.npcs.all.firstOrNull { it.type.id == servant.npc && houses.houseAt(it.x, it.z) === house } ?: return@onLoc
-                if (npc.level == player.level) world.servantJobs.beside(player)?.let { (x, z) -> world.npcs.teleport(npc, x, z) }
+                world.servantJobs.summon(player, npc)
                 logger.info { "${player.username} rang for the ${servant.title}" }
                 world.dialogues.start(this, npc) { with(servants) { inHouse(servant, npc, rang = true) } }
             }

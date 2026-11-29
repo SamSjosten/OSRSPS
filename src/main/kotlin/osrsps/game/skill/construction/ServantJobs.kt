@@ -377,8 +377,8 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
                 bankAll(player)
                 continue
             }
-            if (player.level == npc.level) beside(player)?.let { (x, z) -> world.npcs.teleport(npc, x, z) }
             world.show(npc)
+            summon(player, npc)
             world.scripts.start(player) { world.dialogues.start(this, npc) { back(trip) } }
         }
     }
@@ -390,6 +390,15 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
 
     /** Whether [npc] is a servant away on a bank trip now (kept where it is when the house's rooms change). */
     fun travelling(npc: Npc): Boolean = trips.values.any { it.npc === npc }
+
+    /**
+     * Brings [npc] to stand beside [player], on their floor whichever floor its bedroom is on, and keeps it there,
+     * facing them, while they talk (Codex review on #1111).
+     */
+    internal fun summon(player: Player, npc: Npc) {
+        beside(player)?.let { (x, z) -> world.npcs.teleport(npc, x, z, player.level) }
+        world.npcs.engage(npc, player, world.tick)
+    }
 
     internal fun beside(player: Player): Pair<Int, Int>? =
         listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1, 1 to 1, -1 to -1, 1 to -1, -1 to 1)
