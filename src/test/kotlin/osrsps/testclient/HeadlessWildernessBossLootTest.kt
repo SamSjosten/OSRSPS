@@ -110,6 +110,42 @@ class HeadlessWildernessBossLootTest {
     }
 
     @Test
+    fun `damage healed away while no one is at the boss no longer counts, so a later team's kill is theirs`(@TempDir dir: Path) {
+        server(dir, group = false).use { server ->
+            server.login("ada").use { a ->
+                server.login("bea").use { b ->
+                    a.await("the login rebuild") { a.position }
+                    b.await("the login rebuild") { b.position }
+                    a.tele(3200, 3900)
+                    b.tele(3200, 3901)
+                    a.commandReply("wboss test boss") { it.startsWith("Spawned Ice giant") }
+                    val npc = a.await("the boss") { server.world.npcs.all.firstOrNull { it.type.id == BOSS } }
+                    a.commandReply("god") { it.startsWith("You can") }
+                    b.commandReply("god") { it.startsWith("You can") }
+                    val world = server.world
+                    val ada = world.playerNamed("ada")!!
+                    val bea = world.playerNamed("bea")!!
+                    a.commandReply("hit 60 ${npc.index}") { it.startsWith("Hit Ice giant") }
+                    // Ada walks off; it heals back to full (Scorpia's guardians, say) and is left alone a while (exploit
+                    // review R68A-2).
+                    a.tele(3250, 3900)
+                    b.tele(3250, 3895)
+                    world.npcScripts.later(1) { npc.hitpoints = npc.maxHitpoints }
+                    a.awaitTicks(osrsps.game.content.WildernessBosses.IDLE_TICKS.toInt() + 2)
+                    b.tele(3200, 3901)
+                    b.commandReply("hit 1 ${npc.index}") { it.startsWith("Hit Ice giant") }
+                    assertEquals(setOf(bea.saveKey), world.wildernessBosses.dealt(npc).keys, "ada's 60 healed away")
+                    a.tele(3200, 3900)
+                    b.commandReply("kill ${npc.index}") { it.startsWith("Killed") }
+                    b.await("bea's kill count") { b.messages().firstOrNull { it.text == "[wilderness_boss.kill_count boss=Ice giant count=1]" } }
+                    assertEquals(0, ada.vars[KILL_COUNT_VARP])
+                    assertTrue(world.groundObjs.visibleAt(ada, npc.x, npc.z, npc.level).isEmpty(), "nothing for ada")
+                }
+            }
+        }
+    }
+
+    @Test
     fun `one who walked away from the boss before the kill gets neither its drop nor the kill count`(@TempDir dir: Path) {
         server(dir, group = false).use { server ->
             server.login("ada").use { a ->
