@@ -100,6 +100,11 @@ class HeadlessPvpDeathTest {
                     assertEquals(listOf(InvObj(bones.id, 1), InvObj(bones.id, 1), InvObj(coins.id, 9)), server.groundFor("kai", LEVEL_25))
                     assertEquals(emptyList(), server.groundFor("lou", LEVEL_25), "the killer's alone for now")
                     assertNull(server.world.deaths.graveOf(server.world.playerNamed("lou")!!), "nothing for a grave above 20")
+                    // A Wilderness kill and death each, for the statistics board and Skully (loot keys step N1).
+                    val vars = server.world.customVars
+                    assertEquals(1, server.world.playerNamed("kai")!!.vars[vars.wildernessKillsVarp])
+                    assertEquals(1, server.world.playerNamed("lou")!!.vars[vars.wildernessDeathsVarp])
+                    assertEquals(0, server.world.playerNamed("lou")!!.vars[vars.wildernessKillsVarp])
                 }
             }
         }

@@ -208,6 +208,7 @@ import osrsps.game.content.SinglesPlus
 import osrsps.game.content.registerRevenantCaves
 import osrsps.game.content.registerRevenants
 import osrsps.game.content.registerEmblemTrader
+import osrsps.game.content.registerSkully
 import osrsps.game.content.registerMaledictus
 import osrsps.game.content.registerDeepWildernessDungeon
 import osrsps.game.content.registerWildernessGodWars
@@ -230,6 +231,7 @@ import osrsps.game.content.registerCairnIsle
 import osrsps.game.content.registerTaiBwoWannai
 import osrsps.game.content.registerShiloVillage
 import osrsps.game.content.registerShiloPeople
+import osrsps.game.content.registerShiloGemMine
 import osrsps.game.content.registerShiloTravel
 import osrsps.game.content.AgilityArena
 import osrsps.game.content.BrimhavenAgilityArena
@@ -914,7 +916,15 @@ class World(
         takeFromBank = { player, id, count -> bank.take(player.bank, bankScreen.tabs(player), id, count) },
         supply = { id -> id in foods.all || id in potions.all || id == objTypes.find("jewl_necklace_of_phoenix")?.id },
         // The killer credited gets their PJ timer, though a monster's hit finished the victim.
-        killerOf = { victim -> pvpCombat.killerOf(victim)?.also { pvpCombat.credited(victim, it) } },
+        // Their Wilderness kills and deaths count here too (the Wilderness Statistics board, Skully): a killer offline by
+        // now gets no kill, as their save isn't open to change (GUESSED).
+        killerOf = { victim ->
+            pvpCombat.killerOf(victim)?.also { key ->
+                pvpCombat.credited(victim, key)
+                victim.vars[customVars.wildernessDeathsVarp] = victim.vars[customVars.wildernessDeathsVarp] + 1
+                playerBySaveKey(key)?.let { it.vars[customVars.wildernessKillsVarp] = it.vars[customVars.wildernessKillsVarp] + 1 }
+            }
+        },
         forfeit = { WildernessLairFee.forfeit(it) + RevenantCaves.forfeit(it) },
         diedUnkilled = RevenantCaves::lose,
         // The victim's, seen by the killer alone at first: a pickup is a hand-over, which saves the victim with the
@@ -1434,6 +1444,7 @@ class World(
         registerRevenantCaves(this)
         registerRevenants(this)
         registerEmblemTrader(this)
+        registerSkully(this)
         registerMaledictus(this)
         registerDeepWildernessDungeon(this)
         registerWildernessSlayerCave(this)
@@ -1470,6 +1481,7 @@ class World(
         registerShiloVillage(this)
         registerShiloPeople(this)
         registerShiloTravel(this)
+        registerShiloGemMine(this)
         registerVarrock(this)
         registerDiaries(this)
         registerAntiqueLamps(this)
