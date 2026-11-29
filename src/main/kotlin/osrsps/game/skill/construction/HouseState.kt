@@ -162,10 +162,14 @@ class HouseState(
     var prizeRoom: Houses.Cell? = null,
     /** The servant hired from the Servants' Guild, or null for none ([Servants]). */
     var servant: Servants.Servant? = null,
+    /** The servant's paid trips since their fee was last paid, up to [ServantJobs.USES] ([ServantJobs]). */
+    var servantUses: Int = 0,
+    /** The coins in the servant's money bag, shared by every bag in the house ([ServantJobs]). */
+    var moneyBag: Int = 0,
 ) {
     fun room(x: Int, z: Int, floor: Int = House.GROUND): HouseRoom? = rooms.firstOrNull { it.x == x && it.z == z && it.floor == floor }
 
-    fun copy(): HouseState = HouseState(location, rooms.mapTo(ArrayList()) { it.copy() }, prizeCoins, prizeRoom, servant)
+    fun copy(): HouseState = HouseState(location, rooms.mapTo(ArrayList()) { it.copy() }, prizeCoins, prizeRoom, servant, servantUses, moneyBag)
 
     companion object {
         /**
@@ -211,6 +215,8 @@ object HouseSaves {
             }
         }
         house.servant?.let { put("servant", it.key) }
+        if (house.servantUses > 0) put("servantUses", house.servantUses)
+        if (house.moneyBag > 0) put("moneyBag", house.moneyBag)
         putJsonArray("rooms") {
             for (room in house.rooms) {
                 addJsonObject {
@@ -273,7 +279,11 @@ object HouseSaves {
             require(prizeRoom != null && rooms.any { Houses.Cell(it.x, it.z, it.floor) == prizeRoom }) { "Prize coins with no room to hold them" }
         }
         val servant = json["servant"]?.jsonPrimitive?.content?.let { key -> requireNotNull(Servants.Servant.byKey(key)) { "A servant $key" } }
-        return HouseState(location, rooms, prizeCoins, if (prizeCoins > 0) prizeRoom else null, servant)
+        val servantUses = json["servantUses"]?.jsonPrimitive?.int ?: 0
+        require(servantUses in 0..ServantJobs.USES) { "A servant with $servantUses trips unpaid" }
+        val moneyBag = json["moneyBag"]?.jsonPrimitive?.int ?: 0
+        require(moneyBag in 0..ServantJobs.BAG_LIMIT && moneyBag % ServantJobs.BAG_STEP == 0) { "A money bag holding $moneyBag coins" }
+        return HouseState(location, rooms, prizeCoins, if (prizeCoins > 0) prizeRoom else null, servant, if (servant == null) 0 else servantUses, moneyBag)
     }
 
     /** Whether this server builds [loc] on [hotspot] in a [type] room: the garden's exit portal, or CON3's furniture. */

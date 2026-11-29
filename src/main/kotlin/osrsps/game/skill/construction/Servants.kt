@@ -95,12 +95,16 @@ object ChiefServantLines : Lines("construction_chief_servant", "Transcript:Chief
  * serving) the house Talk-to offers only firing and leaving it. Left out: greeting and leading guests (step CON11).
  */
 class Servants(private val world: World, private val houses: Houses) {
-    enum class Servant(val key: String, val title: String, val npc: Int, val level: Int, val fee: Int, val whatLines: Int, val jobLines: Int) {
-        RICK("rick", "Rick", 221, 20, 500, 1, 1),
-        MAID("maid", "Maid", 223, 25, 1_000, 1, 3),
-        COOK("cook", "Cook", 225, 30, 3_000, 1, 3),
-        BUTLER("butler", "Butler", 227, 40, 5_000, 1, 3),
-        DEMON_BUTLER("demon_butler", "Demon butler", 229, 50, 10_000, 2, 2);
+    /** [capacity] items a bank trip and [tripTicks] for one, from the Wiki's Template:Hiring servants (step CON9c). */
+    enum class Servant(
+        val key: String, val title: String, val npc: Int, val level: Int, val fee: Int, val whatLines: Int, val jobLines: Int,
+        val capacity: Int, val tripTicks: Int,
+    ) {
+        RICK("rick", "Rick", 221, 20, 500, 1, 1, 6, 100),
+        MAID("maid", "Maid", 223, 25, 1_000, 1, 3, 10, 50),
+        COOK("cook", "Cook", 225, 30, 3_000, 1, 3, 16, 28),
+        BUTLER("butler", "Butler", 227, 40, 5_000, 1, 3, 20, 20),
+        DEMON_BUTLER("demon_butler", "Demon butler", 229, 50, 10_000, 2, 2, 26, 12);
 
         companion object {
             fun byKey(key: String): Servant? = entries.firstOrNull { it.key == key }
@@ -168,9 +172,22 @@ class Servants(private val world: World, private val houses: Houses) {
     }
 
     private suspend fun Dialogue.inHouse(servant: Servant, npc: Npc) = with(ServantLines) {
+        val jobs = world.servantJobs
+        // Wages owed and anything held come first (step CON9c).
+        if (!with(jobs) { settle(servant, npc) }) return@with
         chatNpc(ChatAnim.NEUTRAL, of(servant, "talk"))
-        if (choice(FIRE, NEVER_MIND) != 1) return@with
-        if (choice(FIRE_YES, FIRE_NO, title = text(FIRE_TITLE)) != 1) return@with
+        if (with(jobs) { repeatLast(servant, npc) }) return@with
+        when (choice(ServantJobLines.GO_BANK, FIRE)) {
+            1 -> with(jobs) { bankMenu(servant, npc) }
+            2 -> {
+                if (choice(FIRE_YES, FIRE_NO, title = text(FIRE_TITLE)) != 1) return@with
+                firedHere(servant)
+            }
+        }
+    }
+
+    /** [Dialogue.player] fires [servant] to their face: the player's line, the servant's answer, and they go. */
+    internal suspend fun Dialogue.firedHere(servant: Servant) = with(ServantLines) {
         chatPlayer(ChatAnim.ANGRY, YOURE_FIRED)
         // Fired before the answer's wait, so walking off during it doesn't keep them (Codex review on #1104).
         fire(player)
@@ -217,6 +234,9 @@ class Servants(private val world: World, private val houses: Houses) {
         val state = player.house ?: return
         val servant = state.servant ?: return
         state.servant = null
+        state.servantUses = 0
+        // Whatever they were carrying goes to the bank (the Wiki's Servant page), a trip under way ending here.
+        world.servantJobs.dismissed(player)
         for (npc in world.npcs.all.toList()) {
             if (npc.type.id == servant.npc && houses.houseAt(npc.x, npc.z)?.owner == player.saveKey) world.removeNpc(npc)
         }

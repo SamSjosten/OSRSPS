@@ -24,6 +24,7 @@ import osrsps.game.look.MakeoverPage
 import osrsps.game.look.MakeoverScreen
 import osrsps.game.skill.construction.Bedroom
 import osrsps.game.skill.construction.Chapel
+import osrsps.game.skill.construction.ServantJobs
 import osrsps.game.skill.construction.Servants
 import osrsps.game.skill.construction.ChapelRoom
 import osrsps.game.skill.construction.GamesRoom
@@ -487,6 +488,12 @@ class HeadlessHouseTest {
             awaitDialogue(key) { it is DialogueView.Chat && it.text == "[$key]" }
             continueDialogue()
         }
+    }
+
+    /** A chat line whose words take values: keys mode shows them after the key. */
+    private fun HeadlessClient.chatWith(shown: String) {
+        awaitDialogue(shown) { it is DialogueView.Chat && it.text == "[$shown]" }
+        continueDialogue()
     }
 
     private fun HeadlessClient.menu(vararg keys: String) {
@@ -1865,8 +1872,8 @@ class HeadlessHouseTest {
                 val servant = client.await("Rick back with the bed") { rickHome() }
                 client.npcOp(servant.index, Servants.TALK_TO)
                 client.chats("construction_servant.rick_talk")
-                client.menu("construction_servant.fire", "construction_servant.never_mind")
-                client.chooseOption(1)
+                client.menu("construction_servant_jobs.go_bank", "construction_servant.fire")
+                client.chooseOption(2)
                 client.menu("construction_servant.fire_yes", "construction_servant.fire_no")
                 client.chooseOption(1)
                 client.chats("construction_servant.youre_fired")
@@ -1876,6 +1883,106 @@ class HeadlessHouseTest {
                 client.continueDialogue()
                 client.awaitClosed()
                 client.await("Rick gone") { if (client.npcs().none { it.id == Servants.Servant.RICK.npc && it.coord.x >= 6400 }) Unit else null }
+            }
+        }
+    }
+
+    @Test
+    fun `Rick fetches planks from the bank after his trip, asks for his fee after eight trips, banks what he is given, and the money bag pays him`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("yul").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("yul")!!
+                client.command("item ${Servants.COINS} 500")
+                client.await("the coins") { if (client.count(Servants.COINS) == 500) Unit else null }
+                // Hired already, on his seventh trip, with ten oak planks in the bank.
+                server.onTick {
+                    val house = player.house!!
+                    house.rooms += HouseRoom(RoomType.BEDROOM, House.STARTER_X + 1, House.STARTER_Z).also { it.built[BED_SPACE] = OAK_BED }
+                    house.rooms += HouseRoom(RoomType.BEDROOM, House.STARTER_X + 1, House.STARTER_Z + 1).also { it.built[BED_SPACE] = OAK_BED }
+                    house.servant = Servants.Servant.RICK
+                    house.servantUses = ServantJobs.USES - 1
+                    player.bank[0] = osrsps.game.InvObj(OAK_PLANK, 10)
+                }
+                val at = client.goIn(House.HOME)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                fun rick() = client.await("Rick") { client.npcs().firstOrNull { it.id == Servants.Servant.RICK.npc && it.coord.x >= instance.baseX } }
+                fun bankOaks() = server.onTick { player.bank.count(OAK_PLANK) }
+
+                // Bring something from the bank: oak planks, as many as he carries (six of the ten).
+                client.npcOp(rick().index, Servants.TALK_TO)
+                client.chats("construction_servant.rick_talk")
+                client.menu("construction_servant_jobs.go_bank", "construction_servant.fire")
+                client.chooseOption(1)
+                client.menu("construction_servant_jobs.take_option", "construction_servant_jobs.bring_option")
+                client.chooseOption(2)
+                client.chats("construction_servant_jobs.ask_fetch", "construction_servant_jobs.rick_fetch_ask")
+                client.menu(
+                    "construction_servant_fetch.plank", "construction_servant_fetch.oak_plank", "construction_servant_fetch.teak_plank",
+                    "construction_servant_fetch.mahogany_plank", "construction_servant_jobs.more",
+                )
+                client.chooseOption(2)
+                Thread.sleep(300)
+                client.resumeCount(10)
+                client.chats("construction_servant_jobs.rick_very_good")
+                client.awaitClosed()
+                assertEquals(4L, bankOaks())
+                assertTrue(server.onTick { server.world.servantJobs.away(player) })
+
+                // Back after his trip with the six; that is his eighth, so he asks for his fee, and it's put off.
+                client.awaitDialogue("Rick back", timeoutMillis = 20_000) { it is DialogueView.Chat && it.text == "[construction_servant_jobs.rick_returned]" }
+                client.continueDialogue()
+                client.await("the planks") { if (client.count(OAK_PLANK) == 6) Unit else null }
+                client.chatWith("construction_servant_jobs.rick_request fee=500")
+                client.menu("construction_servant_jobs.pay fee=500", "construction_servant_jobs.pay_later", "construction_servant_jobs.fired")
+                client.chooseOption(2)
+                client.chats("construction_servant_jobs.pay_later")
+                client.awaitClosed()
+                assertEquals(ServantJobs.USES, player.house!!.servantUses)
+
+                // Talk-to now asks first; paid, the count starts again, and the last task is offered.
+                client.npcOp(rick().index, Servants.TALK_TO)
+                client.chatWith("construction_servant_jobs.rick_due fee=500")
+                client.menu("construction_servant_jobs.pay fee=500", "construction_servant_jobs.pay_later", "construction_servant_jobs.fired")
+                client.chooseOption(1)
+                client.chatWith("construction_servant_jobs.pay fee=500")
+                client.chats("construction_servant_jobs.rick_paid", "construction_servant.rick_talk")
+                assertEquals(0, client.count(Servants.COINS))
+                assertEquals(0, player.house!!.servantUses)
+                client.menu("construction_servant_jobs.task_fetch count=10 item=Oak plank", "construction_servant_jobs.something_else")
+                client.chooseOption(2)
+                client.menu("construction_servant_jobs.go_bank", "construction_servant.fire")
+                client.chooseOption(1)
+                client.menu("construction_servant_jobs.take_option", "construction_servant_jobs.bring_option")
+                client.chooseOption(1)
+                client.chats("construction_servant_jobs.ask_take", "construction_servant_jobs.rick_take_reply")
+                client.awaitClosed()
+
+                // Three planks used on him go to the bank at once.
+                client.npcTarget(rick().index, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(OAK_PLANK), OAK_PLANK)
+                client.chats("construction_servant_jobs.rick_offer")
+                client.menu("construction_servant_jobs.yes", "construction_servant_jobs.no")
+                client.chooseOption(1)
+                Thread.sleep(300)
+                client.resumeCount(3)
+                client.chats("construction_servant_jobs.rick_very_good")
+                client.awaitClosed()
+                assertEquals(3, client.count(OAK_PLANK))
+                assertEquals(7L, bankOaks())
+
+                // On his eighth trip the money bag pays him itself.
+                server.onTick {
+                    player.house!!.servantUses = ServantJobs.USES - 1
+                    player.house!!.moneyBag = 500
+                }
+                client.awaitDialogue("Rick back again", timeoutMillis = 20_000) { it is DialogueView.Chat && it.text == "[construction_servant_jobs.rick_deposited]" }
+                client.continueDialogue()
+                client.awaitClosed()
+                assertEquals(0, player.house!!.servantUses)
+                assertEquals(0, player.house!!.moneyBag)
+                val saved = osrsps.game.skill.construction.HouseSaves.toJson(player.house!!)
+                assertNull(saved["moneyBag"])
             }
         }
     }
