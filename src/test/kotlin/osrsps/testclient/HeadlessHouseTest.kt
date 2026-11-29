@@ -1552,7 +1552,8 @@ class HeadlessHouseTest {
                 client.await("all in") { client.messages().firstOrNull { it.text == "[construction_prize_chest.deposited coins=20000 total=20000]" && client.count(EstateAgent.COINS) == before - 19_999 } }
                 client.locOp(OAK_PRIZE_CHEST, at.x + 1, at.z, PrizeChest.OPEN)
                 client.await("withdrawn") { client.messages().firstOrNull { it.text == "[construction_prize_chest.withdrawn coins=20000]" } }
-                assertEquals(before + 1, client.count(EstateAgent.COINS))
+                // The message can reach the client a packet before the backpack does (flaky on CI, #1104).
+                client.await("the coins back") { if (client.count(EstateAgent.COINS) == before + 1) Unit else null }
 
                 // The coins are this chest's: kept with its room, which can't go while they're in it, and saved with it
                 // (Codex review on #1090).
