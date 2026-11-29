@@ -58,6 +58,26 @@ class HeadlessSlayersEnchantmentTest {
     }
 
     @Test
+    fun `the enchantment goes on the staff it was used on, not the first in the backpack`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("lu").use { client ->
+                client.await("the login rebuild") { client.position }
+                client.command("item ${SlayersEnchantment.STAFF_E}")
+                client.await("the staff (e)") { Unit.takeIf { client.slot(SlayersEnchantment.STAFF_E) >= 0 } }
+                client.command("item ${SlayersEnchantment.STAFF}")
+                client.command("item ${SlayersEnchantment.ENCHANTMENT}")
+                client.await("the staff and the enchantment") { Unit.takeIf { client.slot(SlayersEnchantment.STAFF) >= 0 && client.slot(SlayersEnchantment.ENCHANTMENT) >= 0 } }
+                val staff = client.slot(SlayersEnchantment.STAFF)
+                // The staff on the enchantment this time: the other way round.
+                client.ifButtonT(InventoryTab.INTERFACE, InventoryTab.ITEMS, staff, SlayersEnchantment.STAFF, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slot(SlayersEnchantment.ENCHANTMENT), SlayersEnchantment.ENCHANTMENT)
+                client.await("the enchantment used") { Unit.takeIf { client.slot(SlayersEnchantment.ENCHANTMENT) < 0 } }
+                assertEquals(SlayersEnchantment.STAFF_E, client.inventory(BACKPACK)[staff]?.id, "the staff used is the one enchanted")
+                assertEquals(2, client.inventory(BACKPACK).count { it?.id == SlayersEnchantment.STAFF_E })
+            }
+        }
+    }
+
+    @Test
     fun `the odds follow Mod Ash's formula`() {
         assertEquals(320, SlayersEnchantment.chanceDenominator(0))
         assertEquals(240, SlayersEnchantment.chanceDenominator(100))

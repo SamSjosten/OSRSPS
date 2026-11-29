@@ -43,19 +43,25 @@ object SlayersEnchantment {
         return world.random.chance(1, if (boss) BOSS_CHANCE else chanceDenominator(npc.maxHitpoints))
     }
 
-    /** The enchantment on [player]'s staff: the staff (e) and its charges. */
-    fun enchant(world: World, player: Player) {
-        val enchantment = player.inventory.contents().firstOrNull { it.second.id == ENCHANTMENT } ?: return
-        val staff = player.inventory.contents().firstOrNull { it.second.id == STAFF || it.second.id == STAFF_E } ?: return
-        player.inventory.remove(enchantment.first, 1)
-        player.inventory[staff.first] = InvObj(STAFF_E, 1)
+    /**
+     * The enchantment in [enchantmentSlot] on the staff in [staffSlot], the two the player used together (Codex review on
+     * #1103): the staff (e) and its charges.
+     */
+    fun enchant(world: World, player: Player, enchantmentSlot: Int, staffSlot: Int) {
+        if (player.inventory[enchantmentSlot]?.id != ENCHANTMENT) return
+        val staff = player.inventory[staffSlot]?.id ?: return
+        if (staff != STAFF && staff != STAFF_E) return
+        player.inventory.remove(enchantmentSlot, 1)
+        player.inventory[staffSlot] = InvObj(STAFF_E, 1)
         player.charges[CHARGE_KEY] = player.charges[CHARGE_KEY] + CHARGES
         world.message(player, SlayersEnchantmentLines.ENCHANTED)
     }
 
     fun register(world: World) {
         for (staff in listOf(STAFF, STAFF_E)) {
-            world.handlers.onObjOnObj(ENCHANTMENT, staff) { enchant(world, player) }
+            world.handlers.onObjOnObj(ENCHANTMENT, staff) { op ->
+                if (op.obj == ENCHANTMENT) enchant(world, player, op.objSlot, op.sub) else enchant(world, player, op.sub, op.objSlot)
+            }
         }
     }
 }
