@@ -24,6 +24,7 @@ import osrsps.game.look.MakeoverPage
 import osrsps.game.look.MakeoverScreen
 import osrsps.game.skill.construction.Bedroom
 import osrsps.game.skill.construction.Chapel
+import osrsps.game.skill.construction.Servants
 import osrsps.game.skill.construction.ChapelRoom
 import osrsps.game.skill.construction.GamesRoom
 import osrsps.game.skill.construction.Hangman
@@ -98,6 +99,7 @@ class HeadlessHouseTest {
     }.map { (look, id) -> look to if (look == "_green6") 3401 else id }).map { (look, id) ->
         NpcType(id, "Elemental balance", ops = listOf(null, "Banish", null, null, null), internalName = "poh_elemental_balance_1$look")
     }
+    private val rick = NpcType(Servants.Servant.RICK.npc, "Rick", ops = listOf("Talk-to", null, null, null, null), internalName = "poh_servant_dogsbody")
     private val treasureFairy = NpcType(TreasureHunt.FAIRY, "Treasure fairy", internalName = "poh_treasure_hunt_fairy")
     private val jackyJester = NpcType(Jester.JESTER, "Jacky Jester", ops = listOf("Banish", null, null, null, null), internalName = "poh_mimic")
     private val ornateDummyNpc = NpcType(ORNATE_DUMMY_NPC, "<col=00ffff>Ornate undead combat dummy</col>", ops = listOf(null, "Attack", "Detach", "Swap", "Remove"), internalName = "poh_combat_dummy_upgraded_undeadslayer_npc")
@@ -286,7 +288,7 @@ class HeadlessHouseTest {
         val costume = RoomType.COSTUME_ROOM
         val chapel = RoomType.CHAPEL
         val bedroom = RoomType.BEDROOM
-        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, *spheres.toTypedArray())
+        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, rick, *spheres.toTypedArray())
         World(
             crcs,
             CollisionMap().apply {
@@ -300,7 +302,8 @@ class HeadlessHouseTest {
             npcTypes = npcTypes,
             // The combat stones' entry from the resources (the dummies' too), so Hit fights them as live.
             npcCombat = osrsps.game.combat.NpcCombat.load(npcTypes, osrsps.game.SeqNames.NONE),
-            npcSpawns = listOf(NpcSpawn(agent, AGENT_X, AGENT_Z, source = "test")),
+            // Rick stands beside the estate agent as if at the Servants' Guild (outside any house is all hiring needs).
+            npcSpawns = listOf(NpcSpawn(agent, AGENT_X, AGENT_Z, source = "test"), NpcSpawn(rick, AGENT_X + 2, AGENT_Z + 2, source = "test")),
             locTypes = LocTypes(types),
             staticLocs = StaticLocs().apply {
                 add(ZoneLoc(House.RIMMINGTON_PORTAL, LocShape.CENTREPIECE_STRAIGHT, 1, PORTAL_X, PORTAL_Z, 0))
@@ -1800,6 +1803,66 @@ class HeadlessHouseTest {
                 assertEquals(setOf(MakeoverPage.SHOES, MakeoverPage.WRISTWEAR), Bedroom.WARDROBE_PAGES.getValue(13156))
                 assertEquals(setOf(MakeoverPage.SHOES, MakeoverPage.WRISTWEAR, MakeoverPage.SLEEVES), Bedroom.WARDROBE_PAGES.getValue(13157))
                 assertEquals(MakeoverPage.entries.toSet() - MakeoverPage.HAIR - MakeoverPage.FACIAL_HAIR, Bedroom.WARDROBE_PAGES.getValue(13161))
+            }
+        }
+    }
+
+    @Test
+    fun `Rick is hired at the guild once the house has two bedrooms with beds, stands in the second, and is fired there`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("yul").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("yul")!!
+                client.command("setlevel construction 20")
+                client.command("item ${Servants.COINS} 500")
+                client.await("the fee") { if (client.count(Servants.COINS) == 500) Unit else null }
+                fun talk() {
+                    val npc = client.await("Rick") { client.npcs().firstOrNull { it.id == Servants.Servant.RICK.npc } }
+                    client.npcOp(npc.index, Servants.TALK_TO)
+                    client.chats("construction_servant.rick_greeting")
+                    client.menu("construction_servant.what_can_you_do", "construction_servant.previous_jobs", "construction_servant.youre_hired")
+                    client.chooseOption(3)
+                }
+
+                // One bedroom with a bed isn't enough.
+                server.onTick { player.house!!.rooms += HouseRoom(RoomType.BEDROOM, House.STARTER_X + 1, House.STARTER_Z).also { it.built[BED_SPACE] = OAK_BED } }
+                talk()
+                client.awaitDialogue("the bedroom box") { it is DialogueView.Message && it.text == "[construction_servant.need_bedroom]" }
+                client.continueDialogue()
+                client.awaitClosed()
+
+                // With a second, the fee goes and Rick is hired.
+                server.onTick { player.house!!.rooms += HouseRoom(RoomType.BEDROOM, House.STARTER_X + 1, House.STARTER_Z + 1).also { it.built[BED_SPACE] = OAK_BED } }
+                talk()
+                client.chats("construction_servant.youre_hired", "construction_servant.rick_hired")
+                client.awaitClosed()
+                assertEquals(0, client.count(Servants.COINS))
+                assertEquals(Servants.Servant.RICK, player.house!!.servant)
+                assertEquals("rick", osrsps.game.skill.construction.HouseSaves.toJson(player.house!!)["servant"].toString().trim('"'))
+
+                // A second hire is refused.
+                talk()
+                client.awaitDialogue("the already box") { it is DialogueView.Message && it.text == "[construction_servant.already]" }
+                client.continueDialogue()
+                client.awaitClosed()
+
+                // In the house he stands in the second bedroom; Talk-to there fires him, and he goes.
+                val at = client.goIn(House.HOME)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val baseX = instance.baseX + ((House.STARTER_X + 1) shl 3)
+                val baseZ = instance.baseZ + ((House.STARTER_Z + 1) shl 3)
+                val servant = client.await("Rick at home") { client.npcs().firstOrNull { it.id == Servants.Servant.RICK.npc && it.coord.x in baseX..baseX + 7 && it.coord.z in baseZ..baseZ + 7 } }
+                client.npcOp(servant.index, Servants.TALK_TO)
+                client.chats("construction_servant.rick_talk")
+                client.menu("construction_servant.fire", "construction_servant.never_mind")
+                client.chooseOption(1)
+                client.menu("construction_servant.fire_yes", "construction_servant.fire_no")
+                client.chooseOption(1)
+                client.chats("construction_servant.youre_fired", "construction_servant.rick_fired")
+                client.awaitClosed()
+                assertNull(player.house!!.servant)
+                client.await("Rick gone") { if (client.npcs().none { it.id == Servants.Servant.RICK.npc && it.coord.x >= 6400 }) Unit else null }
             }
         }
     }

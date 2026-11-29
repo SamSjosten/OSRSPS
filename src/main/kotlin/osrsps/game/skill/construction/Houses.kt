@@ -416,6 +416,7 @@ class Houses(private val world: World) {
         for (room in state.rooms) furnish(house, state, room)
         open[player.saveKey] = house
         byInstance[instance] = house
+        world.servants.arrive(house, state)
         setVarbit(player, House.BUILDING_MODE_VARBIT, if (buildingMode) 1 else 0)
         logger.info { "Built ${player.username}'s house (${state.rooms.size} rooms${if (buildingMode) ", building mode" else ""}) in $instance" }
         return house
