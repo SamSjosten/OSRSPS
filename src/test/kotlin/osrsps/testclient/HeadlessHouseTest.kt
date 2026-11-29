@@ -164,6 +164,14 @@ class HeadlessHouseTest {
         LocType(PortalDestinations.FRAMES.first(), "Portal frame", ops = listOf(null, null, null, null, "Remove"), collision = LocCollisionType(width = 2, length = 1)),
         LocType(TEAK_LUMBRIDGE_PORTAL, "Lumbridge Portal", ops = listOf("Enter", null, null, null, "Remove"), collision = LocCollisionType(width = 2, length = 1)),
         hotspot(CHEST_SPACE, "Treasure chest space"),
+        hotspot(ICON_SPACE, "Icon space"),
+        hotspot(ALTAR_SPACE, "Altar space"),
+        hotspot(STATUE_SPACE, "Statue space"),
+        built(ZAMORAK_SYMBOL, "Zamorak symbol"),
+        built(OAK_ALTAR, "Oak altar"),
+        built(OAK_ALTAR + 1, "Oak altar"),
+        built(SMALL_STATUE, "Small statue"),
+        built(SMALL_STATUE + 6, "Small statue"),
         LocType(OAK_TREASURE_CHEST, "Treasure chest", ops = listOf("Open", null, null, "Upgrade", "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(TEAK_TREASURE_CHEST, "Treasure chest", ops = listOf("Open", null, null, "Upgrade", "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(OAK_TREASURE_CHEST + 1, "Treasure chest", ops = listOf("Search", "Close", null, null, null), collision = LocCollisionType(width = 1, length = 1)),
@@ -253,6 +261,7 @@ class HeadlessHouseTest {
         val hallTop = RoomType.SKILL_HALL_STAIRS
         val combat = RoomType.COMBAT_ROOM
         val costume = RoomType.COSTUME_ROOM
+        val chapel = RoomType.CHAPEL
         val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, *spheres.toTypedArray())
         World(
             crcs,
@@ -311,6 +320,10 @@ class HeadlessHouseTest {
                 doors(hall.templateX, hall.templateZ, listOf(0, 1, 2, 3)).forEach(::add)
                 // A costume room's treasure chest space, one tile.
                 add(ZoneLoc(CHEST_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, costume.templateX + 4, costume.templateZ + 4, 0))
+                // A chapel's icon, altar and statue spaces, one tile each in a row.
+                add(ZoneLoc(ICON_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, chapel.templateX + 3, chapel.templateZ + 5, 0))
+                add(ZoneLoc(ALTAR_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, chapel.templateX + 3, chapel.templateZ + 3, 0))
+                add(ZoneLoc(STATUE_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, chapel.templateX + 5, chapel.templateZ + 3, 0))
                 doors(hallTop.templateX, hallTop.templateZ, listOf(0, 1, 2, 3)).forEach(::add)
                 // A combat room's ring cut down to one rope, on the east side of 2,3, and the mat's middle inside it at 3,3
                 // (the cache's is 6 by 6 round a 4 by 4 mat), and its storage space.
@@ -341,6 +354,7 @@ class HeadlessHouseTest {
                     RoomType.SKILL_HALL.id to listOf(staircases),
                     RoomType.COMBAT_ROOM.id to listOf(rings, emptyList(), emptyList(), racks),
                     RoomType.COSTUME_ROOM.id to List(4) { emptyList<FurnitureOption>() } + listOf(treasureChests),
+                    RoomType.CHAPEL.id to listOf(icons, altars, emptyList(), emptyList(), emptyList(), statues),
                 ),
             ),
             // The treasure chest's first three lists, a set of one item each (the cache's hold reward sets).
@@ -365,6 +379,11 @@ class HeadlessHouseTest {
         FurnitureOption(OAK_TREASURE_CHEST_ROW + 1, "Teak treasure chest", 8403, listOf(TEAK_PLANK to 2), level = 66, upgradeFrom = 1),
         FurnitureOption(OAK_TREASURE_CHEST_ROW + 2, "Mahogany treasure chest", 8404, listOf(MAHOGANY_PLANK to 2), level = 84, upgradeFrom = 1),
     )
+
+    /** The chapel's Zamorak symbol (row 5719), oak altar (row 5726) and small statue (row 5743), with the Wiki's levels and one plank each. */
+    private val icons = listOf(FurnitureOption(ZAMORAK_SYMBOL_ROW, "Zamorak symbol", 8058, listOf(OAK_PLANK to 1), level = 48))
+    private val altars = listOf(FurnitureOption(OAK_ALTAR_ROW, "Oak altar", 8062, listOf(OAK_PLANK to 1), level = 45))
+    private val statues = listOf(FurnitureOption(SMALL_STATUE_ROW, "Small statue", 8082, listOf(OAK_PLANK to 1), level = 49))
 
     /** The larder space's first choice (row 5562). */
     private val larders = listOf(FurnitureOption(WOODEN_LARDER_ROW, "Wooden larder", 8233, listOf(PLANK to 8, Furniture.ANY_NAILS to 8), level = 9))
@@ -1510,6 +1529,56 @@ class HeadlessHouseTest {
     }
 
     @Test
+    fun `a chapel's altar and statue are built as Saradomin's, turn to Zamorak's with his symbol, and back when it goes`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("vic").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("vic")!!
+                player.house!!.rooms += HouseRoom(RoomType.CHAPEL, House.STARTER_X + 1, House.STARTER_Z + 1)
+                client.command("setlevel construction 49")
+                for (obj in listOf(HAMMER, SAW)) client.command("item $obj 1")
+                client.command("item $OAK_PLANK 3")
+                client.await("the planks") { if (client.count(OAK_PLANK) == 3) Unit else null }
+                val at = client.goIn(House.BUILD_MODE)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val rx = instance.baseX + ((House.STARTER_X + 1) shl 3)
+                val rz = instance.baseZ + ((House.STARTER_Z + 1) shl 3)
+                fun build(space: Int, x: Int, z: Int) {
+                    client.locOp(space, x, z, House.BUILD)
+                    client.await("the creation menu on $space") { if (Furniture.MENU in client.openInterfaces()) Unit else null }
+                    client.resumePause(Furniture.MENU, Furniture.MENU_CONTENTS, 1)
+                }
+                val room = player.house!!.rooms.single { it.type == RoomType.CHAPEL }
+
+                // With no icon the chapel is Saradomin's: the altar and the statue are built as his.
+                build(ALTAR_SPACE, rx + 3, rz + 3)
+                client.await("Saradomin's altar") { if (client.shown(OAK_ALTAR, rx + 3, rz + 3)) Unit else null }
+                build(STATUE_SPACE, rx + 5, rz + 3)
+                client.await("Saradomin's statue") { if (client.shown(SMALL_STATUE, rx + 5, rz + 3)) Unit else null }
+
+                // Zamorak's symbol turns both to his: the altar the id after (poh_altar_zamorak_1), the statue Lucien's.
+                build(ICON_SPACE, rx + 3, rz + 5)
+                client.await("Zamorak's altar") { if (client.shown(OAK_ALTAR + 1, rx + 3, rz + 3)) Unit else null }
+                client.await("Zamorak's statue") { if (client.shown(SMALL_STATUE + 6, rx + 5, rz + 3)) Unit else null }
+                assertEquals(mapOf(ICON_SPACE to ZAMORAK_SYMBOL, ALTAR_SPACE to OAK_ALTAR + 1, STATUE_SPACE to SMALL_STATUE + 6), room.built.toMap())
+                // The save check knows the god's forms as the rows that built them.
+                assertEquals(OAK_ALTAR_ROW, FurnitureBuilds.builtRow(room.built, ALTAR_SPACE, RoomType.CHAPEL))
+                assertEquals(SMALL_STATUE_ROW, FurnitureBuilds.builtRow(room.built, STATUE_SPACE, RoomType.CHAPEL))
+
+                // Removing the symbol turns the altar and the statue back to Saradomin's.
+                client.locOp(ZAMORAK_SYMBOL, rx + 3, rz + 5, Furniture.REMOVE)
+                client.menu("construction.remove_furniture_yes", "construction.remove_furniture_no")
+                client.chooseOption(1)
+                client.await("the icon space back") { if (client.shown(ICON_SPACE, rx + 3, rz + 5)) Unit else null }
+                client.await("Saradomin's altar again") { if (client.shown(OAK_ALTAR, rx + 3, rz + 3)) Unit else null }
+                client.await("Saradomin's statue again") { if (client.shown(SMALL_STATUE, rx + 5, rz + 3)) Unit else null }
+                assertEquals(mapOf(ALTAR_SPACE to OAK_ALTAR, STATUE_SPACE to SMALL_STATUE), room.built.toMap())
+            }
+        }
+    }
+
+    @Test
     fun `a tree or plant needs a watering can but no hammer or saw, gives Farming XP too, and the only exit portal stays`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("jade").use { client ->
@@ -2612,6 +2681,15 @@ class HeadlessHouseTest {
         const val TEAK_PLANK = 8780
         const val MAHOGANY_PLANK = 8782
         const val CHEST_SPACE = 18813
+        const val ICON_SPACE = 15269
+        const val ALTAR_SPACE = 15270
+        const val STATUE_SPACE = 15275
+        const val ZAMORAK_SYMBOL_ROW = 5719
+        const val ZAMORAK_SYMBOL = 13173
+        const val OAK_ALTAR_ROW = 5726
+        const val OAK_ALTAR = 13179
+        const val SMALL_STATUE_ROW = 5743
+        const val SMALL_STATUE = 13271
         const val OAK_TREASURE_CHEST_ROW = 5940
         const val OAK_TREASURE_CHEST = 18804
         const val TEAK_TREASURE_CHEST = 18806
