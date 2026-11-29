@@ -15,6 +15,7 @@ import osrsps.game.World
 import osrsps.game.dialogue.Chatbox
 import osrsps.game.content.HardwoodGrove
 import osrsps.game.content.TaiBwoCleanup
+import osrsps.game.content.TaiBwoEvents
 import osrsps.game.content.TaiBwoWannai
 import osrsps.game.loc.LocType
 import osrsps.game.loc.LocTypes
@@ -77,7 +78,7 @@ class HeadlessTaiBwoWannaiTest {
             ),
             staticLocs = StaticLocs().apply { locs.forEach(::add) },
             varTypes = VARS, cycleMillis = millis,
-        )
+        ).also(TaiBwoEvents::quiet) // a chance jungle event would end a hack before the outcome these tests wait for
     }
 
     private fun HeadlessClient.count(id: Int) = inventory(Inventory.INV).filterNotNull().filter { it.id == id }.sumOf { it.count.toLong() }
