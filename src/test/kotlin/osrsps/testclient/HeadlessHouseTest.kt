@@ -2470,7 +2470,8 @@ class HeadlessHouseTest {
                 a.chooseOption(2)
                 a.await("the portal directed") { a.messages().firstOrNull { it.text == "[construction.portal_directed]" } }
                 assertEquals(TEAK_LUMBRIDGE_PORTAL, chamber.built[PortalChamber.PORTAL_SPACES[0]])
-                assertEquals(0, a.count(TeleportObjs.LAW) + a.count(TeleportObjs.AIR) + a.count(TeleportObjs.EARTH))
+                // The inventory update can land a packet after the message.
+                a.await("the runes used") { if (a.count(TeleportObjs.LAW) + a.count(TeleportObjs.AIR) + a.count(TeleportObjs.EARTH) == 0) Unit else null }
                 assertEquals(205, ola.skills.xp(Skill.MAGIC) - before)
 
                 // A removed frame keeps the place: a frame built again shows it.
