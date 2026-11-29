@@ -127,6 +127,7 @@ class Jester(private val world: World, private val houses: Houses, private val c
     private fun won(game: Game, winner: Player) {
         for (player in world.onlinePlayers) if (player.saveKey in game.scores) world.message(player, JesterLines.WON, "name" to winner.username)
         logger.info { "${winner.username} won the jester: ${game.scores}" }
+        world.prizeChest.won(winner, game.npc.x, game.npc.z)
         back(game.npc)
     }
 

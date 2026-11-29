@@ -43,6 +43,8 @@ class HeadlessShiloGemMineTest {
                 add(ZoneLoc(ShiloGemMine.LADDER_DOWN, LocShape.CENTREPIECE_STRAIGHT, 0, 2825, 2998, 0))
                 add(ZoneLoc(ShiloGemMine.LADDER_UP, LocShape.CENTREPIECE_STRAIGHT, 0, 2838, 9388, 0))
                 add(ZoneLoc(ShiloGemMine.DEPOSIT_CHEST, LocShape.CENTREPIECE_STRAIGHT, 0, 2838, 9385, 0))
+                // A copy of the ladder hole off its tile (exploit review R70 hardening).
+                add(ZoneLoc(ShiloGemMine.LADDER_DOWN, LocShape.CENTREPIECE_STRAIGHT, 0, COPY_X, 2998, 0))
             },
             varTypes = VARS, cycleMillis = millis,
         )
@@ -71,8 +73,24 @@ class HeadlessShiloGemMineTest {
         }
     }
 
+    @Test
+    fun `a copy of the ladder hole off its tile goes nowhere`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("bea").use { client ->
+                client.await("the login rebuild") { client.position }
+                client.commandReply("keys on") { it == "Dialogue shows keys" }
+                client.command("tele $COPY_X 2997 0")
+                client.at(COPY_X, 2997)
+                client.locOp(ShiloGemMine.LADDER_DOWN, COPY_X, 2998, ShiloGemMine.CLIMB)
+                client.await("the refusal") { client.messages().firstOrNull { it.text == "[game.nothing_interesting]" } }
+                assertEquals(Coord(COPY_X, 2997, 0), client.position)
+            }
+        }
+    }
+
     private companion object {
         const val COINS = 995
+        const val COPY_X = 2830
 
         val VARS = VarTypes(
             6_000,

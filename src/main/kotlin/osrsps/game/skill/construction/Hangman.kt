@@ -160,6 +160,7 @@ class Hangman(private val world: World, private val houses: Houses) {
                     world.interfaces.closeModals(viewer)
                 }
                 logger.info { "${player.username} won hangman" }
+                world.prizeChest.won(player, game.npc.x, game.npc.z)
                 newWord(game, player)
             }
             game.wrong >= PIECES -> {
