@@ -100,6 +100,7 @@ class HeadlessHouseTest {
     }.map { (look, id) -> look to if (look == "_green6") 3401 else id }).map { (look, id) ->
         NpcType(id, "Elemental balance", ops = listOf(null, "Banish", null, null, null), internalName = "poh_elemental_balance_1$look")
     }
+    private val cook = NpcType(Servants.Servant.COOK.npc, "Cook", ops = listOf("Talk-to", null, null, null, null), internalName = "poh_servant_cook_woman")
     private val rick = NpcType(Servants.Servant.RICK.npc, "Rick", ops = listOf("Talk-to", null, null, null, null), internalName = "poh_servant_dogsbody")
     private val demonButler = NpcType(Servants.Servant.DEMON_BUTLER.npc, "Demon butler", ops = listOf("Talk-to", null, null, null, null), internalName = "poh_servant_demon")
     private val treasureFairy = NpcType(TreasureHunt.FAIRY, "Treasure fairy", internalName = "poh_treasure_hunt_fairy")
@@ -272,6 +273,7 @@ class HeadlessHouseTest {
         objs[BONES] = ObjType(BONES, "Bones", iops = listOf("Bury", null, null, null, "Drop"), certlink = NOTED_BONES, category = ServantJobs.BONES_CATEGORY)
         objs[NOTED_BONES] = ObjType(NOTED_BONES, "Bones", stackable = true, certlink = BONES, certtemplate = 799)
         objs[TINDERBOX] = ObjType(TINDERBOX, "Tinderbox")
+        objs[OAK_LOGS] = ObjType(OAK_LOGS, "Oak logs")
         objs[MARRENTILL] = ObjType(MARRENTILL, "Marrentill")
         objs[SLAYER_HELMET] = ObjType(SLAYER_HELMET, "Slayer helmet", wearpos1 = WearPos.HEAD)
         objs[SLAYER_HELMET_I] = ObjType(SLAYER_HELMET_I, "Slayer helmet (i)", wearpos1 = WearPos.HEAD)
@@ -292,7 +294,7 @@ class HeadlessHouseTest {
         val costume = RoomType.COSTUME_ROOM
         val chapel = RoomType.CHAPEL
         val bedroom = RoomType.BEDROOM
-        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, rick, demonButler, *spheres.toTypedArray())
+        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, rick, demonButler, cook, *spheres.toTypedArray())
         World(
             crcs,
             CollisionMap().apply {
@@ -2122,6 +2124,60 @@ class HeadlessHouseTest {
     }
 
     @Test
+    fun `the Cook takes logs used on her to the sawmill for its fee and comes back with the planks, and her Talk-to has Go to the sawmill`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("yul").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("yul")!!
+                client.command("item ${Servants.COINS} 1250")
+                client.command("item $OAK_LOGS 5")
+                client.await("the logs") { if (client.count(OAK_LOGS) == 5 && client.count(Servants.COINS) == 1250) Unit else null }
+                server.onTick {
+                    val house = player.house!!
+                    house.rooms += HouseRoom(RoomType.BEDROOM, House.STARTER_X + 1, House.STARTER_Z).also { it.built[BED_SPACE] = OAK_BED }
+                    house.rooms += HouseRoom(RoomType.BEDROOM, House.STARTER_X + 1, House.STARTER_Z + 1).also { it.built[BED_SPACE] = OAK_BED }
+                    house.servant = Servants.Servant.COOK
+                }
+                val at = client.goIn(House.HOME)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                fun cook() = client.await("the Cook") { client.npcs().firstOrNull { it.id == Servants.Servant.COOK.npc && it.coord.x >= instance.baseX } }
+
+                // Five oak logs: 250 coins each at the sawmill.
+                client.npcTarget(cook().index, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(OAK_LOGS), OAK_LOGS)
+                client.chats("construction_servant_jobs.cook_bank_or_sawmill")
+                client.menu("construction_servant_jobs.sawmill_option", "construction_servant_jobs.bank_option", "construction_servant.never_mind")
+                val before = client.clientScripts().count { it.id == osrsps.game.script.ScriptContext.MESLAYER_MODE7 }
+                client.chooseOption(1)
+                client.await("the amount prompt") { if (client.clientScripts().count { it.id == osrsps.game.script.ScriptContext.MESLAYER_MODE7 } > before) Unit else null }
+                client.resumeCount(5)
+                client.chatWith("construction_servant_jobs.cook_sawmill_fee fee=1,250")
+                client.menu("construction_servant_jobs.yes", "construction_servant_jobs.no")
+                client.chooseOption(1)
+                client.chats("construction_servant_jobs.cook_very_good")
+                client.awaitClosed()
+                assertEquals(0, client.count(OAK_LOGS))
+                assertEquals(0, client.count(Servants.COINS))
+
+                // Back after her 28 ticks with five oak planks.
+                client.awaitDialogue("the Cook back", timeoutMillis = 10_000) { it is DialogueView.Chat && it.text == "[construction_servant_jobs.cook_returned]" }
+                client.continueDialogue()
+                client.await("the planks") { if (client.count(OAK_PLANK) == 5) Unit else null }
+                client.awaitClosed()
+
+                client.npcOp(cook().index, Servants.TALK_TO)
+                client.chats("construction_servant.cook_talk")
+                client.menu("construction_servant_jobs.task_sawmill count=5 item=Oak logs", "construction_servant_jobs.something_else")
+                client.chooseOption(2)
+                client.menu("construction_servant_jobs.go_bank", "construction_servant_jobs.go_sawmill", "construction_servant.fire")
+                client.chooseOption(2)
+                client.chats("construction_servant_jobs.cook_sawmill_ask")
+                client.awaitClosed()
+            }
+        }
+    }
+
+    @Test
     fun `a tree or plant needs a watering can but no hammer or saw, gives Farming XP too, and the only exit portal stays`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("jade").use { client ->
@@ -3232,6 +3288,7 @@ class HeadlessHouseTest {
         const val BED_SPACE = 15260
         const val WARDROBE_SPACE = 15261
         const val DRESSER_SPACE = 15262
+        const val OAK_LOGS = 1521
         const val MAKEOVER_TEMP = 3787
         const val OAK_BED_ROW = 5594
         const val OAK_BED = 13149

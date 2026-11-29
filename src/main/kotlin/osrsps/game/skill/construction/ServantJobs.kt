@@ -26,6 +26,11 @@ private val logger = KotlinLogging.logger {}
  */
 object ServantJobLines : Lines("construction_servant_jobs", "Transcript:Butler and Transcript:Demon butler") {
     val GO_BANK = line("go_bank", "In the house: the option sending the servant to the bank")
+    val GO_SAWMILL = line("go_sawmill", "In the house: the option sending the Cook or a butler to the sawmill (step CON9d)")
+    val SAWMILL_OPTION = line("sawmill_option", "Logs used on the servant: the option to take them to the sawmill")
+    val CONVERT_TITLE = line("convert_title", "Sawmill: the title of the menu confirming the fee", "fee")
+    val TASK_SAWMILL = line("task_sawmill", "The repeat menu: the last task, a sawmill trip (GUESSED words)", "count", "item")
+    val SAWMILL_NO_CASH = line("sawmill_no_cash", "Sawmill: without the coins for the fee (GUESSED words)", "fee")
     val TAKE_OPTION = line("take_option", "Go to the bank: the option to take something there")
     val BRING_OPTION = line("bring_option", "Go to the bank: the option to bring something back")
     val ASK_TAKE = line("ask_take", "Taking something: the player's line (Transcript:Demon butler)")
@@ -70,6 +75,11 @@ object ServantJobLines : Lines("construction_servant_jobs", "Transcript:Butler a
             add("due", "wages due: asking for their fee before going on", "fee")
             add("paid", "paid")
             add("bones", "bones used on them (only the Demon butler won't touch them)")
+            if (servant.sawmill) {
+                add("sawmill_ask", "Go to the sawmill: asking for the logs")
+                add("bank_or_sawmill", "logs used on them: bank or sawmill")
+                add("sawmill_fee", "the sawmill's fee for the logs", "fee")
+            }
         }
     }
 
@@ -101,7 +111,13 @@ object ServantJobLines : Lines("construction_servant_jobs", "Transcript:Butler a
  * - the money bag's Use is a Deposit or Withdraw menu and an amount, coins used on it putting them in, and only the
  *   owner's is theirs to use. The bank PIN live asks before a withdrawal is left out until bank PINs lock anything.
  * - the menu words this step had to make up (marked in [ServantJobLines]).
- * Left out until their steps: the sawmill (CON9d) and serving (CON9e).
+ *
+ * Step CON9d, the sawmill (Template:Servant services, Transcript:Butler): the Cook, the Butler and the Demon butler take
+ * logs used on them to the sawmill for their planks, at the sawmill's fee each ([osrsps.game.content.LumberYard]),
+ * paid as they leave after the fee is said and confirmed; noted logs are un-noted first, as any note. Their Talk-to
+ * has Go to the sawmill..., which only asks for the logs. GUESSED: the fee is asked again on Repeat last task, and a
+ * player without the coins gets a box saying so.
+ * Left out until its step: serving (CON9e). Also left out: a servant holding items following the owner as a pet.
  */
 class ServantJobs(private val world: World, private val houses: Houses, private val servants: Servants) {
     /** What a servant was asked to do on a bank trip: [obj] is the item fetched or banked, or the note un-noted. */
@@ -112,6 +128,9 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
         data class Fetch(override val obj: Int, override val count: Int) : Task
         data class Deposit(override val obj: Int, override val count: Int) : Task
         data class Unnote(override val obj: Int, override val count: Int) : Task
+
+        /** Logs [obj] taken to the sawmill for their planks, the fee paid as the servant leaves (step CON9d). */
+        data class Sawmill(override val obj: Int, override val count: Int) : Task
     }
 
     /** A servant away on [task] until tick [back]; what they carry is in the house's [HouseState.servantHeld]. */
@@ -174,14 +193,17 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
             is Task.Fetch -> text(ServantJobLines.TASK_FETCH, "count" to task.count, "item" to name)
             is Task.Deposit -> text(ServantJobLines.TASK_BANK, "count" to task.count, "item" to name)
             is Task.Unnote -> text(ServantJobLines.TASK_UNNOTE, "count" to task.count, "item" to name)
+            is Task.Sawmill -> text(ServantJobLines.TASK_SAWMILL, "count" to task.count, "item" to name)
         }
         if (choice(label, text(ServantJobLines.SOMETHING_ELSE), title = text(ServantJobLines.REPEAT_TITLE)) != 1) return false
         val now = when (task) {
             is Task.Fetch -> task
             // Banking or un-noting again needs some of it in the backpack still.
-            is Task.Deposit, is Task.Unnote -> if (player.inventory.count(task.obj) > 0) task else null
+            is Task.Deposit, is Task.Unnote, is Task.Sawmill -> if (player.inventory.count(task.obj) > 0) task else null
         }
         if (now == null) return true
+        // The sawmill's fee is asked again (GUESSED).
+        if (now is Task.Sawmill && !confirmFee(servant, now)) return true
         send(servant, npc, now)
         return true
     }
@@ -227,6 +249,25 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
         // Every bone the cache files as bones, not only those with burial XP built (Codex review on #1106).
         val bones = type.category == BONES_CATEGORY || (type.isCert && world.objTypes[type.certlink]?.category == BONES_CATEGORY)
         if (bones && servant == Servants.Servant.DEMON_BUTLER) return@with chatNpc(ChatAnim.NEUTRAL, of(servant, "bones"))
+        // Logs to the Cook or a butler: the sawmill or the bank (Transcript:Butler; step CON9d).
+        if (servant.sawmill && LOGS.containsKey(obj)) {
+            chatNpc(ChatAnim.QUIZ, of(servant, "bank_or_sawmill"))
+            when (choice(SAWMILL_OPTION, BANK_OPTION, ServantLines.NEVER_MIND)) {
+                1 -> {
+                    val count = context.countDialog()
+                    if (count <= 0 || player.inventory[slot]?.id != obj) return@with
+                    val task = Task.Sawmill(obj, minOf(count.toLong(), servant.capacity.toLong(), player.inventory.count(obj)).toInt())
+                    if (confirmFee(servant, task)) send(servant, npc, task)
+                    return@with
+                }
+                2 -> {
+                    val count = context.countDialog()
+                    if (count <= 0 || player.inventory[slot]?.id != obj) return@with
+                    return@with send(servant, npc, Task.Deposit(obj, count))
+                }
+                else -> return@with chatPlayer(ChatAnim.NEUTRAL, ServantLines.NEVER_MIND)
+            }
+        }
         // A note may be un-noted, never bones' (the Wiki's Servant page).
         val unnote = type.isCert && !bones && when (choice(UNNOTE_OPTION, BANK_OPTION, title = text(of(servant, "offer")))) {
             1 -> true
@@ -243,6 +284,15 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
         if (count <= 0) return@with
         if (player.inventory[slot]?.id != obj) return@with
         send(servant, npc, if (unnote) Task.Unnote(obj, count) else Task.Deposit(obj, count))
+    }
+
+    /** The sawmill's fee for [task]'s logs: said, then confirmed. Returns true to go. */
+    private suspend fun Dialogue.confirmFee(servant: Servants.Servant, task: Task.Sawmill): Boolean = with(ServantJobLines) {
+        val count = minOf(task.count.toLong(), servant.capacity.toLong(), player.inventory.count(task.obj)).toInt()
+        if (count <= 0) return@with false
+        val fee = count * LOGS.getValue(task.obj).fee
+        chatNpc(ChatAnim.NEUTRAL, of(servant, "sawmill_fee"), "fee" to coins(fee))
+        choice(YES, NO, title = text(CONVERT_TITLE, "fee" to coins(fee))) == 1
     }
 
     // ---- Trips
@@ -283,6 +333,18 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
                 if (player.inventory.count(task.obj) < count) return
                 Ned.take(player.inventory, task.obj, count)
                 held += InvObj(item, count)
+            }
+            is Task.Sawmill -> {
+                val plank = LOGS[task.obj] ?: return
+                count = minOf(task.count.toLong(), servant.capacity.toLong(), player.inventory.count(task.obj)).toInt()
+                if (count <= 0) return
+                val fee = count * plank.fee
+                if (player.inventory.count(Servants.COINS) < fee) return mesbox(ServantJobLines.SAWMILL_NO_CASH, "fee" to coins(fee))
+                chatNpc(ChatAnim.HAPPY, ServantJobLines.of(servant, "very_good"))
+                if (player.inventory.count(task.obj) < count || player.inventory.count(Servants.COINS) < fee) return
+                Ned.take(player.inventory, task.obj, count)
+                Ned.take(player.inventory, Servants.COINS, fee)
+                held += InvObj(plank.plank, count)
             }
         }
         if (count <= 0) return
@@ -500,6 +562,8 @@ class ServantJobs(private val world: World, private val houses: Houses, private 
 
         /** The cache's item category of bones (category 6: every bone, babydragon and superior dragon bones too). */
         const val BONES_CATEGORY = 6
+        /** By log, the sawmill's plank and fee for it (the Wiki's Sawmill page, as [osrsps.game.content.LumberYard]). */
+        private val LOGS: Map<Int, osrsps.game.content.LumberYard.Plank> by lazy { osrsps.game.content.LumberYard.PLANKS.associateBy { it.log } }
 
         /** The fetch menu's pages: items with their option, as Transcript:Butler lists them. */
         private val FETCH_PAGES: List<List<Pair<Int, Line>>> by lazy {
