@@ -1852,16 +1852,28 @@ class HeadlessHouseTest {
                 val instance = assertNotNull(server.world.instances.at(at.x, at.z))
                 val baseX = instance.baseX + ((House.STARTER_X + 1) shl 3)
                 val baseZ = instance.baseZ + ((House.STARTER_Z + 1) shl 3)
-                val servant = client.await("Rick at home") { client.npcs().firstOrNull { it.id == Servants.Servant.RICK.npc && it.coord.x in baseX..baseX + 7 && it.coord.z in baseZ..baseZ + 7 } }
+                fun rickHome() = client.npcs().firstOrNull { it.id == Servants.Servant.RICK.npc && it.coord.x in baseX..baseX + 7 && it.coord.z in baseZ..baseZ + 7 }
+                client.await("Rick at home") { rickHome() }
+
+                // Without the second bedroom's bed he goes; with it back he returns (Codex review on #1104).
+                val house = assertNotNull(server.world.houses.houseAt(at.x, at.z))
+                val second = player.house!!.room(House.STARTER_X + 1, House.STARTER_Z + 1)!!
+                server.onTick { second.built.remove(BED_SPACE); server.world.servants.settle(house, player.house!!) }
+                client.await("Rick gone without the bed") { if (client.npcs().none { it.id == Servants.Servant.RICK.npc }) Unit else null }
+                server.onTick { second.built[BED_SPACE] = OAK_BED; server.world.servants.settle(house, player.house!!) }
+                val servant = client.await("Rick back with the bed") { rickHome() }
                 client.npcOp(servant.index, Servants.TALK_TO)
                 client.chats("construction_servant.rick_talk")
                 client.menu("construction_servant.fire", "construction_servant.never_mind")
                 client.chooseOption(1)
                 client.menu("construction_servant.fire_yes", "construction_servant.fire_no")
                 client.chooseOption(1)
-                client.chats("construction_servant.youre_fired", "construction_servant.rick_fired")
-                client.awaitClosed()
+                client.chats("construction_servant.youre_fired")
+                // Fired as his answer shows, so walking off during it can't keep him (Codex review on #1104).
+                client.awaitDialogue("his answer") { it is DialogueView.Chat && it.text == "[construction_servant.rick_fired]" }
                 assertNull(player.house!!.servant)
+                client.continueDialogue()
+                client.awaitClosed()
                 client.await("Rick gone") { if (client.npcs().none { it.id == Servants.Servant.RICK.npc && it.coord.x >= 6400 }) Unit else null }
             }
         }

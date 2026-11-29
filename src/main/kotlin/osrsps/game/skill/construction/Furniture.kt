@@ -956,6 +956,8 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         for (themed in Chapel.retheme(room)) redraw(house, room, themed)
         // The balance beam's rails would fence in anyone on its row (round 63, R63A-1).
         if (piece.row == FurnitureBuilds.BALANCE_BEAM) world.combatRoom.offBeam(house, room)
+        // A bed may house the servant now (Codex review on #1104).
+        world.servants.settle(house, state)
         logger.info { "${player.username} built ${piece.name} on hotspot ${hotspot.id} for ${build.xp} XP" }
     }
 
@@ -1003,6 +1005,8 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         for (id in FurnitureBuilds.siblings(hotspot.id, room.type)) room.built.remove(id)
         redraw(house, room, hotspot.id)
         for (themed in Chapel.retheme(room)) redraw(house, room, themed)
+        // Without the bed the servant goes, or moves to the bedroom now second (Codex review on #1104).
+        player.house?.let { world.servants.settle(house, it) }
         logger.info { "${player.username} removed furniture ${loc.id} from hotspot ${hotspot.id}" }
     }
 

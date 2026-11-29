@@ -88,7 +88,8 @@ object ChiefServantLines : Lines("construction_chief_servant", "Transcript:Chief
  * Without both beds a hired servant isn't in the house.
  *
  * GUESSED: the servants wander the guild for everyone, the one a player hired too (live hides theirs); in the house
- * the servant appears in the second bedroom with a bed, a few tiles' wander, whenever the house is built; anyone's
+ * the servant appears in the second bedroom with a bed, a few tiles' wander, whenever the house is built
+ * or its bedrooms and beds change; anyone's
  * Talk-to on a servant in a house that isn't theirs does nothing; the player says "You're hired!" to the Butler too
  * (his transcript skips it); every chathead expression. For now (until steps CON9c to e add the bank, the sawmill and
  * serving) the house Talk-to offers only firing and leaving it. Left out: greeting and leading guests (step CON11).
@@ -103,7 +104,6 @@ class Servants(private val world: World, private val houses: Houses) {
 
         companion object {
             fun byKey(key: String): Servant? = entries.firstOrNull { it.key == key }
-            fun byNpc(id: Int): Servant? = entries.firstOrNull { it.npc == id }
         }
     }
 
@@ -172,8 +172,9 @@ class Servants(private val world: World, private val houses: Houses) {
         if (choice(FIRE, NEVER_MIND) != 1) return@with
         if (choice(FIRE_YES, FIRE_NO, title = text(FIRE_TITLE)) != 1) return@with
         chatPlayer(ChatAnim.ANGRY, YOURE_FIRED)
-        chatNpc(ChatAnim.NEUTRAL, of(servant, "fired"))
+        // Fired before the answer's wait, so walking off during it doesn't keep them (Codex review on #1104).
         fire(player)
+        chatNpc(ChatAnim.NEUTRAL, of(servant, "fired"))
     }
 
     private suspend fun Dialogue.chief() = with(ChiefServantLines) {
@@ -222,10 +223,31 @@ class Servants(private val world: World, private val houses: Houses) {
         logger.info { "${player.username} fired the ${servant.title}" }
     }
 
-    /** The house [house] of [state] was just built: its servant, if hired and housed, stands in the second bedroom. */
-    fun arrive(house: Houses.Open, state: HouseState) {
-        val servant = state.servant ?: return
-        val room = bedrooms(state).getOrNull(1) ?: return logger.info { "${house.owner}'s ${servant.title} has no second bedroom" }
+    /**
+     * The servant in [house] of [state] where it belongs now: in the second bedroom with a bed while hired and housed,
+     * and nowhere otherwise. Called when the house is built and whenever its rooms or furniture change, so removing a
+     * bed or a bedroom sends the servant away and building one back brings them (Codex review on #1104).
+     */
+    fun settle(house: Houses.Open, state: HouseState) {
+        val servant = state.servant
+        val room = if (servant == null) null else bedrooms(state).getOrNull(1)
+        val here = world.npcs.all.filter { npc -> npc.type.id in NPCS && houses.houseAt(npc.x, npc.z) === house }
+        var kept = false
+        for (npc in here) {
+            val stays = !kept && servant != null && room != null && npc.type.id == servant.npc && inRoom(house, room, npc)
+            if (stays) kept = true else world.removeNpc(npc)
+        }
+        if (servant != null && room != null && !kept) arrive(house, servant, room)
+    }
+
+    private fun inRoom(house: Houses.Open, room: HouseRoom, npc: Npc): Boolean {
+        val baseX = house.instance.baseX + (room.x shl 3)
+        val baseZ = house.instance.baseZ + (room.z shl 3)
+        return npc.level == room.floor && npc.x in baseX until baseX + 8 && npc.z in baseZ until baseZ + 8
+    }
+
+    /** [servant] stands in [room] of [house]. */
+    private fun arrive(house: Houses.Open, servant: Servant, room: HouseRoom) {
         val type = world.npcTypes[servant.npc] ?: return
         val baseX = house.instance.baseX + (room.x shl 3)
         val baseZ = house.instance.baseZ + (room.z shl 3)
@@ -238,6 +260,9 @@ class Servants(private val world: World, private val houses: Houses) {
         const val TALK_TO = 1
         const val CHIEF = 3095
         const val COINS = 995
+
+        /** Every servant's NPC. */
+        private val NPCS: Set<Int> = Servant.entries.map { it.npc }.toSet()
 
         /** How far the servant wanders in the house (GUESSED). */
         const val WANDER = 2
