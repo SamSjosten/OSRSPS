@@ -155,6 +155,31 @@ class HeadlessLarransKeysTest {
         assertEquals(57, LarransKeys.BIG.sumOf { it.weight })
     }
 
+    @Test
+    fun `fish come at the chests' own Fishing levels, not the levels that catch them`() {
+        val names = { level: Int, big: Boolean -> LarransKeys.fishFor(level, big).map { it.name } }
+        assertEquals(listOf("Raw tuna", "Raw lobster", "Raw swordfish", "Raw monkfish"), names(1, false))
+        assertEquals(listOf("Raw tuna", "Raw lobster", "Raw swordfish", "Raw monkfish", "Raw shark", "Raw sea turtle"), names(17, true))
+        assertFalse("Raw shark" in names(30, false), "the small chest's sharks from 31")
+        assertTrue("Raw manta ray" in names(33, false) && "Raw manta ray" in names(33, true))
+        assertFalse("Raw manta ray" in names(32, true))
+    }
+
+    @Test
+    fun `a Dagon'hai piece on the pre-roll is the big chest's whole reward`() {
+        var hits = 0
+        for (seed in 0L until 3_000L) {
+            val out = LarransKeys.roll(GameRandom(seed), 99, LarransKeys.BIG, big = true) { it }
+            if (out.any { it.id in LarransKeys.DAGONHAI }) {
+                hits++
+                assertEquals(1, out.size, "seed $seed: $out")
+            } else {
+                assertEquals(1, out.size, "seed $seed: one roll of the table")
+            }
+        }
+        assertTrue(hits > 0, "some seed hits a piece")
+    }
+
     private companion object {
         const val BACKPACK = 93
         const val KILL_COUNT_VARP = 5_000

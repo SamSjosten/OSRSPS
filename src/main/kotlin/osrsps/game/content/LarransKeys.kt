@@ -26,7 +26,7 @@ object LarransKeyLines : Lines("larrans_key", "Larran's key") {
  *   Wilderness Slayer Cave 15% more; Krystilia's superiors always drop one.
  * - **The chests**: Unlock with a key on the small chest north-east of the Chaos Temple or the big one on the ship west
  *   of the Pirates' Hideout takes the key and gives one roll of the chest's table ([SMALL], [BIG]): 57 in 60 the main
- *   table, 3 in 60 raw fish by Fishing level ([FISH]); the big chest first rolls each Dagon'hai piece at 1 in 256. Noted
+ *   table, 3 in 60 raw fish by Fishing level ([FISH]); the big chest first rolls each Dagon'hai piece at 1 in 256, one hit being the whole reward. Noted
  *   lines come noted; what the backpack can't take goes under the player.
  * - The key is always lost on death ([osrsps.game.combat.Deaths]' always-lost items).
  *
@@ -103,18 +103,26 @@ object LarransKeys {
     const val SLOTS = 60
     const val FISH_SLOTS = 3
 
-    /** Raw fish by the Fishing level that catches it, with the small and the big chest's quantities. */
-    class Fish(val item: Int, val name: String, val level: Int, val small: IntRange, val big: IntRange)
+    /**
+     * Raw fish by the lowest Fishing level each can come at from the small and the big chest (the Wiki's fish chance
+     * charts, read 2026-11-29: tuna to monkfish from 1, shark from 31 small and 17 big, sea turtle from 17, manta ray from
+     * 33), with the small and the big chest's quantities. GUESSED: an even pick of those the level allows, the Wiki's
+     * curves being estimates.
+     */
+    class Fish(val item: Int, val name: String, val smallLevel: Int, val bigLevel: Int, val small: IntRange, val big: IntRange)
 
     val FISH = listOf(
-        Fish(359, "Raw tuna", 35, 112..307, 150..525),
-        Fish(377, "Raw lobster", 40, 163..342, 150..525),
-        Fish(371, "Raw swordfish", 50, 113..264, 150..450),
-        Fish(7944, "Raw monkfish", 62, 162..297, 150..450),
-        Fish(383, "Raw shark", 76, 126..250, 120..375),
-        Fish(395, "Raw sea turtle", 79, 81..177, 120..300),
-        Fish(389, "Raw manta ray", 81, 84..168, 120..240),
+        Fish(359, "Raw tuna", 1, 1, 112..307, 150..525),
+        Fish(377, "Raw lobster", 1, 1, 163..342, 150..525),
+        Fish(371, "Raw swordfish", 1, 1, 113..264, 150..450),
+        Fish(7944, "Raw monkfish", 1, 1, 162..297, 150..450),
+        Fish(383, "Raw shark", 31, 17, 126..250, 120..375),
+        Fish(395, "Raw sea turtle", 17, 17, 81..177, 120..300),
+        Fish(389, "Raw manta ray", 33, 33, 84..168, 120..240),
     )
+
+    /** The fish a player of Fishing [level] can get from the small or the [big] chest. */
+    fun fishFor(level: Int, big: Boolean): List<Fish> = FISH.filter { (if (big) it.bigLevel else it.smallLevel) <= level }
 
     /** Dagon'hai hat, robe top and robe bottom: each 1 in 256 before the big chest's table. */
     val DAGONHAI = listOf(24288, 24291, 24294)
@@ -167,27 +175,28 @@ object LarransKeys {
     }
 
     /** One roll of [table] for [player]: what it gives, noted where it says. */
-    fun roll(world: World, player: Player, table: List<Line>, big: Boolean): List<InvObj> {
-        val random = world.random
-        val out = ArrayList<InvObj>()
-        if (big) for (piece in DAGONHAI) if (random.chance(1, DAGONHAI_CHANCE)) out += InvObj(piece, 1)
+    fun roll(world: World, player: Player, table: List<Line>, big: Boolean): List<InvObj> =
+        roll(world.random, player.skills.baseLevel(Skill.FISHING), table, big) { noted(world, it) }
+
+    /**
+     * One roll of [table] at Fishing [level], [noted] giving an item's note. A Dagon'hai piece hit on the big chest's
+     * pre-roll is the whole reward, as a drop table's pre-roll is (INFERRED: the Wiki lists them as its pre-roll and says
+     * no more; Codex review on #1102).
+     */
+    fun roll(random: osrsps.game.GameRandom, level: Int, table: List<Line>, big: Boolean, noted: (Int) -> Int): List<InvObj> {
+        if (big) for (piece in DAGONHAI) if (random.chance(1, DAGONHAI_CHANCE)) return listOf(InvObj(piece, 1))
         var pick = random.nextInt(SLOTS)
         if (pick < FISH_SLOTS) {
-            val level = player.skills.baseLevel(Skill.FISHING)
-            val fish = random.pick(FISH.filter { it.level <= level }.ifEmpty { listOf(FISH.first()) })
+            val fish = random.pick(fishFor(level, big))
             val range = if (big) fish.big else fish.small
-            out += InvObj(noted(world, fish.item), random.between(range.first, range.last))
-            return out
+            return listOf(InvObj(noted(fish.item), random.between(range.first, range.last)))
         }
         pick -= FISH_SLOTS
         for (line in table) {
-            if (pick < line.weight) {
-                out += InvObj(if (line.noted) noted(world, line.item) else line.item, random.between(line.min, line.max))
-                return out
-            }
+            if (pick < line.weight) return listOf(InvObj(if (line.noted) noted(line.item) else line.item, random.between(line.min, line.max)))
             pick -= line.weight
         }
-        return out
+        return emptyList()
     }
 
     private fun noted(world: World, item: Int): Int = world.objTypes[item]?.certlink?.takeIf { it >= 0 } ?: item
