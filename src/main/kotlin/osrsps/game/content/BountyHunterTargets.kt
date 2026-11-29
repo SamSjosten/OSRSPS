@@ -47,9 +47,12 @@ class BountyState {
     var skipped: String? = null
     var skippedUntil: Long = 0
 
-    /** Whether a timer or the penalty is still running at [tick]: what a relog must not wipe (exploit review R71B-2). */
+    /**
+     * Whether a timer is still running at [tick]: what a relog must not wipe (exploit review R71B-2). The owed
+     * [penaltyKillPending] is saved with the player instead, so a kept state always runs out (Codex review on #1107).
+     */
     fun running(tick: Long): Boolean =
-        penaltyKillPending || cooldownUntil > tick || penaltyUntil > tick || skippedUntil > tick ||
+        cooldownUntil > tick || penaltyUntil > tick || skippedUntil > tick ||
             skips.any { tick - it < BountyHunterTargets.SKIP_WINDOW } || victims.values.any { tick - it < BountyHunterRewards.REPEAT_TICKS }
 
     /** The targets this player killed, by save key, with the tick: one killed again soon pays nothing (R71B-1). */

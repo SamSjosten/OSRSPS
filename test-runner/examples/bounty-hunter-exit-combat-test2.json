@@ -1,0 +1,16 @@
+{
+  "name": "Bounty Hunter exit refusal (exploit review R71B-3), two players (run with bounty-hunter-exit-combat-test.json on the other VM at the same time): test2 punches its target test once in Daimon's Crater's arena, then leaves the crater so test's combat can run out (::keys on)",
+  "account": "test2",
+  "steps": [
+    {"step": "waitForLogin"},
+    {"step": "command", "text": "::keys on", "expectMessage": "Dialogue shows keys"},
+    {"step": "command", "text": "::scenario lumbridge-bare", "expectMessage": "Started scenario lumbridge-bare.", "comment": "combat level 3, so one punch can't kill test; ::reset puts the account back"},
+    {"step": "command", "text": "::tele 3421 4092 0", "expectMessage": "Teleported to 3421, 4092, 0", "comment": "the arena, beside test"},
+    {"step": "assertMessage", "contains": "[bounty_hunter_target.assigned name=test]", "timeoutMs": 180000},
+    {"step": "playerOption", "player": "test", "option": "Attack", "timeoutMs": 60000},
+    {"step": "waitTicks", "ticks": 8, "comment": "a punch or two on test, hits or misses"},
+    {"step": "command", "text": "::tele 3222 3218 0", "expectMessage": "Teleported to 3222, 3218, 0", "comment": "out of the crater: the fight ends"},
+    {"step": "command", "text": "::reset", "expectMessage": "Back to how you were"},
+    {"step": "command", "text": "::keys off", "expectMessage": "Dialogue shows words"}
+  ]
+}

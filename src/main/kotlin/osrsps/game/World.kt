@@ -2783,7 +2783,11 @@ class World(
         fightCaves.login(player)
         collectionLog.login(player)
         // Bounty Hunter's timers and penalty from before a relog, its target gone (exploit review R71B-2).
-        keptBounty.remove(player.saveKey)?.let { player.bounty = it.apply { target = null } }
+        keptBounty.remove(player.saveKey)?.let { kept ->
+            // The save holds the owed penalty kill too ([PlayerSave.bountyPenaltyKill]): either one keeps it owed.
+            val owed = player.bounty.penaltyKillPending || kept.penaltyKillPending
+            player.bounty = kept.apply { target = null; penaltyKillPending = owed }
+        }
         inferno.login(player)
         tearsOfGuthix.login(player)
         cats.login(player)
@@ -4111,7 +4115,7 @@ class World(
      * no longer clears a skip penalty, the half-points kill, the skip window or exclusion, or a post-kill cooldown
      * (exploit review round 71, R71B-2). Kept for this run of the server only; ones run out are dropped as others go in.
      */
-    private val keptBounty = HashMap<String, osrsps.game.content.BountyState>()
+    internal val keptBounty = HashMap<String, osrsps.game.content.BountyState>()
 
     /** Keeps [player]'s Bounty Hunter state for their next login, if anything in it still runs. */
     internal fun keepBounty(player: Player) {

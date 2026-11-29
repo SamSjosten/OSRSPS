@@ -165,6 +165,22 @@ class HeadlessBountyHunterTargetsTest {
                         assertEquals(until, back.bounty.penaltyUntil, "the penalty kept")
                         assertTrue(back.bounty.penaltyKillPending, "the half-points kill kept")
                         assertNull(back.bounty.target)
+                        // Once every timer has run out nothing is kept in memory, but the save still owes the kill
+                        // (Codex review on #1107).
+                        back.bounty.penaltyUntil = 0
+                        back.bounty.skips.clear()
+                        back.bounty.skippedUntil = 0
+                        back.bounty.cooldownUntil = 0
+                        back.bounty.victims.clear()
+                        again.ifButton(World.LOGOUT_TAB, World.LOGOUT_BUTTON, 1)
+                        again.await("the logout") { again.packets().firstOrNull { it.prot.name == "LOGOUT" } }
+                        b.await("eve gone again") { Unit.takeIf { world.playerNamed("eve") == null } }
+                        assertNull(world.keptBounty["eve"], "nothing kept once the timers ran out")
+                    }
+                    server.login("eve").use { third ->
+                        val back = third.await("eve a third time") { world.playerNamed("eve") }
+                        assertTrue(back.bounty.penaltyKillPending, "the half-points kill still owed, from the save")
+                        assertEquals(0L, back.bounty.penaltyUntil)
                     }
                 }
             }

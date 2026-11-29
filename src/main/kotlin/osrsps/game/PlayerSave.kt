@@ -94,6 +94,8 @@ class PlayerSave(
     val friendsChatOwner: String? = null,
     /** Run went off because energy ran out, so the energy threshold setting may still turn it back on; see [Movement]. */
     val runRanOut: Boolean = false,
+    /** A Bounty Hunter skip penalty's half-points kill still owed ([osrsps.game.content.BountyState.penaltyKillPending]; R71B-2, Codex review on #1107). */
+    val bountyPenaltyKill: Boolean = false,
     /** Ticks left of the player's skull ([osrsps.game.combat.Skulls]), counted while logged in only; 0 for none. */
     val skullTicks: Int = 0,
     /** The players they attacked unprovoked and the ticks each may still hit back unskulled ([Player.attackedFirst]). */
@@ -197,6 +199,7 @@ class PlayerSave(
     private fun applyState(player: Player) {
         player.runEnergy = runEnergy
         player.runRanOut = runRanOut
+        player.bounty.penaltyKillPending = bountyPenaltyKill
         player.skullTicks = skullTicks
         // Saves from before exploit review 36 key these by the lowercased name ("some player"); now by save key
         // ("some_player"), as pvpDamage is. A key already a save key (with % escapes) is kept as it is.
@@ -321,6 +324,7 @@ class PlayerSave(
         }
         put("runEnergy", runEnergy)
         if (runRanOut) put("runRanOut", true)
+        if (bountyPenaltyKill) put("bountyPenaltyKill", true)
         if (skullTicks > 0) put("skullTicks", skullTicks)
         if (attackedFirst.isNotEmpty()) putJsonObject("attackedFirst") { for ((name, ticks) in attackedFirst) put(name, ticks) }
         putJsonObject("skills") {
@@ -461,6 +465,7 @@ class PlayerSave(
                 player.friendsChat,
                 player.friendsChatOwner,
                 runRanOut = player.runRanOut,
+                bountyPenaltyKill = player.bounty.penaltyKillPending,
                 skullTicks = player.skullTicks,
                 attackedFirst = player.attackedFirst.toMap(),
                 geSellLimits = player.ge.sellLimits.values.toList(),
@@ -553,6 +558,7 @@ class PlayerSave(
                     root["lastTrade"]?.jsonPrimitive?.contentOrNull,
                     readFriendsChat(root), root["friendsChatOwner"]?.jsonPrimitive?.contentOrNull,
                     runRanOut = state.runRanOut,
+                    bountyPenaltyKill = state.bountyPenaltyKill,
                     skullTicks = state.skullTicks,
                     attackedFirst = state.attackedFirst,
                     geSellLimits = state.geSellLimits,
@@ -649,6 +655,8 @@ class PlayerSave(
                 geOffers = geOffers, geLimits = geLimits, geHistory = geHistory, geSellLimits = geSellLimits,
                 // Optional: saves from before the energy threshold setting, and saves with run not waiting on it, have none.
                 runRanOut = root["runRanOut"]?.jsonPrimitive?.boolean ?: false,
+                // Optional: saves without a Bounty Hunter penalty kill owed have none.
+                bountyPenaltyKill = root["bountyPenaltyKill"]?.jsonPrimitive?.boolean ?: false,
                 // Optional: saves from before skulls, and saves of players without one, have none.
                 skullTicks = (root["skullTicks"]?.jsonPrimitive?.int ?: 0).coerceIn(0, osrsps.game.combat.Skulls.TICKS),
                 // Optional, as skullTicks.
