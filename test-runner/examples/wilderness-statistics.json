@@ -1,0 +1,22 @@
+{
+ "name": "Wilderness step N4: the Wilderness Statistics board north of Edgeville bank: Read shows the kills and deaths board (cba_plaque, 380), the overlay's kills and deaths varbits follow ::varp, and Toggle K/D turns the overlay's text on and off (kd_toggle, 4143)",
+ "account": "test",
+ "steps": [
+  {"step": "waitForLogin"},
+  {"step": "command", "text": "::keys on", "expectMessage": "Dialogue shows keys"},
+  {"step": "command", "text": "::tele 3095 3499 0", "expectMessage": "Teleported to 3095, 3499, 0", "comment": "south of the board at 3095,3500"},
+  {"step": "waitTicks", "ticks": 3},
+  {"step": "command", "text": "::varp wilderness.kills 7", "expectMessage": "Varp wilderness.kills"},
+  {"step": "waitTicks", "ticks": 2},
+  {"step": "assertVarbit", "id": 8376, "value": 7, "timeoutMs": 5000, "comment": "kdr_transmit_kills, which the overlay reads"},
+  {"step": "locOption", "loc": "Wilderness Statistics", "option": "Read", "timeoutMs": 20000},
+  {"step": "assertInterface", "interfaceId": 380, "timeoutMs": 10000},
+  {"step": "command", "text": "::varbit 4143 0", "expectMessage": "4143", "comment": "K/D text off, whatever an earlier run left"},
+  {"step": "locOption", "loc": "Wilderness Statistics", "option": "Toggle K/D", "timeoutMs": 20000},
+  {"step": "assertVarbit", "id": 4143, "value": 1, "timeoutMs": 5000},
+  {"step": "locOption", "loc": "Wilderness Statistics", "option": "Toggle K/D", "timeoutMs": 20000},
+  {"step": "assertVarbit", "id": 4143, "value": 0, "timeoutMs": 5000},
+  {"step": "command", "text": "::varp wilderness.kills 0", "expectMessage": "Varp wilderness.kills"},
+  {"step": "command", "text": "::keys off", "expectMessage": "Dialogue shows words"}
+ ]
+}
