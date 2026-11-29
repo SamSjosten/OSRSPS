@@ -1,5 +1,5 @@
 {
- "name": "Construction step CON9a: a bedroom built off the garden; an oak bed (210 XP) and an oak shaving stand (61 XP) built, the stand's Haircut and Shave open the makeover screen's hair and facial hair pages, and a shoe box (58 XP) built whose Change-clothes opens its sleeves page (::keys on)",
+ "name": "Construction step CON9a: a bedroom built off the garden; an oak bed (210 XP) and an oak shaving stand (61 XP) built, the stand's Haircut and Shave open the makeover screen's hair and facial hair pages, and a shoe box (58 XP) built whose Change-clothes opens its shoes page and no other (::keys on)",
  "account": "test",
  "steps": [
   {
@@ -274,7 +274,7 @@
    "step": "locOption",
    "locId": 13155,
    "option": "Change-clothes",
-   "comment": "the sleeves page"
+   "comment": "the shoe box: its shoes page only"
   },
   {
    "step": "assertInterface",
@@ -284,9 +284,27 @@
   {
    "step": "assertVarbit",
    "id": 4130,
-   "value": 4,
+   "value": 6,
    "timeoutMs": 5000,
-   "comment": "makeover_interface_type 4: sleeves"
+   "comment": "makeover_interface_type 6: shoes"
+  },
+  {
+   "step": "clickWidget",
+   "interfaceId": 516,
+   "component": 31,
+   "slot": 18,
+   "op": 1,
+   "comment": "the burger menu's View sleeves (child 10 + 2 x 4): a shoe box offers none"
+  },
+  {
+   "step": "waitTicks",
+   "ticks": 3
+  },
+  {
+   "step": "assertVarbit",
+   "id": 4130,
+   "value": 6,
+   "comment": "still on shoes"
   },
   {
    "step": "command",

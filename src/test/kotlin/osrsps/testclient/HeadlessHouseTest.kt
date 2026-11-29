@@ -1757,7 +1757,7 @@ class HeadlessHouseTest {
     }
 
     @Test
-    fun `a bedroom's dresser opens the makeover screen's hair and facial hair pages, and its wardrobe the sleeves page`(@TempDir dir: Path) {
+    fun `a bedroom's dresser opens only the makeover screen's hair pages, and a shoe box only its shoes page`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("yul").use { client ->
                 client.ready()
@@ -1776,9 +1776,30 @@ class HeadlessHouseTest {
                     client.locOp(loc, x, z, op)
                     client.await("the ${page.name} page") { if (MakeoverScreen.INTERFACE in client.openInterfaces() && client.varp(MAKEOVER_TEMP) and 0x1F == page.type) Unit else null }
                 }
+                fun burger(page: Int) = client.ifButton(MakeoverScreen.INTERFACE, MakeoverScreen.BURGER_MENU_FRAME, 1, MakeoverScreen.menuChild(page))
+                fun showing(page: MakeoverPage) = MakeoverScreen.INTERFACE in client.openInterfaces() && client.varp(MAKEOVER_TEMP) and 0x1F == page.type
+
+                // The dresser: Haircut and Shave, and its menu reaches only those two pages, never body types.
                 page(Bedroom.HAIRCUT, Bedroom.DRESSERS.first(), rx + 3, rz + 5, MakeoverPage.HAIR)
+                burger(MakeoverPage.FACIAL_HAIR.type)
+                client.await("facial hair from the menu") { if (showing(MakeoverPage.FACIAL_HAIR)) Unit else null }
+                burger(MakeoverScreen.BODY_TYPES_TYPE)
+                burger(MakeoverPage.TORSOS.type)
+                client.awaitTicks(3)
+                assertTrue(showing(MakeoverPage.FACIAL_HAIR), "the dresser offers no body types or torsos")
                 page(Bedroom.SHAVE, Bedroom.DRESSERS.first(), rx + 3, rz + 5, MakeoverPage.FACIAL_HAIR)
-                page(Bedroom.CHANGE_CLOTHES, Bedroom.WARDROBES.first(), rx + 5, rz + 3, MakeoverPage.SLEEVES)
+
+                // The shoe box: its shoes page only; the menu won't reach sleeves or wristwear.
+                page(Bedroom.CHANGE_CLOTHES, Bedroom.WARDROBES.first(), rx + 5, rz + 3, MakeoverPage.SHOES)
+                burger(MakeoverPage.SLEEVES.type)
+                burger(MakeoverPage.WRISTWEAR.type)
+                client.awaitTicks(3)
+                assertTrue(showing(MakeoverPage.SHOES), "the shoe box offers shoes only")
+
+                // The tiers, from the pieces' pages: oak drawers add hands, the oak wardrobe sleeves, the gilded wardrobe torso and legs.
+                assertEquals(setOf(MakeoverPage.SHOES, MakeoverPage.WRISTWEAR), Bedroom.WARDROBE_PAGES.getValue(13156))
+                assertEquals(setOf(MakeoverPage.SHOES, MakeoverPage.WRISTWEAR, MakeoverPage.SLEEVES), Bedroom.WARDROBE_PAGES.getValue(13157))
+                assertEquals(MakeoverPage.entries.toSet() - MakeoverPage.HAIR - MakeoverPage.FACIAL_HAIR, Bedroom.WARDROBE_PAGES.getValue(13161))
             }
         }
     }

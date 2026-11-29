@@ -49,9 +49,9 @@ class MakeoverScreen(
 ) {
     /**
      * What a player has open: the page (null for body types), who opened it (Thessalia's NPC, for her line after a
-     * Confirm) and the preview.
+     * Confirm), the preview, and the pages its burger menu may switch to (null for every page and body types).
      */
-    private class Open(val page: MakeoverPage?, val by: Any?, var preview: PlayerLook)
+    private class Open(val page: MakeoverPage?, val by: Any?, var preview: PlayerLook, val pages: Set<MakeoverPage>? = null)
 
     private val open = HashMap<Player, Open>()
 
@@ -96,8 +96,11 @@ class MakeoverScreen(
         interfaces.setEvents(player, BODY_TYPES, BT_BURGER_MENU_FRAME, menuChild(0), menuChild(LAST_PAGE_TYPE), Interfaces.IF_EVENT_OP1)
     }
 
-    /** Opens the screen on [page] for [player]; [by] is whoever offered it, handed back to [confirmed]. */
-    fun open(player: Player, page: MakeoverPage, by: Any? = null) {
+    /**
+     * Opens the screen on [page] for [player]; [by] is whoever offered it, handed back to [confirmed]. With [pages] the
+     * burger menu switches only to those pages and never to body types (a house wardrobe or dresser offers only its own).
+     */
+    fun open(player: Player, page: MakeoverPage, by: Any? = null, pages: Set<MakeoverPage>? = null) {
         val styles = catalog()[page] ?: return
         interfaces.closeModals(player)
         show(player, player.look)
@@ -107,7 +110,7 @@ class MakeoverScreen(
         setVarp(player, VARP_SELECTED, selected(styles, look, page))
         setVarp(player, VARP_COLOUR, page.colour?.let { look.colours[it.ordinal] } ?: 0)
         interfaces.openModal(player, FrameSlot.MAINMODAL, INTERFACE)
-        open[player] = Open(page, by, look)
+        open[player] = Open(page, by, look, pages)
         if (styles.styles.isNotEmpty()) interfaces.setEvents(player, INTERFACE, ITEM_AREA, 0, styles.styles.size * CHILDREN_PER_STYLE - 1, Interfaces.IF_EVENT_OP1)
         if (styles.colours > 0) interfaces.setEvents(player, INTERFACE, COLOURS, 0, styles.colours * CHILDREN_PER_COLOUR - 1, Interfaces.IF_EVENT_OP1)
         for (button in listOf(SELECT, SELECT_AND_CLOSE)) interfaces.setEvents(player, INTERFACE, button, 0, BUTTON_CHILDREN, Interfaces.IF_EVENT_OP1)
@@ -205,11 +208,11 @@ class MakeoverScreen(
         if (sub < menuChild(0) || sub % 2 != 0) return
         val type = (sub - menuChild(0)) / 2
         if (type == BODY_TYPES_TYPE) {
-            if (state.page != null) openBodyTypes(player, state.by)
+            if (state.page != null && state.pages == null) openBodyTypes(player, state.by)
             return
         }
-        val to = MakeoverPage.ofType(type)?.takeIf { it != state.page && catalog()[it] != null } ?: return
-        open(player, to, state.by)
+        val to = MakeoverPage.ofType(type)?.takeIf { it != state.page && catalog()[it] != null && (state.pages == null || it in state.pages) } ?: return
+        open(player, to, state.by, state.pages)
     }
 
     private fun preview(player: Player, state: Open, look: PlayerLook) {
