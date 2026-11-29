@@ -75,6 +75,9 @@ class WildernessBosses(private val world: World) {
 
         /** The shares of those logged in on the killing tick, kept for the loot that shows as the body goes. */
         var atKill: List<Share>? = null
+
+        /** The tick of the last hit counted. */
+        var lastHit = Long.MIN_VALUE
     }
 
     private val damage = HashMap<Npc, Tally>()
@@ -101,7 +104,14 @@ class WildernessBosses(private val world: World) {
     /** [player] dealt [dealt] to [npc]: counted toward its loot if it is a boss. */
     fun damaged(npc: Npc, player: Player, dealt: Int) {
         if (byType[npc.type.id] == null) return
+        // Healed back to full with no one at it ([IDLE_TICKS] without a hit): whatever regeneration, Scorpia's
+        // guardians or another heal undid no longer counts, so damage banked earlier can't take a later team's kill
+        // (exploit review R68A-2). INFERRED: the Wiki says nothing of it; this hit is the first of a fresh fight.
+        damage[npc]?.let { old ->
+            if (npc.hitpoints + dealt >= npc.maxHitpoints && world.tick - old.lastHit >= IDLE_TICKS) damage.remove(npc)
+        }
         val tally = damage.getOrPut(npc) { Tally() }
+        tally.lastHit = world.tick
         tally.damage.merge(player.saveKey, dealt, Int::plus)
         if (ironman(player)) tally.ironmen += player.saveKey
     }
@@ -263,6 +273,9 @@ class WildernessBosses(private val world: World) {
 
     companion object {
         const val MAX_LOOTERS = 10
+
+        /** How long a boss back at full goes unhit before its tally starts over ([damaged]): 10 ticks, GUESSED. */
+        const val IDLE_TICKS = 10L
 
         /** How near a boss without an encounter a damage dealer must be at its death to share in it: the view distance. */
         const val PRESENT_TILES = 15
