@@ -58,6 +58,8 @@ class HeadlessKaramjaShipsTest {
         plank(KaramjaShips.SARIM_SHIP_PLANK_OFF, 2956, 3144, 1),
         plank(KaramjaShips.KARAMJA_SHIP_PLANK_ON, 3030, 3217, 0),
         plank(KaramjaShips.KARAMJA_SHIP_PLANK_OFF, 3031, 3217, 1),
+        // A copy of Port Sarim's deck plank on Musa Point's deck, which a placement check refuses (exploit review R42B-5).
+        plank(KaramjaShips.KARAMJA_SHIP_PLANK_OFF, 2958, 3143, 1),
     )
 
     private fun server(dir: Path) = TestServer(dir, cycleMillis = 40) { crcs, millis ->
@@ -135,6 +137,10 @@ class HeadlessKaramjaShipsTest {
                 client.locOp(KaramjaShips.SARIM_SHIP_PLANK_ON, 2956, 3145, KaramjaShips.CROSS)
                 client.await("back aboard") { client.position?.takeIf { it == musaDeck } }
                 assertEquals(70L, client.count(KaramjaShips.COINS), "a gangplank costs nothing")
+                // The copy of Port Sarim's plank takes no one to Port Sarim's dock.
+                client.locOp(KaramjaShips.KARAMJA_SHIP_PLANK_OFF, 2958, 3143, KaramjaShips.CROSS)
+                client.awaitTicks(4)
+                assertEquals(Coord(2957, 3143, 1), client.position, "a gangplank anywhere but its own tile does nothing: the player only walks up to it")
             }
         }
     }

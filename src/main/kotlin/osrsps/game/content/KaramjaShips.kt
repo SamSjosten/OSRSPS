@@ -9,6 +9,7 @@ import osrsps.game.dialogue.Dialogue
 import osrsps.game.dialogue.Line
 import osrsps.game.dialogue.Lines
 import osrsps.game.script.ScriptContext
+import osrsps.game.zone.ZoneLoc
 
 /**
  * The Karamja boat's words: the three Port Sarim seamen and the Musa Point customs officer (the Wiki's Transcript pages,
@@ -126,6 +127,15 @@ object KaramjaShips {
     const val SARIM_SHIP_PLANK_OFF = 2082
     const val KARAMJA_SHIP_PLANK_ON = 2083
     const val KARAMJA_SHIP_PLANK_OFF = 2084
+
+    /**
+     * Where each gangplank stands on the 242 map, each placed once (KaramjaClimbsAuditTest): a copy anywhere else does
+     * nothing (exploit review R42B-5, R50B-1's class).
+     */
+    val PLANKS_AT = mapOf(
+        SARIM_SHIP_PLANK_ON to Destination(2956, 3145, 0), SARIM_SHIP_PLANK_OFF to Destination(2956, 3144, 1),
+        KARAMJA_SHIP_PLANK_ON to Destination(3030, 3217, 0), KARAMJA_SHIP_PLANK_OFF to Destination(3031, 3217, 1),
+    )
     const val CROSS = 1
 
     /** One end of the route: where a passenger lands on the ship's deck, and the dock below its gangplank. */
@@ -185,15 +195,18 @@ fun registerKaramjaShips(world: World) {
             world.handlers.onNpc(officer, PANDEMONIUM) { world.message(player, KaramjaShipLines.PANDEMONIUM_CLOSED) }
         }
 
-        world.handlers.onLoc(SARIM_SHIP_PLANK_ON, CROSS) { cross(world, MUSA_POINT.deck) }
-        world.handlers.onLoc(SARIM_SHIP_PLANK_OFF, CROSS) { cross(world, MUSA_POINT.dock) }
-        world.handlers.onLoc(KARAMJA_SHIP_PLANK_ON, CROSS) { cross(world, PORT_SARIM.deck) }
-        world.handlers.onLoc(KARAMJA_SHIP_PLANK_OFF, CROSS) { cross(world, PORT_SARIM.dock) }
+        for ((plank, to) in listOf(
+            SARIM_SHIP_PLANK_ON to MUSA_POINT.deck, SARIM_SHIP_PLANK_OFF to MUSA_POINT.dock,
+            KARAMJA_SHIP_PLANK_ON to PORT_SARIM.deck, KARAMJA_SHIP_PLANK_OFF to PORT_SARIM.dock,
+        )) {
+            world.handlers.onLoc(plank, CROSS) { op -> cross(world, op.loc, PLANKS_AT.getValue(plank), to) }
+        }
     }
 }
 
-private suspend fun ScriptContext.cross(world: World, to: Destination) {
+private suspend fun ScriptContext.cross(world: World, loc: ZoneLoc?, at: Destination, to: Destination) {
     arriveDelay()
+    if (!placedAt(world, loc, at)) return
     world.teleport(player, to.x, to.z, to.level)
 }
 
@@ -293,11 +306,12 @@ private suspend fun Dialogue.customs(paid: (Int) -> Unit): Unit = with(KaramjaSh
     chatPlayer(ChatAnim.NEUTRAL, OK)
     val gloves = KaramjaShips.wearsGloves(player)
     val fare = KaramjaShips.fare(player)
+    // The gloves line comes before the coin check, so nothing waits between the check and the payment (exploit review R42B-4).
+    if (gloves) chatNpc(ChatAnim.HAPPY, GLOVES_HALF_PRICE)
     if (player.inventory.count(KaramjaShips.COINS) < fare) {
         chatPlayer(ChatAnim.SAD, NO_MONEY)
         return
     }
-    if (gloves) chatNpc(ChatAnim.HAPPY, GLOVES_HALF_PRICE)
     Ned.take(player, KaramjaShips.COINS, fare)
     paid(fare)
 }
