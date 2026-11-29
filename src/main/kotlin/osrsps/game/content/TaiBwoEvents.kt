@@ -116,7 +116,15 @@ object TaiBwoEvents {
     /** Events forced by `::tbwevent`, for the next roll of each player's. */
     private val forced = WeakHashMap<Player, Event>()
 
+    /** Worlds whose rolls never start an event by chance (forced ones still start), for tests that hack to a set outcome. */
+    private val quietWorlds = WeakHashMap<World, Unit>()
+
     fun counter(player: Player): Int = counters[player] ?: 0
+
+    /** Chance rolls in [world] stop starting events; `::tbwevent` still works. Only tests call this. */
+    fun quiet(world: World) {
+        quietWorlds[world] = Unit
+    }
 
     /** The skill tick of a cycle: the counter goes up by one. */
     fun skillTick(player: Player) {
@@ -131,7 +139,7 @@ object TaiBwoEvents {
     /** One of the ticks before the skill tick: true when an event came of it (the hack then ends). */
     fun roll(world: World, player: Player, loc: ZoneLoc, jungle: TaiBwoCleanup.Jungle): Boolean {
         val event = forced.remove(player) ?: run {
-            if (world.random.nextInt(CHANCE_OUT_OF) >= counter(player)) return false
+            if (world in quietWorlds || world.random.nextInt(CHANCE_OUT_OF) >= counter(player)) return false
             counters[player] = 0
             pick(world, player.skills.currentLevel(Skill.WOODCUTTING))
         }
