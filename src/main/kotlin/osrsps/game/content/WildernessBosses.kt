@@ -201,6 +201,7 @@ class WildernessBosses(private val world: World) {
         val shares = damage[npc]?.atKill ?: shares(npc)
         // The top of those still at the fight at the kill (exploit review rounds 40 and 42).
         val top = shares.firstOrNull()?.key
+        handled = Solo(npc, top)
         // A custom loot gets everyone's damage: the maledictus's food drops under each who dealt any, wherever they are.
         val dealt = damage.remove(npc)?.damage.orEmpty()
         boss.customLoot?.let {
@@ -223,6 +224,7 @@ class WildernessBosses(private val world: World) {
             return true
         }
         if (!boss.group) {
+            handled = null
             solo = Solo(npc, shares.firstOrNull()?.key)
             return false
         }
@@ -258,6 +260,14 @@ class WildernessBosses(private val world: World) {
      * drop goes to its killer.
      */
     fun soloLooter(npc: Npc): Solo? = solo?.takeIf { it.npc === npc }.also { solo = null }
+
+    private var handled: Solo? = null
+
+    /**
+     * For [npc], a boss whose loot [loot] has just put down itself: its top damage dealer still at the fight, who gets the
+     * kill's other rolls, a looting bag's (Codex review on #1105). GUESSED: the one roll, for the top alone.
+     */
+    fun handledTop(npc: Npc): String? = handled?.takeIf { it.npc === npc }?.key.also { handled = null }
 
     /** [key]'s share of a kill: [damage] of [total], and the least part of a solo kill's loot it gets, in percent. */
     data class Share(val key: String, val damage: Int, val total: Int, val floorPercent: Int) {

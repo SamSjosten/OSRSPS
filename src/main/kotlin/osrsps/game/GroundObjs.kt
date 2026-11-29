@@ -53,6 +53,8 @@ class GroundObjs(
     private val words: (Player) -> DialogueText = { DialogueText.NONE },
     /** Whether what the player drops now stays theirs alone, never turning public: a raid member down. */
     private val dropsStayPrivate: (Player) -> Boolean = { false },
+    /** Where a take goes instead of the inventory, when it all fits there: an open looting bag in the Wilderness. */
+    private val takeInto: (Player, ObjType, Int) -> Inventory? = { _, _, _ -> null },
     private val send: (Player, OutgoingGameMessage) -> Unit = { player, message -> player.session.queue(message) },
 ) {
     /** Objs whose timers are running, in the order they were put down. */
@@ -168,13 +170,13 @@ class GroundObjs(
     }
 
     /** Puts [count] of [type] down for everyone, gone after [despawnTicks] or never. Non-stackable objs go down one each. */
-    fun addPublic(type: ObjType, count: Int, x: Int, z: Int, level: Int, despawnTicks: Int = ZoneObj.NEVER): List<ZoneObj> {
+    fun addPublic(type: ObjType, count: Int, x: Int, z: Int, level: Int, despawnTicks: Int = ZoneObj.NEVER, droppedBy: String? = null): List<ZoneObj> {
         require(count >= 1) { "Can't put $count of $type on the ground" }
         val pieces = if (type.stackable) 1 else count
         require(pieces <= MAX_SPLIT) { "Won't put $count separate ${type.name} on one tile" }
         makeRoom(x, z, level, pieces, owner = null)
         return List(pieces) {
-            val obj = ZoneObj(type.id, if (type.stackable) count else 1, x, z, level, ticksUntilDespawn = despawnTicks)
+            val obj = ZoneObj(type.id, if (type.stackable) count else 1, x, z, level, droppedBy = droppedBy, ticksUntilDespawn = despawnTicks)
             zones.addObj(obj)
             if (despawnTicks != ZoneObj.NEVER) timed += obj
             obj
@@ -400,7 +402,7 @@ class GroundObjs(
             return
         }
         val type = objTypes[obj.id] ?: return
-        if (!fits(player.inventory, type, obj.count)) {
+        if (takeInto(player, type, obj.count) == null && !fits(player.inventory, type, obj.count)) {
             message(player, words(player)[GameLines.NO_SPACE])
             return
         }
@@ -421,12 +423,13 @@ class GroundObjs(
             return false
         }
         val type = objTypes[obj.id] ?: return false
-        if (!fits(player.inventory, type, obj.count)) {
+        val into = takeInto(player, type, obj.count) ?: player.inventory
+        if (!fits(into, type, obj.count)) {
             message(player, words(player)[GameLines.NO_SPACE])
             return false
         }
         remove(obj)
-        player.inventory.add(type, obj.count)
+        into.add(type, obj.count)
         // Guessed: only a take that worked makes the sound; RSMod plays it before checking.
         player.sound(SOUND_PICK)
         // Whose it was, not who can see it: a drop has no owner left once it has turned public.

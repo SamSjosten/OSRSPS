@@ -145,6 +145,8 @@ private fun start(world: World, player: Player, scenario: Scenario) {
     // Loot keys' loot too: it is in the snapshot, and a key the scenario hands out must not open a real one's.
     for (key in player.lootKeys) key.clear()
     player.lootKeysTaken.clear()
+    // The looting bag too, for the same reason: it is in the snapshot.
+    player.lootingBag.clear()
     player.bounty.clear()
     // The lobby's Loot Wheelbarrow reads its varbit, which goes with the chest (Codex review on #783).
     world.archiveChestWindow.showClaimable(player)

@@ -225,6 +225,7 @@ import osrsps.game.content.BountyHunter
 import osrsps.game.content.BountyHunterTargets
 import osrsps.game.content.BountyHunterTrader
 import osrsps.game.content.LarransKeys
+import osrsps.game.content.LootingBag
 import osrsps.game.content.SlayersEnchantment
 import osrsps.game.content.registerBountyHunter
 import osrsps.game.content.registerFeroxEnclave
@@ -611,6 +612,7 @@ class World(
         },
         words = ::textFor,
         dropsStayPrivate = { archiveRaids.isDown(it) },
+        takeInto = { player, type, count -> LootingBag.takeInto(this, player, type, count) },
         // A raid member's supplies picked up, their own or another's: the allowance first, so the saves have it (R26A-1).
         taken = { taker, owner, obj ->
             archiveRaids.supplies.pickedUp(taker, owner, findPlayer(owner), obj.id, obj.count)
@@ -945,7 +947,9 @@ class World(
         },
         forfeit = { WildernessLairFee.forfeit(it) + RevenantCaves.forfeit(it) },
         diedUnkilled = RevenantCaves::lose,
-        alwaysLost = setOf(LarransKeys.KEY),
+        alwaysLost = setOf(LarransKeys.KEY) + LootingBag.BAGS,
+        destroyedOnDeath = LootingBag.BAGS,
+        emptyBag = { player, pvp -> LootingBag.empty(this, player, keepFoodAndPotions = !pvp) },
         diedLosing = {
             BountyHunterTargets.died(this, it, it.deathKiller)
             BountyHunter.payDeathFee(this, it)
@@ -1502,6 +1506,7 @@ class World(
         BountyHunterTrader.register(this)
         LarransKeys.register(this)
         SlayersEnchantment.register(this)
+        LootingBag.register(this)
         registerWildernessObelisks(this)
         registerWildernessLevers(this)
         registerStrongholdOfSecurity(this)
@@ -2201,6 +2206,7 @@ class World(
                 grandExchangeScreen.flush(player)
                 priceChecker.flush(player)
                 archiveChestWindow.flush(player)
+                LootingBag.flush(this, player)
                 trades.flush(player)
             }
         }
@@ -3577,6 +3583,13 @@ class World(
         // on #1102).
         if (wildernessBosses.loot(npc) || scurriusLoot.loot(npc)) {
             LarransKeys.drops(this, npc, killer = null)
+            // A Wilderness boss's looting bag too, its top damage dealer's (Codex review on #1105).
+            val top = wildernessBosses.handledTop(npc)
+            val mvp = top?.let { key -> onlinePlayers.firstOrNull { it.saveKey == key && !it.loggedOut } }
+            for (bag in LootingBag.drops(this, npc, mvp)) {
+                groundObjs.addPrivate(bag.type, bag.count, npc.x, npc.z, npc.level, top!!, GroundObjs.DROP_PRIVATE_TICKS, GroundObjs.LOOT_DESPAWN_TICKS)
+                lootDroppedFor(top, bag.type, bag.count)
+            }
             return
         }
         // Any other Wilderness boss's goes to whoever dealt it the most damage, not its last hit; everyone's for nobody.
@@ -3590,7 +3603,7 @@ class World(
         } else {
             npcDrops[npc.type]?.roll(random).orEmpty() + slayer.superiors.extraDrops(npc, random).orEmpty() +
                 osrsps.game.content.EvilChicken.extraDrops(this, npc, killer)
-        } + extraDrops(npc, killer) + LarransKeys.drops(this, npc, killer)
+        } + extraDrops(npc, killer) + LarransKeys.drops(this, npc, killer) + LootingBag.drops(this, npc, killer)
         // A champion's scroll for a champion the killer has beaten doesn't drop.
         val drops = championsChallenge.filterDrops(killer, rolled)
         // A solo boss's drop stays its top damager's even if they log out as the body falls (exploit review round 40,

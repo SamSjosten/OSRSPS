@@ -248,6 +248,9 @@ class Player(
     /** What each of the five loot keys holds, by key ([osrsps.game.content.LootKeys]): key i's loot is in inv i. Saved. */
     val lootKeys = List(osrsps.game.content.LootKeys.MAX) { Inventory(osrsps.game.content.LootKeys.INV0 + it, osrsps.game.content.LootKeys.CAPACITY) }
 
+    /** What the looting bag holds, inv `looting_bag` ([osrsps.game.content.LootingBag]). Saved. */
+    val lootingBag = Inventory(osrsps.game.content.LootingBag.INV, osrsps.game.content.LootingBag.CAPACITY)
+
     /** Bounty Hunter's target, timers and skips ([osrsps.game.content.BountyHunterTargets]). Not saved. */
     val bounty = osrsps.game.content.BountyState()
 
