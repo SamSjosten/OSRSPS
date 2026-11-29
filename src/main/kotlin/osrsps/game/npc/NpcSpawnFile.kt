@@ -136,6 +136,7 @@ object NpcSpawnFile {
         "wilderness-god-wars-dungeon.json",
         "wilderness-agility-course.json",
         "shilo-village.json",
+        "karamja-shipyard.json",
     )
 
     /** What a file gave: the spawns, and the NPC names the cache doesn't know (skipped). */

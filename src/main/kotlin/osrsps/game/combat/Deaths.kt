@@ -179,6 +179,16 @@ class Deaths(
     private val diedUnkilled: (Player) -> Unit = {},
     /** Whether an item is a supply lost for good in a Wilderness death with no player killer: food, a potion dose, a phoenix necklace. */
     private val supply: (Int) -> Boolean = { false },
+    /**
+     * Takes the player's loot keys out of their backpack and returns each key's loot ([osrsps.game.content.LootKeys.takeAll]):
+     * keys are always lost on a death that loses items, to the killer on a PvP one and gone on any other.
+     */
+    private val takeLootKeys: (Player) -> List<List<InvObj>> = { emptyList() },
+    /**
+     * Hands a PvP death's loot and the victim's loot keys' loot to the killer (a save key), where the victim fell, as
+     * keys or on the floor ([osrsps.game.content.LootKeys.handOver]); null puts it all on the floor with [dropForKiller].
+     */
+    private val handOver: ((victim: Player, killer: String, loot: List<InvObj>, keys: List<List<InvObj>>, x: Int, z: Int, level: Int) -> Unit)? = null,
 ) {
     private val graves = LinkedHashMap<Npc, Grave>()
 
@@ -266,6 +276,8 @@ class Deaths(
         }
         // The kept items are sorted with the price checker's among them, before it is emptied, so a valuable one being
         // checked can still be kept.
+        // Loot keys first, so they never count among the kept items (the Wiki's Loot key page: always lost on death).
+        val keys = if (keep) emptyList() else takeLootKeys(player)
         val sorted = if (keep) emptyList() else dropItems(player)
         val over = unchecked(player)
         // Everything kept, what the price checker held and the backpack can't take goes under them where they come
@@ -305,15 +317,22 @@ class Deaths(
         player.anim(-1)
         if (place == null) teleportToSpawn(player) else teleport(player, place.toX, place.toZ, place.toLevel)
         if (keep) for (obj in over) drop(player, objTypes[obj.id] ?: ObjType(obj.id), obj.count)
-        if (killer != null && forKiller.isNotEmpty()) {
+        if (killer == null && keys.isNotEmpty()) logger.info { "${player.username}'s ${keys.size} loot keys gone with a death no player made" }
+        if (killer != null && (forKiller.isNotEmpty() || keys.isNotEmpty())) {
             // Saved, respawned and without the lost items, before any reaches the ground: a crash after the killer
             // picks one up can't give it back to the victim too. A save that couldn't be written puts them in the
             // victim's grave instead, where they fell, so nothing is handed over until the removal is on disk.
             if (saveNow(player)) {
-                for (obj in forKiller) dropForKiller(player, killer, objTypes[obj.id] ?: ObjType(obj.id), obj.count, fellX, fellZ, fellLevel)
+                val floor = { obj: InvObj -> dropForKiller(player, killer, objTypes[obj.id] ?: ObjType(obj.id), obj.count, fellX, fellZ, fellLevel) }
+                val give = handOver
+                if (give != null) {
+                    give(player, killer, forKiller, keys, fellX, fellZ, fellLevel)
+                } else {
+                    for (obj in forKiller + keys.flatten()) floor(obj)
+                }
             } else {
-                logger.warn { "${player.username}'s save failed after a PvP death: ${forKiller.size} items to the grave, not to $killer" }
-                bury(player, forKiller, place, fellX, fellZ, fellLevel)
+                logger.warn { "${player.username}'s save failed after a PvP death: ${forKiller.size} items and ${keys.size} keys' loot to the grave, not to $killer" }
+                bury(player, forKiller + keys.flatten(), place, fellX, fellZ, fellLevel)
             }
         }
     }

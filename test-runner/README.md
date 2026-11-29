@@ -167,6 +167,8 @@ between scripts then shows the words a player sees, not `[key]`.
 
 `shilo-gem-mine.json` (Karamja step K4.3d, for test on 215: the Medium Karamja Diary's reward varbit 3598 set at login, the ladder hole (23586 at 2825,2998) down to the underground gem mine, the bank deposit chest (10530 at 2842,9382) opening the deposit box, and the ladder (23584 at 2838,9388) back up) needs 0.6.1 for `assertInterface`.
 
+`karamja-shipyard.json` (Karamja step K5, for test on 215: the Karamja Shipyard's fence gate (2438 at 2945,3041) walked through and back, the gate guard (1430 at 2944,3040) starting one of the workers' talks, ended by walking off, and G.L.O. Caranock (1460, in his hut by 2956,3025) telling the player to get out) needs nothing new.
+
 `combat-respawn.json` (a castle man and a cow killed with `::kill`, still listed by `::respawns` until their Wiki
 respawn times of 25 and 45 ticks are up) needs 0.5.0.
 
