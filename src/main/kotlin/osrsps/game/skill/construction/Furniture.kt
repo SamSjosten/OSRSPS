@@ -1397,10 +1397,18 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         val ids = FurnitureBuilds.siblings(hotspot, room.type)
         val baseX = house.instance.baseX + (room.x shl 3)
         val baseZ = house.instance.baseZ + (room.z shl 3)
-        for (spot in house.hotspots.values) {
-            if (spot.id !in ids || spot.level != room.floor || spot.x - baseX !in 0..7 || spot.z - baseZ !in 0..7) continue
+        // In the order [Houses] furnish meets them, so a magic cage, one 2 by 2 loc over the throne room's four floor spaces,
+        // goes on the same first one (Codex review on #1124).
+        var circle = false
+        val spots = house.hotspots.values.filter { it.id in ids && it.level == room.floor && it.x - baseX in 0..7 && it.z - baseZ in 0..7 }
+        for (spot in spots.sortedWith(compareBy({ it.x }, { it.z }))) {
             val built = room.built[spot.id]
-            world.locs.setPermanent(spot.x, spot.z, spot.level, spot.layer, if (built != null) spot.copy(id = Stairs.shown(room, spot.id, built)) else spot)
+            val shows = when {
+                built != null && built in Oubliette.MAGIC_CAGES -> if (circle) null else spot.copy(id = built).also { circle = true }
+                built != null -> spot.copy(id = Stairs.shown(room, spot.id, built))
+                else -> spot
+            }
+            world.locs.setPermanent(spot.x, spot.z, spot.level, spot.layer, shows)
         }
     }
 

@@ -214,7 +214,12 @@ class Oubliette(private val world: World, private val houses: Houses) {
         }
         context.delay(FALL_TICKS)
         if (state.room(cellX, cellZ, House.DUNGEON)?.type == RoomType.OUBLIETTE) {
-            for (victim in victims) if (houses.houseAt(victim.x, victim.z) === house && victim.level == House.GROUND) dropIn(victim, house, state)
+            // Only who is still on the open floor falls: anyone who stepped off in time stays (Codex review on #1124).
+            val open = tiles.mapTo(HashSet()) { Tile(it.x, it.z) }
+            for (victim in victims) {
+                if (world.playerBySaveKey(victim.saveKey) !== victim || victim.dead) continue
+                if (victim.level == House.GROUND && Tile(victim.x, victim.z) in open && houses.houseAt(victim.x, victim.z) === house) dropIn(victim, house, state)
+            }
         }
         context.delay(OPEN_TICKS - FALL_TICKS)
         if (houses.houseAt(loc.x, loc.z) !== house || state.room(cellX, cellZ, House.GROUND) !== room || room.built[THRONE_FLOOR] != FLOOR_TRAPDOOR) return
@@ -241,6 +246,8 @@ class Oubliette(private val world: World, private val houses: Houses) {
         for (victim in holding) {
             if (held[victim]?.house !== house) continue
             held.remove(victim)
+            // The cage's root goes with it; a longer one from elsewhere stays.
+            if (victim.rootedTicks <= HOLD_ROOT_TICKS) victim.rootedTicks = 0
             when (pick) {
                 1 -> world.message(victim, OublietteLines.RELEASED)
                 2 -> dropIn(victim, house, state)
@@ -266,15 +273,15 @@ class Oubliette(private val world: World, private val houses: Houses) {
         while (iterator.hasNext()) {
             val (player, hold) = iterator.next()
             val room = world.playerBySaveKey(hold.house.owner)?.house?.room(hold.cellX, hold.cellZ, House.GROUND)
-            if (houses.houseAt(player.x, player.z) !== hold.house || player.level != House.GROUND || player.dead || room?.built?.get(THRONE_FLOOR) != hold.trap) {
+            // A prisoner who logged out goes free too, so the next Pull catches whoever stands there (Codex review on #1124).
+            val gone = world.playerBySaveKey(player.saveKey) !== player
+            if (gone || houses.houseAt(player.x, player.z) !== hold.house || player.level != House.GROUND || player.dead || room?.built?.get(THRONE_FLOOR) != hold.trap) {
                 iterator.remove()
                 continue
             }
             player.waypoints.clear()
-            if (player.freezeTicks < 2) {
-                player.freezeTicks = 2
-                player.frozenBy = null
-            }
+            // Rooted, not frozen: a root leaves no freeze immunity behind, and a release ends it at once (Codex review on #1124).
+            if (player.rootedTicks < HOLD_ROOT_TICKS) player.rootedTicks = HOLD_ROOT_TICKS
         }
     }
 
@@ -402,6 +409,8 @@ class Oubliette(private val world: World, private val houses: Houses) {
 
         /** The pit's floor spaces: `poh_oubliette_1` (its middle), `_1_side`, `_1_corner`, `_1_type8`, `_1_type8_ogre`. */
         const val PIT_MIDDLE = 15347
+        /** The root a held player gets each tick, topped up while they stay held. */
+        const val HOLD_ROOT_TICKS = 2
 
         /** The pits, cheapest first (the cache's prices: 50,000, 100,000, 125,000 and 150,000 coins). */
         val PIT_ROWS = listOf(5830, 5831, 5832, 5833)

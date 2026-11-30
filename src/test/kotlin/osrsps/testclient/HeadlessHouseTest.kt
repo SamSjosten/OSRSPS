@@ -3597,6 +3597,10 @@ class HeadlessHouseTest {
                     client.locOp(OAK_LEVER, rx + 5, rz + 5, Oubliette.PULL)
                     other.await("let go") { other.messages().firstOrNull { it.text == "[construction_oubliette.released]" } }
                     assertTrue(!server.onTick { server.world.houseOubliette.holds(victim) })
+                    // Free at once, and with no spell-freeze left behind (Codex review on #1124).
+                    assertEquals(0, server.onTick { victim.freezeTicks })
+                    other.walk(rx + 4, rz + 1)
+                    other.await("walked off") { other.position?.takeIf { it == Coord(rx + 4, rz + 1, House.GROUND) } }
                 }
             }
         }
