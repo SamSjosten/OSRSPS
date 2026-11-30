@@ -36,7 +36,13 @@ class ScenarioItemsTest {
         """{ "position": { "x": 3222, "z": 3218 }, "inventory": [ { "item": "lobster", "count": 6 } ] }""",
     )
     private val small = EssencePouches.POUCHES.first { it.key == "small" }
-    private val varTypes = VarTypes(5000, mapOf(small.countVarbit to VarbitType(4000, 0, 5), small.typeVarbit to VarbitType(4000, 6, 8)))
+    private val varTypes = VarTypes(
+        5000,
+        mapOf(
+            small.countVarbit to VarbitType(4000, 0, 5), small.typeVarbit to VarbitType(4000, 6, 8),
+            osrsps.game.skill.Slayer.VARBIT_POINTS to VarbitType(4001, 0, 16),
+        ),
+    )
     private val world = World(
         IntArray(0), CollisionMap().apply { markLoaded(50, 50) }, varTypes, objTypes = types,
         npcTypes = NpcTypes.of(NpcType(Deaths.GRAVE, "Grave")), scenarios = Scenarios(listOf(kit)),
@@ -105,5 +111,22 @@ class ScenarioItemsTest {
         player.vars.setVarbit(small.countVarbit, 1)
         run("reset")
         assertEquals(3 to 2, player.vars.getVarbit(small.countVarbit) to player.vars.getVarbit(small.typeVarbit))
+    }
+
+    @Test
+    fun `Slayer points and stored logs are put away for the scenario and come back once (R73B-2)`() {
+        val player = Player(2, "logs", 3222, 3218, 0, world.varTypes)
+        val logs = world.customVars.logStorageVarp
+        val magic = world.customVars.logStorageMagicVarp
+        player.vars.setVarbit(osrsps.game.skill.Slayer.VARBIT_POINTS, 400)
+        player.vars[logs] = 1234
+        player.vars[magic] = 56
+        world.commands.execute(player, "scenario kit", replies::add)
+        assertEquals(0, player.vars.getVarbit(osrsps.game.skill.Slayer.VARBIT_POINTS), "no points to spend in the scenario")
+        assertEquals(0 to 0, player.vars[logs] to player.vars[magic], "no logs to fly on in the scenario")
+        player.vars.setVarbit(osrsps.game.skill.Slayer.VARBIT_POINTS, 5)
+        world.commands.execute(player, "reset", replies::add)
+        assertEquals(400, player.vars.getVarbit(osrsps.game.skill.Slayer.VARBIT_POINTS))
+        assertEquals(1234 to 56, player.vars[logs] to player.vars[magic])
     }
 }
