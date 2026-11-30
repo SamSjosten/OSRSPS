@@ -84,7 +84,8 @@ class ScenarioItemsTest {
         val house = osrsps.game.skill.construction.HouseState(prizeCoins = 100_000, moneyBag = 3_000_000, prizeRoom = osrsps.game.skill.construction.Houses.Cell(1, 2, 1))
         house.servantHeld += InvObj(379, 20)
         // A treasure room's chest keeps its coins with the room (CON10i).
-        house.rooms += osrsps.game.skill.construction.HouseRoom(osrsps.game.skill.construction.RoomType.TREASURE_ROOM, 1, 1, osrsps.game.skill.construction.House.DUNGEON, built = hashMapOf(-osrsps.game.skill.construction.TreasureRoom.TREASURE_SPACE to 40_000))
+        house.rooms += osrsps.game.skill.construction.HouseRoom(osrsps.game.skill.construction.RoomType.TREASURE_ROOM, 1, 1, osrsps.game.skill.construction.House.DUNGEON, built = hashMapOf(osrsps.game.skill.construction.TreasureRoom.TREASURE_SPACE to 13291))
+        house.treasure = 40_000
         player.house = house
         player.costumes[1351] = 1
         run("scenario kit")

@@ -3747,14 +3747,35 @@ class HeadlessHouseTest {
                 client.locTarget(OAK_CHEST, rx + 2, rz + 6, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(EstateAgent.COINS), EstateAgent.COINS)
                 client.await("too soon") { client.messages().firstOrNull { it.text == "[construction_treasure_room.too_soon]" } }
 
-                // With the demon dead, the chest opens and Search takes the treasure.
-                server.onTick { server.world.meleeCombat.statusHit(demon, 79, osrsps.game.combat.HitsplatType.DAMAGE_OTHER) }
-                client.await("the demon dead") { if (server.onTick { server.world.npcs.all.none { it.type.id == TREASURE_DEMON_NPC && !it.dead } }) Unit else null }
-                client.locOp(OAK_CHEST, rx + 2, rz + 6, TreasureRoom.OPEN)
-                client.await("the chest open") { if (server.world.locs.at(rx + 2, rz + 6, House.DUNGEON).any { it.id == OAK_CHEST + 1 }) Unit else null }
-                client.locOp(OAK_CHEST + 1, rx + 2, rz + 6, TreasureRoom.SEARCH)
-                client.await("won") { client.messages().firstOrNull { it.text == "[construction_treasure_room.won coins=20000]" } }
-                assertEquals(before, client.count(EstateAgent.COINS))
+                // The amount is the house's, never among a room's furniture, where a scan would read it as a loc (Codex review on #1125).
+                assertTrue(server.onTick { player.house!!.rooms.none { it.built.containsValue(20_000) } })
+
+                server.login("rook").use { other ->
+                    other.ready()
+                    val guest = server.world.playerNamed("rook")!!
+                    server.onTick { server.world.teleport(guest, rx + 2, rz + 5, House.DUNGEON) }
+                    other.await("by the chest") { other.position?.takeIf { it == Coord(rx + 2, rz + 5, House.DUNGEON) } }
+                    var seen = 0
+                    fun awaitMessage(text: String) = other.await(text) { other.messages().drop(seen).firstOrNull { it.text == text } }.also { seen = other.messages().size }
+
+                    // While the demon lives a guest can neither open the chest nor search it once the owner has.
+                    other.locOp(OAK_CHEST, rx + 2, rz + 6, TreasureRoom.OPEN)
+                    awaitMessage("[construction_treasure_room.guarded]")
+                    client.locOp(OAK_CHEST, rx + 2, rz + 6, TreasureRoom.OPEN)
+                    client.await("the chest open") { if (server.world.locs.at(rx + 2, rz + 6, House.DUNGEON).any { it.id == OAK_CHEST + 1 }) Unit else null }
+                    // Lured out of the room, it still guards its chest (Codex review on #1125).
+                    server.onTick { demon.x = rx - 2 }
+                    other.locOp(OAK_CHEST + 1, rx + 2, rz + 6, TreasureRoom.SEARCH)
+                    awaitMessage("[construction_treasure_room.guarded]")
+                    assertEquals(20_000, server.onTick { server.world.treasureRoom.held(player.house!!) })
+
+                    // With the demon dead, the guest's Search takes the treasure.
+                    server.onTick { server.world.meleeCombat.statusHit(demon, 79, osrsps.game.combat.HitsplatType.DAMAGE_OTHER) }
+                    client.await("the demon dead") { if (server.onTick { server.world.npcs.all.none { it.type.id == TREASURE_DEMON_NPC && !it.dead } }) Unit else null }
+                    other.locOp(OAK_CHEST + 1, rx + 2, rz + 6, TreasureRoom.SEARCH)
+                    awaitMessage("[construction_treasure_room.won coins=20000]")
+                    other.await("the coins") { if (other.count(EstateAgent.COINS) == 20_000) Unit else null }
+                }
                 assertEquals(0, server.onTick { server.world.treasureRoom.held(player.house!!) })
             }
         }

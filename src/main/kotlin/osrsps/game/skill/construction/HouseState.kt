@@ -173,10 +173,15 @@ class HouseState(
      * Saved, so nothing carried is lost to a restart or a full bank (Codex review on #1106).
      */
     val servantHeld: MutableList<osrsps.game.InvObj> = ArrayList(),
+    /**
+     * The coins in the treasure rooms' chests, which all share one treasure ([TreasureRoom]). Kept here, not among a
+     * room's furniture, so no furniture scan reads an amount as a loc (Codex review on #1125).
+     */
+    var treasure: Int = 0,
 ) {
     fun room(x: Int, z: Int, floor: Int = House.GROUND): HouseRoom? = rooms.firstOrNull { it.x == x && it.z == z && it.floor == floor }
 
-    fun copy(): HouseState = HouseState(location, rooms.mapTo(ArrayList()) { it.copy() }, prizeCoins, prizeRoom, servant, servantUses, moneyBag, ArrayList(servantHeld))
+    fun copy(): HouseState = HouseState(location, rooms.mapTo(ArrayList()) { it.copy() }, prizeCoins, prizeRoom, servant, servantUses, moneyBag, ArrayList(servantHeld), treasure)
 
     companion object {
         /**
@@ -227,6 +232,7 @@ object HouseSaves {
         house.servant?.let { put("servant", it.key) }
         if (house.servantUses > 0) put("servantUses", house.servantUses)
         if (house.moneyBag > 0) put("moneyBag", house.moneyBag)
+        if (house.treasure > 0) put("treasure", house.treasure)
         if (house.servantHeld.isNotEmpty()) {
             putJsonArray("servantHeld") {
                 for (obj in house.servantHeld) addJsonObject {
@@ -301,6 +307,8 @@ object HouseSaves {
         require(servantUses in 0..ServantJobs.USES) { "A servant with $servantUses trips unpaid" }
         val moneyBag = json["moneyBag"]?.jsonPrimitive?.int ?: 0
         require(moneyBag in 0..ServantJobs.BAG_LIMIT && moneyBag % ServantJobs.BAG_STEP == 0) { "A money bag holding $moneyBag coins" }
+        val treasure = json["treasure"]?.jsonPrimitive?.int ?: 0
+        require(treasure in 0..TreasureRoom.MAX) { "A treasure of $treasure coins" }
         // What the servant carries is kept whoever the servant is (or none, after a firing with a full bank); a bad
         // entry is dropped, not the house.
         val servantHeld = ArrayList<osrsps.game.InvObj>()
@@ -310,7 +318,7 @@ object HouseSaves {
             val count = entry["count"]?.jsonPrimitive?.int ?: 0
             if (id >= 0 && count > 0) servantHeld += osrsps.game.InvObj(id, count) else logger.warn { "Dropped a servant's held $count x $id" }
         }
-        return HouseState(location, rooms, prizeCoins, if (prizeCoins > 0) prizeRoom else null, servant, if (servant == null) 0 else servantUses, moneyBag, servantHeld)
+        return HouseState(location, rooms, prizeCoins, if (prizeCoins > 0) prizeRoom else null, servant, if (servant == null) 0 else servantUses, moneyBag, servantHeld, treasure)
     }
 
     /** Whether this server builds [loc] on [hotspot] in a [type] room: the garden's exit portal, or CON3's furniture. */
@@ -321,8 +329,6 @@ object HouseSaves {
         // A portal space's kept place, under the space's id negated (step CON7c).
         // A ground floor hall's staircase that goes down to the dungeon (step CON10e).
         if (hotspot == Stairs.DOWN) return (type == RoomType.SKILL_HALL || type == RoomType.QUEST_HALL) && loc == Stairs.DOWN_VALUE
-        // The treasure a treasure room keeps, under its treasure space's id negated (step CON10i).
-        if (hotspot == -TreasureRoom.TREASURE_SPACE) return type == RoomType.TREASURE_ROOM && loc in 1..TreasureRoom.MAX
         if (hotspot < 0) return type == RoomType.PORTAL_CHAMBER && PortalDestinations.remembers(-hotspot, loc)
         val spot = FurnitureBuilds.HOTSPOTS[hotspot] ?: return false
         if (!spot.isIn(type)) return false

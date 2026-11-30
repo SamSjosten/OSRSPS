@@ -39,12 +39,11 @@ object TreasureRoomLines : Lines("construction_treasure_room", "Player-owned hou
  * - A chest opens once the room's guardian has been killed (into its `_open` form, Search), and Search takes the
  *   treasure.
  *
- * The coins are kept with the treasure room they went into, under its treasure space's id negated (as a portal space
- * keeps its place), so they are saved with the house; the treasure is every room's together, up to the best chest's
+ * The coins are kept with the house ([HouseState.treasure], saved), one treasure for every chest, up to the best chest's
  * limit.
  *
  * GUESSED: the owner opens their own chest whatever the guardian; with no guardian built anyone may open it; a guardian
- * counts as killed while none of the room's stands alive (one killed stays dead until the house is built again, as the
+ * counts as killed while none spawned in the room stands alive, wherever it has chased to (one killed stays dead until the house is built again, as the
  * dungeon's guards); the five minutes are counted by game ticks and forgotten at a restart; Search takes every coin,
  * or none if they don't fit; the chest shuts again after [OPEN_TICKS]; the last chest, and a treasure room, holding
  * coins can't be removed. Left out: the Tok-Xil's melee in reach, the dragons' and the rune dragon's other attacks
@@ -70,7 +69,7 @@ class TreasureRoom(private val world: World, private val houses: Houses) {
     }
 
     /** The treasure held, every treasure room's together. */
-    fun held(state: HouseState): Int = state.rooms.filter { it.type == RoomType.TREASURE_ROOM }.sumOf { it.built[-TREASURE_SPACE] ?: 0 }
+    fun held(state: HouseState): Int = state.treasure
 
     /** The most the treasure holds: the best chest built in any treasure room. */
     private fun limit(state: HouseState): Int =
@@ -90,9 +89,7 @@ class TreasureRoom(private val world: World, private val houses: Houses) {
         val coins = minOf(carried, limit - heldNow)
         if (coins <= 0) return world.message(player, TreasureRoomLines.FULL, "limit" to limit)
         player.inventory.remove(slot, coins)
-        // Into the room already holding treasure, so it stays in one place; else this one.
-        val keeper = state.rooms.firstOrNull { it.type == RoomType.TREASURE_ROOM && (it.built[-TREASURE_SPACE] ?: 0) > 0 } ?: room
-        keeper.built[-TREASURE_SPACE] = (keeper.built[-TREASURE_SPACE] ?: 0) + coins
+        state.treasure = heldNow + coins
         lastAdded[player.saveKey] = world.tick
         world.message(player, TreasureRoomLines.DEPOSITED, "coins" to coins, "total" to heldNow + coins)
         logger.info { "${player.username} put $coins coins in their treasure (${heldNow + coins} held)" }
@@ -108,6 +105,8 @@ class TreasureRoom(private val world: World, private val houses: Houses) {
     /** Search on an open chest: the whole treasure, if it fits. */
     private fun search(player: Player, loc: ZoneLoc) {
         val (house, state) = houseOf(loc) ?: return
+        // Still open after the walk there: it may have shut as they arrived (Codex review on #1125).
+        if (!world.locs.exists(loc)) return
         if (house.owner != player.saveKey && guarded(house, loc)) return world.message(player, TreasureRoomLines.GUARDED)
         val coins = held(state)
         if (coins <= 0) return world.message(player, TreasureRoomLines.EMPTY)
@@ -117,16 +116,19 @@ class TreasureRoom(private val world: World, private val houses: Houses) {
             return world.message(player, TreasureRoomLines.NO_SPACE)
         }
         player.inventory.add(type, coins)
-        for (room in state.rooms) if (room.type == RoomType.TREASURE_ROOM) room.built.remove(-TREASURE_SPACE)
+        state.treasure = 0
         world.message(player, TreasureRoomLines.WON, "coins" to coins)
         logger.info { "${player.username} took $coins coins from ${house.owner}'s treasure" }
     }
 
-    /** Whether the guardian of the treasure room [loc] is in stands alive. */
+    /**
+     * Whether the guardian of the treasure room [loc] is in stands alive: one spawned in that room, wherever it has chased
+     * to, so luring it out doesn't open the chest and a neighbour's doesn't shut it (Codex review on #1125).
+     */
     private fun guarded(house: Houses.Open, loc: ZoneLoc): Boolean {
         val baseX = house.instance.baseX + (((loc.x - house.instance.baseX) shr 3) shl 3)
         val baseZ = house.instance.baseZ + (((loc.z - house.instance.baseZ) shr 3) shl 3)
-        return world.npcs.all.any { it.type.id in GUARDIANS && !it.dead && it.level == loc.level && it.x - baseX in 0..7 && it.z - baseZ in 0..7 }
+        return world.npcs.all.any { it.spawn.type.id in GUARDIANS && !it.dead && it.spawn.level == loc.level && it.spawn.x - baseX in 0..7 && it.spawn.z - baseZ in 0..7 }
     }
 
     /** Whether removing [loc] from [room] would leave treasure with no chest: the last chest while coins are held. */
@@ -140,7 +142,6 @@ class TreasureRoom(private val world: World, private val houses: Houses) {
     /** Whether [room] keeps treasure, or is the last with a chest while there is some: it can't be removed. */
     fun holdsRoom(state: HouseState, room: HouseRoom): Boolean {
         if (room.type != RoomType.TREASURE_ROOM || held(state) <= 0) return false
-        if ((room.built[-TREASURE_SPACE] ?: 0) > 0) return true
         return room.built[TREASURE_SPACE] in LIMITS && state.rooms.none { it !== room && it.type == RoomType.TREASURE_ROOM && it.built[TREASURE_SPACE] in LIMITS }
     }
 
