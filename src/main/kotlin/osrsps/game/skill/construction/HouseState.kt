@@ -196,6 +196,23 @@ class HouseState(
 ) {
     fun room(x: Int, z: Int, floor: Int = House.GROUND): HouseRoom? = rooms.firstOrNull { it.x == x && it.z == z && it.floor == floor }
 
+    /**
+     * Empties every store the house holds items or coins in, keeping its rooms and settings: a scenario starts with
+     * this, as its snapshot holds a copy of the house and anything taken out during it would come back full on its
+     * reset (exploit reviews R73B-2 and R75A-1). A new store field must be emptied here; HouseStateTest fails on a
+     * field it doesn't know as a store or as kept.
+     */
+    fun emptyStores() {
+        moneyBag = 0
+        prizeCoins = 0
+        prizeRoom = null
+        servantHeld.clear()
+        treasure = 0
+        lairJars.clear()
+        lairShown = 0
+        capeHanger.clear()
+    }
+
     fun copy(): HouseState = HouseState(location, rooms.mapTo(ArrayList()) { it.copy() }, prizeCoins, prizeRoom, servant, servantUses, moneyBag, ArrayList(servantHeld), treasure, ArrayList(lairJars), lairShown, ArrayList(capeHanger), xericLeft, digsiteLeft, xericHonour)
 
     companion object {

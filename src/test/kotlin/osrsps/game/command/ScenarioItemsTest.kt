@@ -113,6 +113,26 @@ class ScenarioItemsTest {
     }
 
     @Test
+    fun `the boss lair display and the cape hanger are empty in a scenario and hold one copy after (R75A-1)`() {
+        val house = osrsps.game.skill.construction.HouseState(lairShown = 12007)
+        house.lairJars += 12007
+        house.capeHanger += 6570
+        player.house = house
+        run("scenario kit")
+        val inScenario = player.house!!
+        assertTrue(inScenario.lairJars.isEmpty() && inScenario.capeHanger.isEmpty(), "no jar or cape to take in the scenario")
+        assertEquals(0, inScenario.lairShown)
+        // Were one taken out here, it would go with the scenario's items on reset; the display and hanger come back as before.
+        run("reset")
+        val after = player.house!!
+        assertEquals(listOf(12007), after.lairJars.toList())
+        assertEquals(12007, after.lairShown)
+        assertEquals(listOf(6570), after.capeHanger.toList())
+        assertEquals(0L, player.bank.count(12007) + player.inventory.count(12007).toLong())
+        assertEquals(0L, player.bank.count(6570) + player.inventory.count(6570).toLong())
+    }
+
+    @Test
     fun `a scenario death leaves the grave from before it as it was`() {
         for (slot in 0 until 6) player.inventory[slot] = InvObj(1351, 1)
         dieHere()
