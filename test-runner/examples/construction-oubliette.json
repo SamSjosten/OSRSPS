@@ -1,5 +1,5 @@
 {
-  "name": "Construction step CON10h: the oubliette is built under the dungeon stairs room, its pit takes a flame pit, its prison an oak cage whose door opens for its owner, and its ladder finds no throne room above (::keys on)",
+  "name": "Construction step CON10h: the oubliette is built under the dungeon stairs room, its pit takes a flame pit, its prison an oak cage whose door opens and shuts for its owner, and its ladder finds no throne room above (::keys on)",
   "account": "test",
   "steps": [
     {"step": "waitForLogin"},
@@ -72,6 +72,10 @@
     {"step": "locOption", "locId": 13328, "option": "Climb", "comment": "the oak ladder (poh_dungeon_ladder_oak)"},
     {"step": "assertMessage", "contains": "[construction_oubliette.nothing_above]", "timeoutMs": 10000, "comment": "no throne room above it"},
     {"step": "locOption", "locId": 13314, "option": "Open", "comment": "the cage's door (poh_cage_dungeon_oak_door): its owner opens it"},
+    {"step": "waitTicks", "ticks": 3},
+    {"step": "locOption", "locId": 13315, "option": "Close", "comment": "the open cage door (poh_cage_dungeon_oak_door_open): only its owner shuts it (exploit review R74A-2)"},
+    {"step": "waitTicks", "ticks": 3},
+    {"step": "locOption", "locId": 13314, "option": "Open", "comment": "shut again, it opens again"},
     {"step": "waitTicks", "ticks": 3},
     {"step": "command", "text": "::reset", "expectMessage": "Back to how you were"}
   ]

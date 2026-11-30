@@ -3481,6 +3481,15 @@ class HeadlessHouseTest {
                     guest.await("the door picked") { if (OAK_DUNGEON_DOOR !in idsAt(rx + 3, rz + 6)) Unit else null }
                     assertEquals(thieving + 10, server.onTick { visitor.skills.xp(Skill.THIEVING) })
 
+                    // A guest can't Close it again to pick it once more: only the owner shuts it (exploit review R74A-2).
+                    val picked = server.onTick {
+                        (rx + 1..rx + 6).flatMap { x -> (rz + 4..rz + 7).flatMap { z -> server.world.locs.at(x, z, House.DUNGEON) } }.first { it.id == OAK_DUNGEON_DOOR + 6 }
+                    }
+                    guest.locOp(picked.id, picked.x, picked.z, 1)
+                    guest.await("not theirs to shut") { guest.messages().firstOrNull { it.text == "[game.nothing_interesting]" } }
+                    guest.awaitTicks(2)
+                    assertTrue(OAK_DUNGEON_DOOR !in idsAt(rx + 3, rz + 6), "still open")
+
                     // Shut again, then Force until it gives: 10 Strength XP.
                     server.onTick {
                         val leaf = (rx + 1..rx + 6).flatMap { x -> (rz + 4..rz + 7).flatMap { z -> server.world.locs.at(x, z, House.DUNGEON) } }.first { it.id == OAK_DUNGEON_DOOR + 6 }
@@ -3664,17 +3673,36 @@ class HeadlessHouseTest {
                 val rx = instance.baseX + (hx shl 3)
                 val rz = instance.baseZ + (hz shl 3)
 
-                // The trapdoor opens, and Go-down lands on the same tile in the oubliette.
+                // The trapdoor opens, and Go-down lands by the ladder below: on the nearest free tile, the ladder standing on its
+                // own (exploit review R74A-1).
                 client.command("tele ${rx + 2} ${rz + 6} 1")
                 client.await("the throne room") { client.position?.takeIf { it == Coord(rx + 2, rz + 6, House.GROUND) } }
                 client.locOp(OAK_TRAPDOOR, rx + 1, rz + 6, Oubliette.OPEN)
                 client.await("the trapdoor open") { if (server.world.locs.at(rx + 1, rz + 6, House.GROUND).any { it.id == OAK_TRAPDOOR + 3 }) Unit else null }
                 client.locOp(OAK_TRAPDOOR + 3, rx + 1, rz + 6, Oubliette.GO_DOWN)
-                client.await("the oubliette") { client.position?.takeIf { it == Coord(rx + 1, rz + 6, House.DUNGEON) } }
+                val below = client.await("the oubliette") { client.position?.takeIf { it.level == House.DUNGEON } }
+                assertEquals(1, maxOf(kotlin.math.abs(below.x - (rx + 1)), kotlin.math.abs(below.z - (rz + 6))), "beside the ladder, not on it: $below")
+                assertTrue(server.onTick { server.world.canStand(below.x, below.z, House.DUNGEON) })
 
                 // The ladder climbs back up.
                 client.locOp(OAK_LADDER, rx + 1, rz + 6, Oubliette.CLIMB)
                 client.await("back up") { client.position?.takeIf { it == Coord(rx + 1, rz + 6, House.GROUND) } }
+
+                // Go-down lands by the ladder below, wherever it is in its room, and Climb by the trapdoor above: not the same
+                // tile one floor away, which a differently turned room can put in a wall or the pit (exploit review R74A-1).
+                server.onTick {
+                    val house = server.world.houses.houseAt(rx, rz)!!
+                    val ladder = house.hotspots.entries.first { it.value.id == LADDER_SPACE && it.value.level == House.DUNGEON }
+                    house.hotspots.remove(ladder.key)
+                    val moved = ladder.value.copy(x = rx + 2)
+                    house.hotspots[Houses.slot(moved.x, moved.z, moved.level, moved.layer)] = moved
+                }
+                client.command("tele ${rx + 2} ${rz + 6} 1")
+                client.await("beside the trapdoor") { client.position?.takeIf { it == Coord(rx + 2, rz + 6, House.GROUND) } }
+                client.locOp(OAK_TRAPDOOR + 3, rx + 1, rz + 6, Oubliette.GO_DOWN)
+                client.await("by the ladder's space") { client.position?.takeIf { it == Coord(rx + 2, rz + 6, House.DUNGEON) } }
+                client.locOp(OAK_LADDER, rx + 1, rz + 6, Oubliette.CLIMB)
+                client.await("by the trapdoor") { client.position?.takeIf { it == Coord(rx + 1, rz + 6, House.GROUND) } }
 
                 // In challenge mode, with the lever above, the flame pit burns whoever stands in it.
                 server.onTick { server.world.houses.houseAt(rx, rz)!!.challenge = true }
@@ -3693,6 +3721,13 @@ class HeadlessHouseTest {
                     if (OAK_CAGE_DOOR + 1 in near) Unit else null
                 }
                 assertEquals(strength, server.onTick { player.skills.xp(osrsps.game.Skill.STRENGTH) })
+
+                // Its owner shuts it again (the Close only the owner has, exploit review R74A-2).
+                val open = server.onTick {
+                    (rx + 2..rx + 4).flatMap { x -> (rz + 4..rz + 6).flatMap { z -> server.world.locs.at(x, z, House.DUNGEON) } }.first { it.id == OAK_CAGE_DOOR + 1 }
+                }
+                client.locOp(open.id, open.x, open.z, 1)
+                client.await("the door shut") { if (server.world.locs.at(rx + 3, rz + 5, House.DUNGEON).any { it.id == OAK_CAGE_DOOR }) Unit else null }
             }
         }
     }
@@ -3815,6 +3850,21 @@ class HeadlessHouseTest {
                     assertEquals(Coord(rx + 4, rz + 3, House.GROUND), other.position, "held where they stand")
                     client.locOp(OAK_LEVER, rx + 5, rz + 5, Oubliette.PULL)
                     other.await("let go") { other.messages().firstOrNull { it.text == "[construction_oubliette.released]" } }
+
+                    // The owner on a floor space isn't caught by their own lever (exploit review R74A-4): a floor space put
+                    // under them where they pull, and nobody else on one.
+                    val floor = server.onTick {
+                        val house = server.world.houses.houseAt(rx, rz)!!
+                        val spot = house.hotspots.values.first { it.id == THRONE_FLOOR_SPACE && it.level == House.GROUND }.copy(x = rx + 5, z = rz + 4)
+                        Houses.slot(spot.x, spot.z, spot.level, spot.layer).also { house.hotspots[it] = spot }
+                    }
+                    server.onTick { server.world.teleport(victim, rx + 4, rz + 1, House.GROUND) }
+                    other.await("off the floor") { other.position?.takeIf { it == Coord(rx + 4, rz + 1, House.GROUND) } }
+                    val said = client.messages().size
+                    client.locOp(OAK_LEVER, rx + 5, rz + 5, Oubliette.PULL)
+                    client.await("nothing happens") { client.messages().drop(said).firstOrNull { it.text == "[construction_oubliette.nothing_happens]" } }
+                    assertTrue(!server.onTick { server.world.houseOubliette.holds(player) }, "the owner isn't held")
+                    server.onTick { server.world.houses.houseAt(rx, rz)!!.hotspots.remove(floor) }
                     assertTrue(!server.onTick { server.world.houseOubliette.holds(victim) })
                     // Free at once, and with no spell-freeze left behind (Codex review on #1124).
                     assertEquals(0, server.onTick { victim.freezeTicks })
