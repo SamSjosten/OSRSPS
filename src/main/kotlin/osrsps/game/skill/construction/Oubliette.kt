@@ -201,6 +201,8 @@ class Oubliette(private val world: World, private val houses: Houses) {
             for (victim in victims) {
                 held[victim] = Hold(house, cellX, cellZ, trap)
                 victim.waypoints.clear()
+                // Rooted now, not at the next tick's hold, so a follow later this tick can't carry them off (Codex review on #1124).
+                if (victim.rootedTicks < HOLD_ROOT_TICKS) victim.rootedTicks = HOLD_ROOT_TICKS
                 world.message(victim, OublietteLines.CAUGHT)
             }
             return

@@ -199,6 +199,7 @@ class HeadlessHouseTest {
         hotspot(Oubliette.PIT_MIDDLE, "Floor space"), hotspot(PIT_FLOOR_SPACE, "Floor space"), hotspot(CAGE_DOOR_SPACE, "Prison space"), hotspot(LADDER_SPACE, "Ladder space"), hotspot(TRAPDOOR_SPACE, "Trapdoor space"),
         built(FLAME_PIT, "Fire"), door(OAK_CAGE_DOOR + 1, "Close"),
         hotspot(PIT_MIDDLE_SPACE, "Floor space mid"), built(OUBLIETTE_SPIKES, "Spikes"),
+        built(Oubliette.LESSER_CAGE, "Lesser magic cage"), built(Oubliette.GREATER_CAGE, "Greater magic cage"),
         LocType(FLOOR_PITFALL, "Pitfall", collision = LocCollisionType(width = 1, length = 1, interactType = 0)),
         LocType(THRONE_STEEL_CAGE, "Steel cage", ops = listOf(null, null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1, interactType = 0)),
         LocType(OAK_CAGE_DOOR, "Door", ops = listOf("Open", "Pick-lock", "Force", null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
@@ -3601,6 +3602,97 @@ class HeadlessHouseTest {
                     assertEquals(0, server.onTick { victim.freezeTicks })
                     other.walk(rx + 4, rz + 1)
                     other.await("walked off") { other.position?.takeIf { it == Coord(rx + 4, rz + 1, House.GROUND) } }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a magic cage is one loc over the floor, and the next pull lets go, drops into the oubliette or expels from the house`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("vala").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("vala")!!
+                val hx = House.STARTER_X + 1
+                val hz = House.STARTER_Z
+                server.onTick {
+                    player.house!!.rooms += HouseRoom(RoomType.THRONE_ROOM, hx, hz, built = hashMapOf(LEVER_SPACE to OAK_LEVER, THRONE_FLOOR_SPACE to Oubliette.GREATER_CAGE))
+                    player.house!!.rooms += HouseRoom(RoomType.OUBLIETTE, hx, hz, House.DUNGEON, built = hashMapOf(PIT_MIDDLE_SPACE to OUBLIETTE_SPIKES))
+                }
+                client.await("the rooms") { if (player.house!!.room(hx, hz, House.DUNGEON) != null) Unit else null }
+                client.tele(OUTSIDE.x, OUTSIDE.z)
+                client.locOp(House.RIMMINGTON_PORTAL, PORTAL_X, PORTAL_Z, House.ENTER)
+                client.menu("construction.enter_house", "construction.enter_building", "construction.enter_friend", "construction.enter_nothing")
+                client.chooseOption(1)
+                val at = client.await("the house") { client.position?.takeIf { it.x >= 6400 && it.level == House.GROUND } }
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val rx = instance.baseX + (hx shl 3)
+                val rz = instance.baseZ + (hz shl 3)
+                fun idsAt(x: Int, z: Int, level: Int = House.GROUND) = server.world.locs.at(x, z, level).map { it.id }
+                val floor = listOf(rx + 3 to rz + 3, rx + 3 to rz + 4, rx + 4 to rz + 3, rx + 4 to rz + 4)
+                fun cages() = server.onTick { floor.map { (x, z) -> idsAt(x, z).count { it in Oubliette.MAGIC_CAGES } } }
+
+                // One loc, on the south-west floor space, as the house is furnished and as the cage is built in place
+                // (Codex review on #1124).
+                assertEquals(listOf(1, 0, 0, 0), cages())
+                server.onTick {
+                    val house = assertNotNull(server.world.houses.houseAt(rx, rz))
+                    val room = player.house!!.room(hx, hz)!!
+                    room.built[THRONE_FLOOR_SPACE] = Oubliette.LESSER_CAGE
+                    server.world.furniture.redraw(house, room, THRONE_FLOOR_SPACE)
+                }
+                assertEquals(listOf(1, 0, 0, 0), cages())
+                assertTrue(server.onTick { Oubliette.LESSER_CAGE in idsAt(rx + 3, rz + 3) })
+                client.command("tele ${rx + 5} ${rz + 4} 1")
+                client.await("by the lever") { client.position?.takeIf { it == Coord(rx + 5, rz + 4, House.GROUND) } }
+
+                server.login("rook").use { other ->
+                    other.ready()
+                    val victim = server.world.playerNamed("rook")!!
+                    fun stand(x: Int, z: Int) {
+                        server.onTick { server.world.teleport(victim, x, z, House.GROUND) }
+                        other.await("on the floor") { other.position?.takeIf { it == Coord(x, z, House.GROUND) } }
+                    }
+                    fun pull() = client.locOp(OAK_LEVER, rx + 5, rz + 5, Oubliette.PULL)
+                    var seen = 0
+                    fun awaitMessage(text: String) = other.await(text) { other.messages().drop(seen).firstOrNull { it.text == text } }.also { seen = other.messages().size }
+
+                    // The lesser circle: caught, and rooted at once; the next Pull asks, and Release lets them go.
+                    stand(rx + 4, rz + 4)
+                    pull()
+                    awaitMessage("[construction_oubliette.caught]")
+                    assertTrue(server.onTick { server.world.houseOubliette.holds(victim) && victim.rootedTicks > 0 })
+                    pull()
+                    client.menu("construction_oubliette.cage_release", "construction_oubliette.cage_drop", "construction_oubliette.cage_nothing")
+                    client.chooseOption(1)
+                    awaitMessage("[construction_oubliette.released]")
+                    assertEquals(Coord(rx + 4, rz + 4, House.GROUND), other.position)
+
+                    // Caught again, and Drop into oubliette: down onto the same tile below.
+                    pull()
+                    awaitMessage("[construction_oubliette.caught]")
+                    pull()
+                    client.menu("construction_oubliette.cage_release", "construction_oubliette.cage_drop", "construction_oubliette.cage_nothing")
+                    client.chooseOption(2)
+                    other.await("dropped") { other.position?.takeIf { it == Coord(rx + 4, rz + 4, House.DUNGEON) } }
+                    assertTrue(!server.onTick { server.world.houseOubliette.holds(victim) })
+
+                    // The greater circle adds Expel from house: out by the house's exit.
+                    server.onTick {
+                        val house = assertNotNull(server.world.houses.houseAt(rx, rz))
+                        val room = player.house!!.room(hx, hz)!!
+                        room.built[THRONE_FLOOR_SPACE] = Oubliette.GREATER_CAGE
+                        server.world.furniture.redraw(house, room, THRONE_FLOOR_SPACE)
+                    }
+                    stand(rx + 3, rz + 4)
+                    pull()
+                    awaitMessage("[construction_oubliette.caught]")
+                    pull()
+                    client.menu("construction_oubliette.cage_release", "construction_oubliette.cage_drop", "construction_oubliette.cage_expel", "construction_oubliette.cage_nothing")
+                    client.chooseOption(3)
+                    other.await("expelled") { other.position?.takeIf { it.x < 6400 && it.level == 0 } }
+                    assertTrue(!server.onTick { server.world.houseOubliette.holds(victim) })
                 }
             }
         }
