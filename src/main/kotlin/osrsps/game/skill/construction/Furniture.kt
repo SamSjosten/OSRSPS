@@ -250,6 +250,9 @@ object FurnitureBuilds {
         15352 to Hotspot(RoomType.OUBLIETTE, 1),
         15353 to Hotspot(RoomType.OUBLIETTE, 1, DOOR),
         15354 to Hotspot(RoomType.OUBLIETTE, 2),
+        // poh_dungeon_treasure_1 and _2: the treasure room's treasure and monster spaces (step CON10i), its menu's first two places.
+        15256 to Hotspot(RoomType.TREASURE_ROOM, 0),
+        15257 to Hotspot(RoomType.TREASURE_ROOM, 1),
         15355 to Hotspot(RoomType.OUBLIETTE, 3),
         15356 to Hotspot(RoomType.OUBLIETTE, 4),
         26296 to Hotspot(RoomType.MENAGERIE_OUTDOORS, 0),
@@ -759,6 +762,22 @@ object FurnitureBuilds {
         5836 to Build(13319, 400, mapOf(DOOR to 13320)),
         5837 to Build(13322, 500, mapOf(DOOR to 13323)),
         5838 to Build(13325, 603, mapOf(DOOR to 13326)),
+        // The treasure room (step CON10i; the Treasure room page's XP, the cache's names): the wooden crate and oak, teak,
+        // mahogany and magic chests (poh_treasure_woodencrate, _oak_chest, _teak_chest, _mag_chest, _magic_chest), and the
+        // guardians, demon to rune dragon (poh_demon, poh_kalphite_soldier, poh_tok_xil, poh_dagganoth, poh_steel_dragon,
+        // poh_rune_dragon), which stand as their monsters out of building mode ([Dungeon.GUARDS]). The magic chest's page gives
+        // 1,000 XP, the room's table 1,500; INFERRED the table's, as the page's equals the mahogany chest's below it.
+        5863 to Build(13283, 143),
+        5864 to Build(13285, 340),
+        5865 to Build(13287, 530),
+        5866 to Build(13289, 1_000),
+        5867 to Build(13291, 1_500),
+        5868 to Build(13378, 707),
+        5869 to Build(13374, 866),
+        5871 to Build(13377, 2_236),
+        5870 to Build(13376, 2_738),
+        5872 to Build(13375, 3_162),
+        5873 to Build(31984, 5_000),
         // Oak, teak and mahogany ladders (poh_dungeon_ladder_oak, _teak, _mag).
         5849 to Build(13328, 300),
         5850 to Build(13329, 450),
@@ -1036,6 +1055,8 @@ object FurnitureBuilds {
         (RoomType.DUNGEON_CORRIDOR to 5) to 5846..5848,
         (RoomType.DUNGEON_CORRIDOR to 6) to 5852..5854,
         (RoomType.OUBLIETTE to 0) to 5830..5833,
+        (RoomType.TREASURE_ROOM to 0) to 5863..5867,
+        (RoomType.TREASURE_ROOM to 1) to listOf(5868, 5869, 5871, 5870, 5872, 5873),
         (RoomType.OUBLIETTE to 1) to 5834..5838,
         (RoomType.OUBLIETTE to 2) to 5839..5845,
         (RoomType.OUBLIETTE to 3) to 5846..5848,
@@ -1364,6 +1385,8 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         if (world.costumeRoom.holdsAny(player, loc.id)) return world.message(player, CostumeLines.NOT_EMPTY)
         // GUESSED: a prize chest holding coins stays too, so they aren't lost (CON6h).
         if (world.prizeChest.holdsAny(player, loc.id, room)) return world.message(player, PrizeChestLines.NOT_EMPTY)
+        // GUESSED: and the last treasure chest while the treasure holds coins (CON10i).
+        if (world.treasureRoom.lastChestHolding(player, loc.id, room)) return world.message(player, TreasureRoomLines.NOT_EMPTY)
         var pick = 0
         world.dialogues.start(context) {
             pick = choice(ConstructionLines.REMOVE_FURNITURE_YES, ConstructionLines.REMOVE_FURNITURE_NO, title = text(ConstructionLines.REMOVE_FURNITURE_TITLE))

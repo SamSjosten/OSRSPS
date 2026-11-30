@@ -83,6 +83,9 @@ class ScenarioItemsTest {
     fun `the house's stores and the costume room are empty in a scenario and hold one copy after (R73B-2)`() {
         val house = osrsps.game.skill.construction.HouseState(prizeCoins = 100_000, moneyBag = 3_000_000, prizeRoom = osrsps.game.skill.construction.Houses.Cell(1, 2, 1))
         house.servantHeld += InvObj(379, 20)
+        // A treasure room's chest keeps its coins with the room (CON10i).
+        house.rooms += osrsps.game.skill.construction.HouseRoom(osrsps.game.skill.construction.RoomType.TREASURE_ROOM, 1, 1, osrsps.game.skill.construction.House.DUNGEON, built = hashMapOf(osrsps.game.skill.construction.TreasureRoom.TREASURE_SPACE to 13291))
+        house.treasure = 40_000
         player.house = house
         player.costumes[1351] = 1
         run("scenario kit")
@@ -90,10 +93,13 @@ class ScenarioItemsTest {
         assertEquals(listOf(0, 0), listOf(inScenario.moneyBag, inScenario.prizeCoins))
         assertEquals(null, inScenario.prizeRoom)
         assertTrue(inScenario.servantHeld.isEmpty() && player.costumes.isEmpty(), "nothing to take out in the scenario")
+        assertEquals(0, world.treasureRoom.held(inScenario), "the treasure chest empty in the scenario")
+        assertEquals(1, inScenario.rooms.count { it.type == osrsps.game.skill.construction.RoomType.TREASURE_ROOM }, "the room stays")
         run("reset")
         val after = player.house!!
         assertEquals(listOf(3_000_000, 100_000), listOf(after.moneyBag, after.prizeCoins))
         assertEquals(osrsps.game.skill.construction.Houses.Cell(1, 2, 1), after.prizeRoom)
+        assertEquals(40_000, world.treasureRoom.held(after))
         // What the servant carried went to the bank before the snapshot, so it is there once and the servant holds nothing.
         assertTrue(after.servantHeld.isEmpty())
         assertEquals(20L, player.bank.count(379))

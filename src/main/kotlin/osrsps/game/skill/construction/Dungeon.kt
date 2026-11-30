@@ -284,9 +284,12 @@ class Dungeon(private val world: World, private val houses: Houses) {
 
         /**
          * By the guard's built loc, its monster: skeleton, guard dog, hobgoblin, baby red dragon, huge spider, troll,
-         * hellhound; and the oubliette's Rocnar (step CON10h: `poh_oub_monster1`, the loc and the NPC, built in its pit).
+         * hellhound; the oubliette's Rocnar (step CON10h: `poh_oub_monster1`, the loc and the NPC, built in its pit); and
+         * the treasure room's guardians (step CON10i: demon, kalphite soldier, Tok-Xil, dagannoth, steel dragon, rune dragon).
          */
-        val GUARDS = mapOf(13366 to 130, 13367 to 131, 13368 to 132, 13372 to 137, 13370 to 134, 13369 to 133, 2715 to 135, 13373 to 143)
+        val GUARDS = mapOf(13366 to 130, 13367 to 131, 13368 to 132, 13372 to 137, 13370 to 134, 13369 to 133, 2715 to 135, 13373 to 143,
+            13378 to 142, 13374 to 138, 13377 to 141, 13376 to 140, 13375 to 139, 31984 to 8027,
+        )
         val GUARD_NPCS: Set<Int> = GUARDS.values.toSet()
 
         /** The throne room's levers: `poh_lever_oak_4`, `_teak_4`, `_mag_4`. */

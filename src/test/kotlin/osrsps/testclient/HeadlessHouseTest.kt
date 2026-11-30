@@ -64,6 +64,7 @@ import osrsps.game.skill.construction.CostumeRoom
 import osrsps.game.skill.construction.CostumeSet
 import osrsps.game.skill.construction.Dungeon
 import osrsps.game.skill.construction.Oubliette
+import osrsps.game.skill.construction.TreasureRoom
 import osrsps.game.skill.construction.EstateAgent
 import osrsps.game.skill.construction.Furniture
 import osrsps.game.skill.construction.FurnitureBuilds
@@ -95,6 +96,7 @@ import osrsps.map.LocShape
  */
 class HeadlessHouseTest {
     /** The skeleton guard (poh_skeleton), with the Wiki's levels. */
+    private val treasureDemon = NpcType(TREASURE_DEMON_NPC, "Demon", ops = listOf(null, "Attack", null, null, null), stats = osrsps.game.NpcStats(attack = 68, defence = 71, strength = 70, hitpoints = 79), combatLevel = 82, internalName = "poh_demon")
     private val skeletonGuard = NpcType(SKELETON_GUARD_NPC, "Skeleton", ops = listOf(null, "Attack", null, null, null), stats = osrsps.game.NpcStats(attack = 15, defence = 17, strength = 18, hitpoints = 29), combatLevel = 22, internalName = "poh_skeleton")
     private val agent = NpcType(EstateAgent.ID, "Estate agent", ops = listOf("Talk-to", null, "Relocate", "Redecorate", null), internalName = "poh_estate_agent")
     private val dummyNpc = NpcType(DUMMY_NPC, "<col=00ffff>Combat dummy</col>", ops = listOf(null, "Attack", "Detach", "Upgrade", "Remove"), internalName = "poh_combat_dummy_npc")
@@ -200,6 +202,10 @@ class HeadlessHouseTest {
         built(FLAME_PIT, "Fire"), door(OAK_CAGE_DOOR + 1, "Close"),
         hotspot(PIT_MIDDLE_SPACE, "Floor space mid"), built(OUBLIETTE_SPIKES, "Spikes"),
         built(Oubliette.LESSER_CAGE, "Lesser magic cage"), built(Oubliette.GREATER_CAGE, "Greater magic cage"),
+        hotspot(TREASURE_SPACE, "Treasure space"), hotspot(MONSTER_SPACE, "Monster space", 2),
+        LocType(OAK_CHEST, "Oak chest", ops = listOf("Open", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(OAK_CHEST + 1, "Oak chest", ops = listOf("Search", null, null, null, null), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(TREASURE_DEMON, "Demon", ops = listOf(null, null, null, null, "Remove"), collision = LocCollisionType(width = 2, length = 2, interactType = 0)),
         LocType(FLOOR_PITFALL, "Pitfall", collision = LocCollisionType(width = 1, length = 1, interactType = 0)),
         LocType(THRONE_STEEL_CAGE, "Steel cage", ops = listOf(null, null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1, interactType = 0)),
         LocType(OAK_CAGE_DOOR, "Door", ops = listOf("Open", "Pick-lock", "Force", null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
@@ -374,7 +380,7 @@ class HeadlessHouseTest {
         val throneRoom = RoomType.THRONE_ROOM
         val chapel = RoomType.CHAPEL
         val bedroom = RoomType.BEDROOM
-        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, NpcType(osrsps.game.content.SpiritTrees.SMALL_HEAD, "Spirit tree"), rick, kitten, demonButler, cook, *spheres.toTypedArray(), skeletonGuard)
+        val npcTypes = NpcTypes.of(agent, dummyNpc, undeadDummyNpc, ornateDummyNpc, *clayStones.toTypedArray(), *hangmen.toTypedArray(), jackyJester, treasureFairy, NpcType(osrsps.game.content.SpiritTrees.SMALL_HEAD, "Spirit tree"), rick, kitten, demonButler, cook, *spheres.toTypedArray(), skeletonGuard, treasureDemon)
         World(
             crcs,
             CollisionMap().apply {
@@ -463,6 +469,9 @@ class HeadlessHouseTest {
                 // The throne room's other three floor spaces, to 4,4 (3,3 is below), and the pit's middle at 3,4 under them.
                 for (fx in 3..4) for (fz in 3..4) if (fx != 3 || fz != 3) add(ZoneLoc(THRONE_FLOOR_SPACE, LocShape.GROUND_DECOR, 0, RoomType.THRONE_ROOM.templateX + fx, RoomType.THRONE_ROOM.templateZ + fz, 0))
                 add(ZoneLoc(PIT_MIDDLE_SPACE, LocShape.GROUND_DECOR, 0, oubliette.templateX + 3, oubliette.templateZ + 4, 0))
+                // The treasure room's treasure space at 2,6 and its monster space, 2 by 2 at 3,3, where the cache has them.
+                add(ZoneLoc(TREASURE_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, RoomType.TREASURE_ROOM.templateX + 2, RoomType.TREASURE_ROOM.templateZ + 6, 0))
+                add(ZoneLoc(MONSTER_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, RoomType.TREASURE_ROOM.templateX + 3, RoomType.TREASURE_ROOM.templateZ + 3, 0))
                 // A formal garden's centrepiece, a hedge's end and a small plant, where the cache has them.
                 add(ZoneLoc(FORMAL_CENTREPIECE, LocShape.CENTREPIECE_STRAIGHT, 0, formal.templateX + 3, formal.templateZ + 3, 0))
                 add(ZoneLoc(HEDGE_END_SPACE, LocShape.CENTREPIECE_STRAIGHT, 3, formal.templateX, formal.templateZ + 2, 0))
@@ -3699,6 +3708,80 @@ class HeadlessHouseTest {
     }
 
     @Test
+    fun `the treasure takes its owner's coins up to the chest's limit five minutes apart, and opens once the guardian is dead`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("ines").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("ines")!!
+                val hx = House.STARTER_X + 1
+                val hz = House.STARTER_Z
+                server.onTick {
+                    player.house!!.rooms += HouseRoom(RoomType.TREASURE_ROOM, hx, hz, House.DUNGEON, built = hashMapOf(TREASURE_SPACE to OAK_CHEST, MONSTER_SPACE to TREASURE_DEMON))
+                }
+                client.await("the room") { if (player.house!!.room(hx, hz, House.DUNGEON) != null) Unit else null }
+                client.tele(OUTSIDE.x, OUTSIDE.z)
+                client.locOp(House.RIMMINGTON_PORTAL, PORTAL_X, PORTAL_Z, House.ENTER)
+                client.menu("construction.enter_house", "construction.enter_building", "construction.enter_friend", "construction.enter_nothing")
+                client.chooseOption(1)
+                val at = client.await("the house") { client.position?.takeIf { it.x >= 6400 && it.level == House.GROUND } }
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val rx = instance.baseX + (hx shl 3)
+                val rz = instance.baseZ + (hz shl 3)
+
+                // The demon stands as its monster.
+                val demon = assertNotNull(server.onTick { server.world.npcs.all.firstOrNull { it.type.id == TREASURE_DEMON_NPC } })
+                assertEquals(Triple(rx + 3, rz + 3, House.DUNGEON), Triple(demon.x, demon.z, demon.level))
+                client.command("tele ${rx + 2} ${rz + 5} 0")
+                client.await("by the chest") { client.position?.takeIf { it == Coord(rx + 2, rz + 5, House.DUNGEON) } }
+                client.command("item ${EstateAgent.COINS} 25000")
+                client.await("the coins") { if (client.count(EstateAgent.COINS) >= 25_000) Unit else null }
+                val before = client.count(EstateAgent.COINS)
+
+                // Coins go in up to the oak chest's 20,000, kept with the room; more must wait five minutes.
+                client.locTarget(OAK_CHEST, rx + 2, rz + 6, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(EstateAgent.COINS), EstateAgent.COINS)
+                client.await("deposited") { client.messages().firstOrNull { it.text == "[construction_treasure_room.deposited coins=20000 total=20000]" } }
+                assertEquals(before - 20_000, client.count(EstateAgent.COINS))
+                val saved = server.onTick { osrsps.game.skill.construction.HouseSaves.fromJson(osrsps.game.skill.construction.HouseSaves.toJson(player.house!!)) }
+                assertEquals(20_000, server.world.treasureRoom.held(saved))
+                client.locTarget(OAK_CHEST, rx + 2, rz + 6, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(EstateAgent.COINS), EstateAgent.COINS)
+                client.await("too soon") { client.messages().firstOrNull { it.text == "[construction_treasure_room.too_soon]" } }
+
+                // The amount is the house's, never among a room's furniture, where a scan would read it as a loc (Codex review on #1125).
+                assertTrue(server.onTick { player.house!!.rooms.none { it.built.containsValue(20_000) } })
+
+                server.login("rook").use { other ->
+                    other.ready()
+                    val guest = server.world.playerNamed("rook")!!
+                    server.onTick { server.world.teleport(guest, rx + 2, rz + 5, House.DUNGEON) }
+                    other.await("by the chest") { other.position?.takeIf { it == Coord(rx + 2, rz + 5, House.DUNGEON) } }
+                    var seen = 0
+                    fun awaitMessage(text: String) = other.await(text) { other.messages().drop(seen).firstOrNull { it.text == text } }.also { seen = other.messages().size }
+
+                    // While the demon lives a guest can neither open the chest nor search it once the owner has.
+                    other.locOp(OAK_CHEST, rx + 2, rz + 6, TreasureRoom.OPEN)
+                    awaitMessage("[construction_treasure_room.guarded]")
+                    client.locOp(OAK_CHEST, rx + 2, rz + 6, TreasureRoom.OPEN)
+                    client.await("the chest open") { if (server.world.locs.at(rx + 2, rz + 6, House.DUNGEON).any { it.id == OAK_CHEST + 1 }) Unit else null }
+                    // Lured out of the room, it still guards its chest (Codex review on #1125).
+                    server.onTick { demon.x = rx - 2 }
+                    other.locOp(OAK_CHEST + 1, rx + 2, rz + 6, TreasureRoom.SEARCH)
+                    awaitMessage("[construction_treasure_room.guarded]")
+                    assertEquals(20_000, server.onTick { server.world.treasureRoom.held(player.house!!) })
+
+                    // With the demon dead, the guest's Search takes the treasure.
+                    server.onTick { server.world.meleeCombat.statusHit(demon, 79, osrsps.game.combat.HitsplatType.DAMAGE_OTHER) }
+                    client.await("the demon dead") { if (server.onTick { server.world.npcs.all.none { it.type.id == TREASURE_DEMON_NPC && !it.dead } }) Unit else null }
+                    other.locOp(OAK_CHEST + 1, rx + 2, rz + 6, TreasureRoom.SEARCH)
+                    awaitMessage("[construction_treasure_room.won coins=20000]")
+                    other.await("the coins") { if (other.count(EstateAgent.COINS) == 20_000) Unit else null }
+                }
+                assertEquals(0, server.onTick { server.world.treasureRoom.held(player.house!!) })
+            }
+        }
+    }
+
+    @Test
     fun `a boxing ring is built over its whole space, its rope climbed both ways, and the rack's gloves stay in the house`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("lena").use { client ->
@@ -4599,6 +4682,11 @@ class HeadlessHouseTest {
         const val OAK_TRAPDOOR = 13675
         const val OAK_LADDER = 13328
         const val PIT_MIDDLE_SPACE = 15347
+        const val TREASURE_SPACE = 15256
+        const val MONSTER_SPACE = 15257
+        const val OAK_CHEST = 13285
+        const val TREASURE_DEMON = 13378
+        const val TREASURE_DEMON_NPC = 142
         const val FLOOR_PITFALL = 6521
         const val THRONE_STEEL_CAGE = 13681
         const val OUBLIETTE_SPIKES = 13334
