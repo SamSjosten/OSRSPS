@@ -155,9 +155,8 @@ private fun start(world: World, player: Player, scenario: Scenario) {
     player.bounty.target = null
     // Nor the Bounty Hunter coffer and points: they are in the snapshot, so a withdrawal or a store buy came back full at
     // the reset, as the archive chest's did (exploit review R73B-2). The snapshot keeps the real values.
-    player.vars[world.customVars.bountyCofferVarp] = 0
-    if (osrsps.game.content.BountyHunterRewards.VARP_POINTS < player.vars.types.varpCount) {
-        player.vars[osrsps.game.content.BountyHunterRewards.VARP_POINTS] = 0
+    for (varp in listOf(world.customVars.bountyCofferVarp, osrsps.game.content.BountyHunterRewards.VARP_POINTS)) {
+        if (varp < player.vars.types.varpCount) player.vars[varp] = 0
     }
     // The lobby's Loot Wheelbarrow reads its varbit, which goes with the chest (Codex review on #783).
     world.archiveChestWindow.showClaimable(player)
