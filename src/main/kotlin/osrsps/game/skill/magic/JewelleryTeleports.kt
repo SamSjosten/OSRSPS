@@ -253,20 +253,28 @@ class JewelleryTeleports(private val world: World, val data: JewelleryTeleportDa
      * The place picked from the menu, or null for Nowhere or a closed menu. Up to five places fill one menu (with
      * Nowhere after them when there's room); more go four to a page, each page ending with More.
      */
-    internal suspend fun ScriptContext.pick(destinations: List<JewelleryDestination>): JewelleryDestination? {
+    internal suspend fun ScriptContext.pick(destinations: List<JewelleryDestination>): JewelleryDestination? =
+        pickIndex(destinations.map { it.name }, world.textFor(player)[JewelleryTeleportLines.MENU_TITLE])?.let { destinations[it] }
+
+    /**
+     * The index of the option picked from [names] under [title], or null for Nowhere or a closed menu. Up to five fill
+     * one menu (with Nowhere after them when there's room and [nowhere] is set); more go four to a page, each page ending
+     * with More. A house's jewellery box's menu of jewellery uses it too, with no Nowhere (Codex review on #1127: the
+     * ornate box holds six).
+     */
+    internal suspend fun ScriptContext.pickIndex(names: List<String>, title: String, nowhere: Boolean = true): Int? {
         val text = world.textFor(player)
-        var picked: JewelleryDestination? = null
+        var picked: Int? = null
         world.dialogues.start(this) {
-            val title = text(JewelleryTeleportLines.MENU_TITLE)
-            if (destinations.size <= MENU_SIZE) {
-                val options = destinations.map { it.name } + if (destinations.size < MENU_SIZE) listOf(text(JewelleryTeleportLines.NOWHERE)) else emptyList()
-                picked = destinations.getOrNull(choice(*options.toTypedArray(), title = title) - 1)
+            if (names.size <= MENU_SIZE) {
+                val options = names + if (nowhere && names.size < MENU_SIZE) listOf(text(JewelleryTeleportLines.NOWHERE)) else emptyList()
+                picked = (choice(*options.toTypedArray(), title = title) - 1).takeIf { it in names.indices }
             } else {
-                val pages = destinations.chunked(MENU_SIZE - 1)
+                val pages = names.indices.chunked(MENU_SIZE - 1)
                 var page = 0
                 while (picked == null) {
                     val shown = pages[page]
-                    val chosen = choice(*(shown.map { it.name } + text(JewelleryTeleportLines.MORE)).toTypedArray(), title = title)
+                    val chosen = choice(*(shown.map { names[it] } + text(JewelleryTeleportLines.MORE)).toTypedArray(), title = title)
                     if (chosen !in 1..shown.size + 1) break
                     if (chosen <= shown.size) picked = shown[chosen - 1] else page = (page + 1) % pages.size
                 }

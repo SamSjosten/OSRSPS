@@ -122,13 +122,11 @@ class AchievementGallery(private val world: World, private val houses: Houses) {
         val player = context.player
         val held = jewelleryIn(loc.id)
         if (held.isEmpty()) return
-        var pick = 0
-        world.dialogues.start(context) {
-            val names = held.map { j -> world.jewelleryTeleports.itemName(j.forms.first(), j.titleCase).replaceFirstChar { it.uppercase() } }
-            pick = choice(*names.toTypedArray(), title = text(AchievementGalleryLines.BOX_TITLE))
-        }
-        world.interfaces.closeChatModal(player)
-        val jewellery = held.getOrNull(pick - 1) ?: return
+        // The ornate box holds six, past one menu: they page with More, as the skills necklace's places do (Codex review on #1127).
+        val names = held.map { j -> world.jewelleryTeleports.itemName(j.forms.first(), j.titleCase).replaceFirstChar { it.uppercase() } }
+        val title = world.textFor(player)[AchievementGalleryLines.BOX_TITLE]
+        val pick = with(world.jewelleryTeleports) { context.pickIndex(names, title, nowhere = false) } ?: return
+        val jewellery = held[pick]
         val destination = with(world.jewelleryTeleports) { context.pick(jewellery.destinations) } ?: return
         // The menus waited: the box must still be there.
         if (!stands(loc) || jewellery !in jewelleryIn(loc.id)) return
