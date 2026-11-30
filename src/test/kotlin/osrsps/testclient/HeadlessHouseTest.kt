@@ -61,6 +61,7 @@ import osrsps.game.skill.construction.CombatRoom
 import osrsps.game.skill.construction.CostumeData
 import osrsps.game.skill.construction.CostumeList
 import osrsps.game.skill.construction.AchievementGallery
+import osrsps.game.skill.construction.HouseSaves
 import osrsps.game.skill.construction.CostumeRoom
 import osrsps.game.skill.construction.CostumeSet
 import osrsps.game.skill.construction.Dungeon
@@ -156,6 +157,11 @@ class HeadlessHouseTest {
         // The achievement gallery's altar and jewellery box spaces, and what is built there (CON10j): the placed multilocs
         // carry no options of their own, as in the cache.
         hotspot(GALLERY_ALTAR_SPACE, "Altar space"), hotspot(GALLERY_BOX_SPACE, "Jewellery box space"),
+        // Its boss lair space and the bare display, and two of the lairs it shows (CON10k), one tile each here.
+        hotspot(GALLERY_LAIR_SPACE, "Boss lair space"),
+        LocType(AchievementGallery.BLANK_DISPLAY, "Boss lair display", ops = listOf("Configure", "Jars", null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(KRAKEN_DISPLAY, "Kraken display", ops = listOf("Configure", "Jars", null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(KQ_DISPLAY, "Kalphite Queen display", ops = listOf("Configure", "Jars", null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(ANCIENT_ALTAR, "Ancient Altar", ops = listOf("Venerate", null, null, "Upgrade", "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(AchievementGallery.OCCULT, "null", collision = LocCollisionType(width = 1, length = 1), multiloc = true),
         LocType(BASIC_BOX, "null", collision = LocCollisionType(width = 1, length = 1), multiloc = true),
@@ -330,6 +336,8 @@ class HeadlessHouseTest {
         // their worn options as the cache has them.
         for ((id, name) in listOf(LIMESTONE_BRICK to "Limestone brick", MAGIC_STONE to "Magic stone", ANCIENT_SIGNET to "Ancient signet", LUNAR_SIGNET to "Lunar signet",
             ARCEUUS_SIGNET to "Arceuus signet", PHARAOHS_SCEPTRE to "Pharaoh's sceptre", PHARAOHS_SCEPTRE_CHARGED to "Pharaoh's sceptre")) objs[id] = ObjType(id, name)
+        objs[JAR_OF_DIRT] = ObjType(JAR_OF_DIRT, "Jar of Dirt")
+        objs[JAR_OF_SAND] = ObjType(JAR_OF_SAND, "Jar of Sand")
         for ((id, name) in listOf(ASTRAL_RUNE to "Astral rune", BLOOD_RUNE to "Blood rune", SOUL_RUNE to "Soul rune")) objs[id] = ObjType(id, name, stackable = true)
         for ((first, name, key, places) in listOf(
             listOf(DUELING_8, "Ring of dueling", "ring_of_dueling", listOf("Emir's Arena", "Castle Wars", "Ferox Enclave", "Fortis Colosseum")),
@@ -549,6 +557,7 @@ class HeadlessHouseTest {
                 // An achievement gallery's altar and jewellery box spaces, one tile each (made up).
                 add(ZoneLoc(GALLERY_ALTAR_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, RoomType.ACHIEVEMENT_GALLERY.templateX + 3, RoomType.ACHIEVEMENT_GALLERY.templateZ + 5, 0))
                 add(ZoneLoc(GALLERY_BOX_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, RoomType.ACHIEVEMENT_GALLERY.templateX + 5, RoomType.ACHIEVEMENT_GALLERY.templateZ + 3, 0))
+                add(ZoneLoc(GALLERY_LAIR_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, RoomType.ACHIEVEMENT_GALLERY.templateX + 2, RoomType.ACHIEVEMENT_GALLERY.templateZ + 2, 0))
                 doors(RoomType.ACHIEVEMENT_GALLERY.templateX, RoomType.ACHIEVEMENT_GALLERY.templateZ, listOf(0, 1, 2, 3)).forEach(::add)
                 // Its two lamp spaces, either side of the altar a row up.
                 add(ZoneLoc(LAMP_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, chapel.templateX + 2, chapel.templateZ + 4, 0))
@@ -2794,6 +2803,88 @@ class HeadlessHouseTest {
     }
 
     @Test
+    fun `a boss lair display stores its owner's jars, shows the one configured, gives a jar back, and keeps them when removed`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("kira").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("kira")!!
+                val gx = House.STARTER_X + 1
+                val gz = House.STARTER_Z
+                server.onTick {
+                    player.house!!.rooms += HouseRoom(RoomType.ACHIEVEMENT_GALLERY, gx, gz, built = hashMapOf(GALLERY_LAIR_SPACE to AchievementGallery.BLANK_DISPLAY))
+                    for (obj in listOf(JAR_OF_DIRT, JAR_OF_SAND, HAMMER)) player.inventory.add(server.world.objTypes[obj]!!, 1)
+                }
+                client.await("the jars") { if (client.count(JAR_OF_DIRT) == 1 && client.count(JAR_OF_SAND) == 1 && client.count(HAMMER) == 1) Unit else null }
+                val at = client.goIn(House.HOME)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val dx = instance.baseX + (gx shl 3) + 2
+                val dz = instance.baseZ + (gz shl 3) + 2
+                client.await("the bare display") { if (client.shown(AchievementGallery.BLANK_DISPLAY, dx, dz)) Unit else null }
+                fun use(obj: Int, on: Int) = client.locTarget(on, dx, dz, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(obj), obj)
+                val state = server.onTick { player.house!! }
+
+                // Configure with nothing stored, and something that isn't a jar: nothing goes in.
+                client.locOp(AchievementGallery.BLANK_DISPLAY, dx, dz, AchievementGallery.CONFIGURE)
+                client.await("no jars") { client.messages().firstOrNull { it.text == "[construction_achievement_gallery.lair_none]" } }
+                use(HAMMER, AchievementGallery.BLANK_DISPLAY)
+                client.await("not a jar") { client.messages().firstOrNull { it.text == "[construction_achievement_gallery.lair_not_jar]" } }
+                assertEquals(1, client.count(HAMMER))
+
+                // The jar of dirt goes in, and the bare display shows the Kraken's lair at once; the jar of sand goes in too.
+                use(JAR_OF_DIRT, AchievementGallery.BLANK_DISPLAY)
+                client.await("stored") { client.messages().firstOrNull { it.text == "[construction_achievement_gallery.lair_stored jar=Jar of Dirt]" } }
+                client.await("the Kraken") { if (client.shown(KRAKEN_DISPLAY, dx, dz)) Unit else null }
+                assertEquals(0, client.count(JAR_OF_DIRT))
+                use(JAR_OF_SAND, KRAKEN_DISPLAY)
+                client.await("stored too") { client.messages().firstOrNull { it.text == "[construction_achievement_gallery.lair_stored jar=Jar of Sand]" } }
+                assertEquals(listOf(JAR_OF_DIRT, JAR_OF_SAND) to JAR_OF_DIRT, server.onTick { state.lairJars.toList() to state.lairShown })
+
+                // Configure: the stored jars and the bare display; the sand shows the Kalphite Queen's lair.
+                client.locOp(KRAKEN_DISPLAY, dx, dz, AchievementGallery.CONFIGURE)
+                val menu = client.awaitDialogue("the lairs") { it is DialogueView.Menu } as DialogueView.Menu
+                assertEquals(listOf("Jar of Dirt", "Jar of Sand", "[construction_achievement_gallery.lair_blank]"), menu.options)
+                client.chooseOption(2)
+                client.await("the Kalphite Queen") { if (client.shown(KQ_DISPLAY, dx, dz)) Unit else null }
+
+                // A guest can't work it.
+                server.login("lars").use { guest ->
+                    guest.ready()
+                    val visitor = server.world.playerNamed("lars")!!
+                    server.onTick { server.world.teleport(visitor, dx + 1, dz, House.GROUND) }
+                    guest.await("in the house") { guest.position?.takeIf { it == Coord(dx + 1, dz, House.GROUND) } }
+                    guest.locOp(KQ_DISPLAY, dx, dz, AchievementGallery.JARS)
+                    guest.await("not theirs") { guest.messages().firstOrNull { it.text == "[construction_achievement_gallery.lair_owner_only]" } }
+                }
+
+                // Jars: the sand back out, the display bare again, the dirt still in it, and both kept with the house.
+                client.locOp(KQ_DISPLAY, dx, dz, AchievementGallery.JARS)
+                val jars = client.awaitDialogue("the jars") { it is DialogueView.Menu } as DialogueView.Menu
+                assertEquals(listOf("Jar of Dirt", "Jar of Sand"), jars.options)
+                client.chooseOption(2)
+                client.await("the sand back") { if (client.count(JAR_OF_SAND) == 1) Unit else null }
+                client.await("bare again") { if (client.shown(AchievementGallery.BLANK_DISPLAY, dx, dz)) Unit else null }
+                assertEquals(listOf(JAR_OF_DIRT) to 0, server.onTick { state.lairJars.toList() to state.lairShown })
+                val saved = server.onTick { HouseSaves.fromJson(HouseSaves.toJson(state.also { it.lairShown = JAR_OF_DIRT })) }
+                assertEquals(listOf(JAR_OF_DIRT) to JAR_OF_DIRT, saved.lairJars.toList() to saved.lairShown)
+                assertEquals(listOf(JAR_OF_DIRT) to JAR_OF_DIRT, server.onTick { state.copy().let { it.lairJars.toList() to it.lairShown } })
+
+                // In building mode the display shows its lair, and Remove on it takes the display away, the jar kept.
+                val build = client.goIn(House.BUILD_MODE)
+                val again = assertNotNull(server.world.instances.at(build.x, build.z))
+                val bx = again.baseX + (gx shl 3) + 2
+                val bz = again.baseZ + (gz shl 3) + 2
+                client.await("the Kraken in building mode") { if (client.shown(KRAKEN_DISPLAY, bx, bz)) Unit else null }
+                client.locOp(KRAKEN_DISPLAY, bx, bz, Furniture.REMOVE)
+                client.menu("construction.remove_furniture_yes", "construction.remove_furniture_no")
+                client.chooseOption(1)
+                client.await("the space back") { if (client.shown(GALLERY_LAIR_SPACE, bx, bz)) Unit else null }
+                assertEquals(listOf(JAR_OF_DIRT), server.onTick { player.house!!.lairJars.toList() })
+            }
+        }
+    }
+
+    @Test
     fun `a superior garden's pool is built, upgraded and drunk from, and its theme lays its ground over the theme spaces`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("lena").use { client ->
@@ -4885,6 +4976,11 @@ class HeadlessHouseTest {
     private companion object {
         const val GALLERY_ALTAR_SPACE = 29140
         const val GALLERY_BOX_SPACE = 29142
+        const val GALLERY_LAIR_SPACE = 29143
+        const val KRAKEN_DISPLAY = 29158
+        const val KQ_DISPLAY = 29160
+        const val JAR_OF_DIRT = 12007
+        const val JAR_OF_SAND = 12885
         const val ANCIENT_ALTAR = 29147
         const val BASIC_BOX = 29154
         const val LIMESTONE_BRICK = 3420

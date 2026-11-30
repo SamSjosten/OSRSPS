@@ -1,0 +1,295 @@
+{
+  "name": "Construction step CON10k: an achievement gallery's boss lair display stores a jar of dirt and shows the Kraken's lair, a jar of sand goes in too and Configure shows the Kalphite Queen's, and Jars gives both back (::keys on)",
+  "account": "test",
+  "steps": [
+    {
+      "step": "waitForLogin"
+    },
+    {
+      "step": "command",
+      "text": "::keys on",
+      "expectMessage": "Dialogue shows keys"
+    },
+    {
+      "step": "command",
+      "text": "::scenario construction",
+      "expectMessage": "Started scenario construction.",
+      "comment": "beside the estate agent with 1,000 coins and no house; ::reset at the end takes the house away again"
+    },
+    {
+      "step": "npcOption",
+      "npc": "Estate agent",
+      "option": "Talk-to"
+    },
+    {
+      "step": "assertDialogue",
+      "contains": "[estate_agent.greeting]"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "chooseOption",
+      "text": "[estate_agent.how_get]"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "chooseOption",
+      "text": "[estate_agent.yes_please]"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "assertDialogue",
+      "contains": "[estate_agent.sold_book]"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "assertInventory",
+      "item": "Construction guide",
+      "count": 1
+    },
+    {
+      "step": "command",
+      "text": "::setlevel construction 87",
+      "expectMessage": "87",
+      "comment": "the gallery needs 80, the boss lair display 87"
+    },
+    {
+      "step": "command",
+      "text": "::item 995 200000",
+      "expectMessage": "200,000",
+      "comment": "the achievement gallery's price"
+    },
+    {
+      "step": "command",
+      "text": "::tele 2953 3224 0",
+      "expectMessage": "Teleported to 2953, 3224, 0"
+    },
+    {
+      "step": "waitTicks",
+      "ticks": 3
+    },
+    {
+      "step": "locOption",
+      "locId": 15478,
+      "option": "Build mode"
+    },
+    {
+      "step": "waitTicks",
+      "ticks": 4,
+      "comment": "the house is a new instance: the region redraws"
+    },
+    {
+      "step": "locOption",
+      "locId": 15313,
+      "option": "Build",
+      "comment": "the garden's south doorway, onto the yard"
+    },
+    {
+      "step": "assertInterface",
+      "interfaceId": 212,
+      "timeoutMs": 10000,
+      "comment": "poh_add_room"
+    },
+    {
+      "step": "clickWidget",
+      "interfaceId": 212,
+      "component": 62,
+      "comment": "the achievement gallery's button"
+    },
+    {
+      "step": "chooseOption",
+      "text": "[construction.build_room]",
+      "comment": "its north doorway meets the garden's: no turning needed"
+    },
+    {
+      "step": "assertNoDialogue"
+    },
+    {
+      "step": "assertInventory",
+      "item": "Coins",
+      "count": 0,
+      "timeoutMs": 5000
+    },
+    {
+      "step": "command",
+      "text": "::item 8782 10",
+      "expectMessage": "Mahogany plank",
+      "comment": "the boss lair display: 10 mahogany planks, 5 molten glass and 4 steel bars"
+    },
+    {
+      "step": "command",
+      "text": "::item 1775 5",
+      "expectMessage": "Molten glass"
+    },
+    {
+      "step": "command",
+      "text": "::item 2353 4",
+      "expectMessage": "Steel bar"
+    },
+    {
+      "step": "command",
+      "text": "::item 2347 1",
+      "expectMessage": "Hammer"
+    },
+    {
+      "step": "command",
+      "text": "::item 8794 1",
+      "expectMessage": "Saw"
+    },
+    {
+      "step": "locOption",
+      "locId": 29143,
+      "option": "Build",
+      "comment": "the boss lair space"
+    },
+    {
+      "step": "assertInterface",
+      "interfaceId": 458,
+      "timeoutMs": 10000,
+      "comment": "poh_furniture_creation"
+    },
+    {
+      "step": "clickWidget",
+      "interfaceId": 458,
+      "component": 4,
+      "comment": "slot 1: the boss lair display"
+    },
+    {
+      "step": "assertStat",
+      "skill": "Construction",
+      "xp": 3973777,
+      "timeoutMs": 5000,
+      "comment": "level 87's 3,972,294 XP and the display's 1,483"
+    },
+    {
+      "step": "assertInventory",
+      "item": "Molten glass",
+      "count": 0
+    },
+    {
+      "step": "locOption",
+      "locId": 29157,
+      "option": "Configure",
+      "comment": "nothing stored yet"
+    },
+    {
+      "step": "assertMessage",
+      "contains": "construction_achievement_gallery.lair_none"
+    },
+    {
+      "step": "command",
+      "text": "::item 12007 1",
+      "expectMessage": "Jar of Dirt"
+    },
+    {
+      "step": "useItemOnLoc",
+      "itemId": 12007,
+      "locId": 29157
+    },
+    {
+      "step": "assertMessage",
+      "contains": "construction_achievement_gallery.lair_stored",
+      "comment": "the jar is stored, and the bare display shows the Kraken's lair at once"
+    },
+    {
+      "step": "assertInventory",
+      "item": "Jar of Dirt",
+      "count": 0
+    },
+    {
+      "step": "command",
+      "text": "::item 12885 1",
+      "expectMessage": "Jar of Sand"
+    },
+    {
+      "step": "useItemOnLoc",
+      "itemId": 12885,
+      "locId": 29158,
+      "comment": "poh_display_kraken"
+    },
+    {
+      "step": "assertInventory",
+      "item": "Jar of Sand",
+      "count": 0,
+      "timeoutMs": 5000
+    },
+    {
+      "step": "locOption",
+      "locId": 29158,
+      "option": "Configure"
+    },
+    {
+      "step": "assertDialogue",
+      "contains": "[construction_achievement_gallery.lair_configure_title]"
+    },
+    {
+      "step": "chooseOption",
+      "text": "Jar of Sand"
+    },
+    {
+      "step": "waitTicks",
+      "ticks": 2
+    },
+    {
+      "step": "locOption",
+      "locId": 29160,
+      "option": "Jars",
+      "comment": "poh_display_kq, the Kalphite Queen's lair"
+    },
+    {
+      "step": "assertDialogue",
+      "contains": "[construction_achievement_gallery.lair_jars_title]"
+    },
+    {
+      "step": "chooseOption",
+      "text": "Jar of Sand"
+    },
+    {
+      "step": "assertInventory",
+      "item": "Jar of Sand",
+      "count": 1,
+      "timeoutMs": 5000
+    },
+    {
+      "step": "waitTicks",
+      "ticks": 2,
+      "comment": "the jar it showed is out: the display is bare again"
+    },
+    {
+      "step": "locOption",
+      "locId": 29157,
+      "option": "Jars"
+    },
+    {
+      "step": "chooseOption",
+      "text": "Jar of Dirt"
+    },
+    {
+      "step": "assertInventory",
+      "item": "Jar of Dirt",
+      "count": 1,
+      "timeoutMs": 5000
+    },
+    {
+      "step": "command",
+      "text": "::reset",
+      "expectMessage": "Back to how you were"
+    }
+  ]
+}
