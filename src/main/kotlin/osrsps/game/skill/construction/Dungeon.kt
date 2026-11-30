@@ -94,6 +94,8 @@ class Dungeon(private val world: World, private val houses: Houses) {
                 world.handlers.onLoc(leaf, PICK_LOCK) { op -> arriveDelay(); unlock(this, op.loc ?: return@onLoc, door, force = false) }
                 world.handlers.onLoc(leaf, FORCE) { op -> arriveDelay(); unlock(this, op.loc ?: return@onLoc, door, force = true) }
             }
+            // Its open leaves shut for the owner only, as the oubliette's cages (exploit review R74A-2).
+            for (open in listOf(door.leftOpen, door.rightOpen)) Oubliette.ownerCloses(world, houses, open)
         }
         for (lever in LEVERS) world.handlers.onLoc(lever, CHALLENGE_MODE) { op -> arriveDelay(); challengeMode(this, op.loc ?: return@onLoc) }
         world.stepHooks += ::stepped

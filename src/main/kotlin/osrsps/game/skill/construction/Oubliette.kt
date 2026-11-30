@@ -9,6 +9,7 @@ import osrsps.game.combat.HitsplatType
 import osrsps.game.content.arriveDelay
 import osrsps.game.content.message
 import osrsps.game.dialogue.Lines
+import osrsps.game.loc.Doors
 import osrsps.game.script.ScriptContext
 import osrsps.game.skill.SuccessRoll
 import osrsps.game.zone.ZoneLoc
@@ -73,12 +74,13 @@ object OublietteLines : Lines("construction_oubliette", "Player-owned house oubl
  *
  * GUESSED: the tentacle hits every [TENTACLE_TICKS] and the flames every [FLAME_TICKS]; anyone in the pit is hit, the
  * owner too; picking and forcing roll on the dungeon doors' charts, oak and oak-and-steel cages as an oak door, steel
- * and spiked as a steel-plated one, bone as a marble one, taking [Dungeon.PICK_TICKS]; Go-down and Climb land on the
- * same tile one floor away (the trapdoor space and ladder space share their place in their rooms); the teleport trap's
+ * and spiked as a steel-plated one, bone as a marble one, taking [Dungeon.PICK_TICKS]; Go-down and Climb land by the
+ * other end's ladder or trapdoor space, on the nearest tile that can be stood on (no source says where; the two spaces
+ * share their place in their rooms, so in rooms turned alike that is the same tile one floor away); the teleport trap's
  * landing is the pit's first middle tile, and among oubliettes with equally priced pits the one built last; building a
  * trapdoor or ladder builds the other end only where both rooms already stand (one built later starts bare); an open
  * cage door or trapdoor shuts as the house is built again.
- * For part 2: only the owner pulls; a held player can't move until let go or out of the house; the fall comes
+ * For part 2: only the owner pulls, and the floor traps never catch the owner; a held player can't move until let go or out of the house; the fall comes
  * [FALL_TICKS] after the Pull, onto the same tile below (else the pit's first middle tile), the trapdoor showing open
  * for [OPEN_TICKS]; with no oubliette below the trapdoor opens but nobody falls; spikes hurt as the dungeon's spike trap
  * does, 3 to 5. The messages have no source.
@@ -100,6 +102,8 @@ class Oubliette(private val world: World, private val houses: Houses) {
             world.handlers.onLoc(cage.door, OPEN) { op -> arriveDelay(); open(player, op.loc ?: return@onLoc) }
             world.handlers.onLoc(cage.door, PICK_LOCK) { op -> arriveDelay(); unlock(this, op.loc ?: return@onLoc, cage, force = false) }
             world.handlers.onLoc(cage.door, FORCE) { op -> arriveDelay(); unlock(this, op.loc ?: return@onLoc, cage, force = true) }
+            // Only its owner shuts it again, so a guest can't Close and pick it over and over (exploit review R74A-2).
+            ownerCloses(world, houses, cage.open)
         }
         for ((shut, open) in TRAPDOORS) {
             world.handlers.onLoc(shut, OPEN) { op -> arriveDelay(); trapdoor(player, op.loc ?: return@onLoc, open) }
@@ -156,24 +160,38 @@ class Oubliette(private val world: World, private val houses: Houses) {
         world.locs.setPermanent(loc.x, loc.z, loc.level, loc.layer, loc.copy(id = to))
     }
 
-    /** Go-down on an open trapdoor: its owner down to the oubliette below, on the same tile. */
+    /** Go-down on an open trapdoor: its owner down to the oubliette below, by its ladder. */
     private fun goDown(player: Player, loc: ZoneLoc) {
         val house = houses.houseAt(loc.x, loc.z) ?: return world.message(player, GameLines.NOTHING_INTERESTING)
         if (house.owner != player.saveKey) return world.message(player, OublietteLines.OWNER_ONLY)
         val state = player.house ?: return
         val (cellX, cellZ) = cell(house, loc)
         if (state.room(cellX, cellZ, House.DUNGEON)?.type != RoomType.OUBLIETTE) return world.message(player, OublietteLines.NOTHING_BELOW)
-        world.teleport(player, loc.x, loc.z, House.DUNGEON)
+        val (x, z) = landing(house, cellX, cellZ, House.DUNGEON, LADDER_SPACE, loc)
+        world.teleport(player, x, z, House.DUNGEON)
     }
 
-    /** Climb on the oubliette's ladder: up to the throne room above, on the same tile; in challenge mode, its owner only. */
+    /** Climb on the oubliette's ladder: up to the throne room above, by its trapdoor; in challenge mode, its owner only. */
     private fun climb(player: Player, loc: ZoneLoc) {
         val house = houses.houseAt(loc.x, loc.z) ?: return world.message(player, GameLines.NOTHING_INTERESTING)
         if (house.challenge && house.owner != player.saveKey) return world.message(player, OublietteLines.OWNER_ONLY)
         val state = world.playerBySaveKey(house.owner)?.house ?: return
         val (cellX, cellZ) = cell(house, loc)
         if (state.room(cellX, cellZ, House.GROUND)?.type != RoomType.THRONE_ROOM) return world.message(player, OublietteLines.NOTHING_ABOVE)
-        world.teleport(player, loc.x, loc.z, House.GROUND)
+        val (x, z) = landing(house, cellX, cellZ, House.GROUND, TRAPDOOR_SPACE, loc)
+        world.teleport(player, x, z, House.GROUND)
+    }
+
+    /**
+     * GUESSED (no Wiki page or recording says): where Go-down or Climb lands on [level]: the other end's [space] in cell [cellX], [cellZ] (else [from]'s tile), or
+     * the nearest tile to it that can be stood on. The two rooms may be turned differently, so the same tile can be a wall
+     * or the pit (exploit review R74A-1).
+     */
+    private fun landing(house: Houses.Open, cellX: Int, cellZ: Int, level: Int, space: Int, from: ZoneLoc): Pair<Int, Int> {
+        val baseX = house.instance.baseX + (cellX shl 3)
+        val baseZ = house.instance.baseZ + (cellZ shl 3)
+        val end = house.hotspots.values.firstOrNull { it.id == space && it.level == level && it.x - baseX in 0..7 && it.z - baseZ in 0..7 }
+        return Stairs.standable(world, house, end?.x ?: from.x, end?.z ?: from.z, level)
     }
 
     /** Remove-room on a trapdoor or ladder: its room removed, as Build on a doorway to it would. */
@@ -247,6 +265,12 @@ class Oubliette(private val world: World, private val houses: Houses) {
         if (pick == 2 && state.room(cellX, cellZ, House.DUNGEON)?.type != RoomType.OUBLIETTE) return world.message(player, OublietteLines.NOTHING_BELOW)
         for (victim in holding) {
             if (held[victim]?.house !== house) continue
+            // Still here, as the trapdoor's fall checks: one who left this tick isn't moved from where they went (exploit review R74A-3).
+            val here = world.playerBySaveKey(victim.saveKey) === victim && !victim.dead && victim.level == House.GROUND && houses.houseAt(victim.x, victim.z) === house
+            if (!here) {
+                held.remove(victim)
+                continue
+            }
             held.remove(victim)
             // The cage's root goes with it; a longer one from elsewhere stays.
             if (victim.rootedTicks <= HOLD_ROOT_TICKS) victim.rootedTicks = 0
@@ -297,10 +321,14 @@ class Oubliette(private val world: World, private val houses: Houses) {
         return house.hotspots.values.filter { it.id == THRONE_FLOOR && it.level == House.GROUND && it.x - baseX in 0..7 && it.z - baseZ in 0..7 }
     }
 
-    /** The players standing on the throne room's floor spaces in that cell. */
+    /**
+     * The players standing on the throne room's floor spaces in that cell, but not its owner. GUESSED: no Wiki page or
+     * recording says the owner is spared; it follows the dungeon's traps, which spare the owner ([Dungeon]), and keeps the
+     * owner from caging themselves with no way to pull again (exploit review R74A-4).
+     */
     private fun onFloor(house: Houses.Open, cellX: Int, cellZ: Int): List<Player> {
         val tiles = floorTiles(house, cellX, cellZ).mapTo(HashSet()) { Tile(it.x, it.z) }
-        return world.onlinePlayers.filter { it.level == House.GROUND && !it.dead && Tile(it.x, it.z) in tiles && houses.houseAt(it.x, it.z) === house }
+        return world.onlinePlayers.filter { it.level == House.GROUND && !it.dead && Tile(it.x, it.z) in tiles && houses.houseAt(it.x, it.z) === house && it.saveKey != house.owner }
     }
 
     /** Each tick, [player] in a pit in challenge mode: the tentacle's or the flames' hit, when one is due. */
@@ -377,6 +405,21 @@ class Oubliette(private val world: World, private val houses: Houses) {
     private fun cell(house: Houses.Open, x: Int, z: Int): Pair<Int, Int> = ((x - house.instance.baseX) shr 3) to ((z - house.instance.baseZ) shr 3)
 
     companion object {
+        /**
+         * Close on the open door [open] in a house: its owner's only; anyone else finds nothing to do (GUESSED). Without it the
+         * generic door Close let a guest shut a door they had picked and pick it again for XP (exploit review R74A-2).
+         */
+        internal fun ownerCloses(world: World, houses: Houses, open: Int) {
+            val close = world.locs.types[open]?.op(Doors.CLOSE)?.takeIf { it > 0 } ?: 1
+            world.handlers.onLoc(open, close) { op ->
+                arriveDelay()
+                val loc = op.loc ?: return@onLoc
+                val house = houses.houseAt(loc.x, loc.z)
+                if (house == null || house.owner != player.saveKey) return@onLoc world.message(player, GameLines.NOTHING_INTERESTING)
+                world.doors.toggle(loc, op.option, player.saveKey)
+            }
+        }
+
         const val OPEN = 1
         const val PICK_LOCK = 2
         const val FORCE = 3
