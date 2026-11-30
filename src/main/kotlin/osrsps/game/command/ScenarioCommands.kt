@@ -72,9 +72,12 @@ internal fun resetScenario(world: World, player: Player): String {
     world.randomEvents.end(player)
     // The pet cat out now goes, and the one the snapshot's follower varps hold comes back beside them.
     world.cats.beforeRestore(player)
+    // A skip penalty's half-points kill runs on through the reset, as its timer does (exploit review R73B-4).
+    val owed = player.bounty.penaltyKillPending
     before.restoreTo(player)
     world.cats.afterRestore(player)
     for ((name, value) in kept) player.charges[name] = value
+    player.bounty.penaltyKillPending = owed
     // Poison, venom and an antipoison's immunity from before the setup don't come back with its varp: put back, an
     // account poisoned once outside a setup carried it into every later ::reset, its timer wound back each time,
     // until the poison killed it in the next script (nightly 2026-11-26, settings-dropdowns after sepulchre-of-death).
@@ -150,6 +153,12 @@ private fun start(world: World, player: Player, scenario: Scenario) {
     // Only the target goes: Bounty Hunter's timers, skips and repeat-victim window run on through the scenario and its
     // ::reset, so the Leagues Tutor's Put me back can't wipe them as a relog no longer does (exploit review R72C-1).
     player.bounty.target = null
+    // Nor the Bounty Hunter coffer and points: they are in the snapshot, so a withdrawal or a store buy came back full at
+    // the reset, as the archive chest's did (exploit review R73B-2). The snapshot keeps the real values.
+    player.vars[world.customVars.bountyCofferVarp] = 0
+    if (osrsps.game.content.BountyHunterRewards.VARP_POINTS < player.vars.types.varpCount) {
+        player.vars[osrsps.game.content.BountyHunterRewards.VARP_POINTS] = 0
+    }
     // The lobby's Loot Wheelbarrow reads its varbit, which goes with the chest (Codex review on #783).
     world.archiveChestWindow.showClaimable(player)
     // Nor a grave from an earlier scenario whose script died before its ::reset: the scenario's death would merge into it.
