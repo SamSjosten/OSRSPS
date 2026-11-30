@@ -158,7 +158,12 @@ class HeadlessHouseTest {
         // carry no options of their own, as in the cache.
         hotspot(GALLERY_ALTAR_SPACE, "Altar space"), hotspot(GALLERY_BOX_SPACE, "Jewellery box space"),
         // Its boss lair space and the bare display, and two of the lairs it shows (CON10k), one tile each here.
-        hotspot(GALLERY_LAIR_SPACE, "Boss lair space"),
+        hotspot(GALLERY_LAIR_SPACE, "Boss lair space"), hotspot(GALLERY_DISPLAY_SPACE, "Display space"),
+        // The cape hanger and three capes it shows (CON10l).
+        LocType(AchievementGallery.CAPE_HANGER, "Cape hanger", ops = listOf(null, null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(MOUNTED_FIRE_CAPE, "Mounted Fire Cape", ops = listOf("Admire", null, null, "Take", null), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(MOUNTED_ATTACK_CAPE, "Mounted Attack Cape", ops = listOf("Admire", null, null, "Take", null), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(MOUNTED_ATTACK_CAPE + 1, "Mounted Attack Cape (t)", ops = listOf("Admire", null, null, "Take", null), collision = LocCollisionType(width = 1, length = 1)),
         LocType(AchievementGallery.BLANK_DISPLAY, "Boss lair display", ops = listOf("Configure", "Jars", null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(KRAKEN_DISPLAY, "Kraken display", ops = listOf("Configure", "Jars", null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(KQ_DISPLAY, "Kalphite Queen display", ops = listOf("Configure", "Jars", null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
@@ -337,6 +342,7 @@ class HeadlessHouseTest {
         for ((id, name) in listOf(LIMESTONE_BRICK to "Limestone brick", MAGIC_STONE to "Magic stone", ANCIENT_SIGNET to "Ancient signet", LUNAR_SIGNET to "Lunar signet",
             ARCEUUS_SIGNET to "Arceuus signet", PHARAOHS_SCEPTRE to "Pharaoh's sceptre", PHARAOHS_SCEPTRE_CHARGED to "Pharaoh's sceptre")) objs[id] = ObjType(id, name)
         objs[JAR_OF_DIRT] = ObjType(JAR_OF_DIRT, "Jar of Dirt")
+        for ((id, name) in listOf(FIRE_CAPE to "Fire cape", ATTACK_CAPE to "Attack cape", ATTACK_CAPE + 2 to "Attack hood")) objs[id] = ObjType(id, name)
         objs[JAR_OF_SAND] = ObjType(JAR_OF_SAND, "Jar of Sand")
         for ((id, name) in listOf(ASTRAL_RUNE to "Astral rune", BLOOD_RUNE to "Blood rune", SOUL_RUNE to "Soul rune")) objs[id] = ObjType(id, name, stackable = true)
         for ((first, name, key, places) in listOf(
@@ -558,6 +564,7 @@ class HeadlessHouseTest {
                 add(ZoneLoc(GALLERY_ALTAR_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, RoomType.ACHIEVEMENT_GALLERY.templateX + 3, RoomType.ACHIEVEMENT_GALLERY.templateZ + 5, 0))
                 add(ZoneLoc(GALLERY_BOX_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, RoomType.ACHIEVEMENT_GALLERY.templateX + 5, RoomType.ACHIEVEMENT_GALLERY.templateZ + 3, 0))
                 add(ZoneLoc(GALLERY_LAIR_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, RoomType.ACHIEVEMENT_GALLERY.templateX + 2, RoomType.ACHIEVEMENT_GALLERY.templateZ + 2, 0))
+                add(ZoneLoc(GALLERY_DISPLAY_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, RoomType.ACHIEVEMENT_GALLERY.templateX + 5, RoomType.ACHIEVEMENT_GALLERY.templateZ + 5, 0))
                 doors(RoomType.ACHIEVEMENT_GALLERY.templateX, RoomType.ACHIEVEMENT_GALLERY.templateZ, listOf(0, 1, 2, 3)).forEach(::add)
                 // Its two lamp spaces, either side of the altar a row up.
                 add(ZoneLoc(LAMP_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, chapel.templateX + 2, chapel.templateZ + 4, 0))
@@ -2889,6 +2896,89 @@ class HeadlessHouseTest {
     }
 
     @Test
+    fun `a cape hanger shows its owner's cape, with its hood, trimmed after a second 99, gives it back on Take, and anyone admires it`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("cora").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("cora")!!
+                val gx = House.STARTER_X + 1
+                val gz = House.STARTER_Z
+                server.onTick {
+                    player.house!!.rooms += HouseRoom(RoomType.ACHIEVEMENT_GALLERY, gx, gz, built = hashMapOf(GALLERY_DISPLAY_SPACE to AchievementGallery.CAPE_HANGER))
+                    for (obj in listOf(FIRE_CAPE, ATTACK_CAPE, JAR_OF_DIRT)) player.inventory.add(server.world.objTypes[obj]!!, 1)
+                }
+                client.await("the capes") { if (client.count(FIRE_CAPE) == 1 && client.count(ATTACK_CAPE) == 1) Unit else null }
+                val at = client.goIn(House.HOME)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val hx = instance.baseX + (gx shl 3) + 5
+                val hz = instance.baseZ + (gz shl 3) + 5
+                client.await("the bare hanger") { if (client.shown(AchievementGallery.CAPE_HANGER, hx, hz)) Unit else null }
+                fun use(obj: Int, on: Int) = client.locTarget(on, hx, hz, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(obj), obj)
+                val state = server.onTick { player.house!! }
+
+                // Not a cape; then the fire cape hangs, and the hanger takes no second one.
+                use(JAR_OF_DIRT, AchievementGallery.CAPE_HANGER)
+                client.await("not a cape") { client.messages().firstOrNull { it.text == "[construction_achievement_gallery.cape_not_cape]" } }
+                use(FIRE_CAPE, AchievementGallery.CAPE_HANGER)
+                client.await("hung") { client.messages().firstOrNull { it.text == "[construction_achievement_gallery.cape_hung cape=Fire cape]" } }
+                client.await("the fire cape shown") { if (client.shown(MOUNTED_FIRE_CAPE, hx, hz)) Unit else null }
+                assertEquals(0, client.count(FIRE_CAPE))
+                use(ATTACK_CAPE, MOUNTED_FIRE_CAPE)
+                client.await("one at a time") { client.messages().firstOrNull { it.text == "[construction_achievement_gallery.cape_already]" } }
+
+                // A guest admires it, but can't take it.
+                server.login("dex").use { guest ->
+                    guest.ready()
+                    val visitor = server.world.playerNamed("dex")!!
+                    server.onTick { server.world.teleport(visitor, hx, hz - 1, House.GROUND) }
+                    guest.await("in the house") { guest.position?.takeIf { it == Coord(hx, hz - 1, House.GROUND) } }
+                    val from = guest.actorEvents().size
+                    guest.locOp(MOUNTED_FIRE_CAPE, hx, hz, AchievementGallery.ADMIRE)
+                    // The praying animation plays (Codex review on #1131).
+                    guest.await("the praying animation") {
+                        guest.actorEvents(from).firstOrNull { !it.npc && it.index == guest.index && it.kind == ActorEventKind.ANIMATION && it.id == AchievementGallery.PRAY_ANIM }
+                    }
+                    assertTrue(guest.messages().none { it.text == "[game.nothing_interesting]" }, "Admire works for a guest")
+                    guest.locOp(MOUNTED_FIRE_CAPE, hx, hz, AchievementGallery.TAKE)
+                    guest.await("not theirs") { guest.messages().firstOrNull { it.text == "[construction_achievement_gallery.cape_owner_only]" } }
+                }
+
+                // Take: the fire cape back, the hanger bare.
+                client.locOp(MOUNTED_FIRE_CAPE, hx, hz, AchievementGallery.TAKE)
+                client.await("the fire cape back") { if (client.count(FIRE_CAPE) == 1) Unit else null }
+                client.await("bare again") { if (client.shown(AchievementGallery.CAPE_HANGER, hx, hz)) Unit else null }
+
+                // A skillcape needs its hood; with it, both hang, untrimmed while the owner has one 99 at most.
+                use(ATTACK_CAPE, AchievementGallery.CAPE_HANGER)
+                client.await("the hood wanted") { client.messages().firstOrNull { it.text == "[construction_achievement_gallery.cape_need_hood hood=Attack hood]" } }
+                assertEquals(1, client.count(ATTACK_CAPE))
+                server.onTick { player.inventory.add(server.world.objTypes[ATTACK_CAPE + 2]!!, 1) }
+                client.await("the hood") { if (client.count(ATTACK_CAPE + 2) == 1) Unit else null }
+                use(ATTACK_CAPE, AchievementGallery.CAPE_HANGER)
+                client.await("the attack cape shown") { if (client.shown(MOUNTED_ATTACK_CAPE, hx, hz)) Unit else null }
+                assertEquals(0, client.count(ATTACK_CAPE) + client.count(ATTACK_CAPE + 2))
+                assertEquals(listOf(ATTACK_CAPE, ATTACK_CAPE + 2), server.onTick { state.capeHanger.toList() })
+                val saved = server.onTick { HouseSaves.fromJson(HouseSaves.toJson(state)) }
+                assertEquals(listOf(ATTACK_CAPE, ATTACK_CAPE + 2), saved.capeHanger.toList())
+
+                // Two 99s: the house shows it trimmed.
+                client.command("setlevel attack 99")
+                client.command("setlevel strength 99")
+                client.await("two 99s") { Unit.takeIf { server.onTick { player.skills.baseLevel(Skill.STRENGTH) } == 99 } }
+                val again = client.goIn(House.HOME)
+                val second = assertNotNull(server.world.instances.at(again.x, again.z))
+                val tx = second.baseX + (gx shl 3) + 5
+                val tz = second.baseZ + (gz shl 3) + 5
+                client.await("trimmed") { if (client.shown(MOUNTED_ATTACK_CAPE + 1, tx, tz)) Unit else null }
+                client.locOp(MOUNTED_ATTACK_CAPE + 1, tx, tz, AchievementGallery.TAKE)
+                client.await("cape and hood back") { if (client.count(ATTACK_CAPE) == 1 && client.count(ATTACK_CAPE + 2) == 1) Unit else null }
+                assertTrue(server.onTick { state.capeHanger.isEmpty() })
+            }
+        }
+    }
+
+    @Test
     fun `a superior garden's pool is built, upgraded and drunk from, and its theme lays its ground over the theme spaces`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("lena").use { client ->
@@ -4981,6 +5071,11 @@ class HeadlessHouseTest {
         const val GALLERY_ALTAR_SPACE = 29140
         const val GALLERY_BOX_SPACE = 29142
         const val GALLERY_LAIR_SPACE = 29143
+        const val GALLERY_DISPLAY_SPACE = 29144
+        const val MOUNTED_FIRE_CAPE = 29169
+        const val MOUNTED_ATTACK_CAPE = 29182
+        const val FIRE_CAPE = 6570
+        const val ATTACK_CAPE = 9747
         const val KRAKEN_DISPLAY = 29158
         const val KQ_DISPLAY = 29160
         const val JAR_OF_DIRT = 12007
