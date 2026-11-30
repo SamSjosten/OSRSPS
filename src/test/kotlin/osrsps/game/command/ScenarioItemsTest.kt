@@ -51,7 +51,7 @@ class ScenarioItemsTest {
     )
     private val world = World(
         IntArray(0), CollisionMap().apply { markLoaded(50, 50) }, varTypes, objTypes = types,
-        npcTypes = NpcTypes.of(NpcType(Deaths.GRAVE, "Grave")), scenarios = Scenarios(listOf(kit)),
+        npcTypes = NpcTypes.of(NpcType(Deaths.GRAVE, "Grave")), scenarios = Scenarios(listOf(kit)), zaffDay = { DAY },
     )
     private val player = Player(1, "test", 3222, 3218, 0, varTypes)
     private val replies = mutableListOf<String>()
@@ -199,7 +199,7 @@ class ScenarioItemsTest {
 
     @Test
     fun `Zaff's barrel shows a day's buy made in a scenario as made after its reset`() {
-        val today = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toEpochDay().toInt()
+        val today = DAY.toInt()
         val claimed = osrsps.game.content.ZaffBarrel.VARBIT_CLAIMED
         run("scenario kit")
         // The buy, as the barrel makes it: the day and the empty barrel.
@@ -207,5 +207,18 @@ class ScenarioItemsTest {
         player.vars.setVarbit(claimed, 1)
         run("reset")
         assertEquals(1, player.vars.getVarbit(claimed), "the barrel empty, as the day's buy is made")
+    }
+
+    @Test
+    fun `resetting the Varrock diary takes the day's buy back, so a script can buy again the same day`() {
+        val claimed = osrsps.game.content.ZaffBarrel.VARBIT_CLAIMED
+        player.charges[osrsps.game.content.ZaffBarrel.DAY] = DAY.toInt()
+        player.vars.setVarbit(claimed, 1)
+        run("diary reset varrock")
+        assertEquals(0 to 0, player.charges[osrsps.game.content.ZaffBarrel.DAY] to player.vars.getVarbit(claimed))
+    }
+
+    private companion object {
+        const val DAY = 20_400L
     }
 }
