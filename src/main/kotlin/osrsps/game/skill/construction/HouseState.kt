@@ -3,7 +3,9 @@ package osrsps.game.skill.construction
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -178,10 +180,14 @@ class HouseState(
      * room's furniture, so no furniture scan reads an amount as a loc (Codex review on #1125).
      */
     var treasure: Int = 0,
+    /** The bosses' jars put in the boss lair display, one of each kind, in the order put in ([AchievementGallery]). */
+    val lairJars: MutableList<Int> = ArrayList(),
+    /** The jar (one of [lairJars]) whose lair the display shows, 0 for none ([AchievementGallery]). */
+    var lairShown: Int = 0,
 ) {
     fun room(x: Int, z: Int, floor: Int = House.GROUND): HouseRoom? = rooms.firstOrNull { it.x == x && it.z == z && it.floor == floor }
 
-    fun copy(): HouseState = HouseState(location, rooms.mapTo(ArrayList()) { it.copy() }, prizeCoins, prizeRoom, servant, servantUses, moneyBag, ArrayList(servantHeld), treasure)
+    fun copy(): HouseState = HouseState(location, rooms.mapTo(ArrayList()) { it.copy() }, prizeCoins, prizeRoom, servant, servantUses, moneyBag, ArrayList(servantHeld), treasure, ArrayList(lairJars), lairShown)
 
     companion object {
         /**
@@ -234,6 +240,8 @@ object HouseSaves {
         if (house.servantUses > 0) put("servantUses", house.servantUses)
         if (house.moneyBag > 0) put("moneyBag", house.moneyBag)
         if (house.treasure > 0) put("treasure", house.treasure)
+        if (house.lairJars.isNotEmpty()) putJsonArray("lairJars") { for (jar in house.lairJars) add(jar) }
+        if (house.lairShown != 0) put("lairShown", house.lairShown)
         if (house.servantHeld.isNotEmpty()) {
             putJsonArray("servantHeld") {
                 for (obj in house.servantHeld) addJsonObject {
@@ -320,7 +328,17 @@ object HouseSaves {
             val count = entry["count"]?.jsonPrimitive?.int ?: 0
             if (id >= 0 && count > 0) servantHeld += osrsps.game.InvObj(id, count) else logger.warn { "Dropped a servant's held $count x $id" }
         }
-        return HouseState(location, rooms, prizeCoins, if (prizeCoins > 0) prizeRoom else null, servant, if (servant == null) 0 else servantUses, moneyBag, servantHeld, treasure)
+        // Jars: a boss's jar, once each; one this server doesn't know is dropped, not the house (logged).
+        val lairJars = ArrayList<Int>()
+        for (element in json["lairJars"]?.jsonArray.orEmpty()) {
+            val jar = element.jsonPrimitive.intOrNull
+            if (jar != null && jar in AchievementGallery.LAIRS && jar !in lairJars) lairJars += jar else logger.warn { "Dropped a boss lair jar $element" }
+        }
+        val lairShown = json["lairShown"]?.jsonPrimitive?.int?.takeIf { it in lairJars } ?: 0
+        return HouseState(
+            location, rooms, prizeCoins, if (prizeCoins > 0) prizeRoom else null, servant, if (servant == null) 0 else servantUses, moneyBag, servantHeld, treasure,
+            lairJars, lairShown,
+        )
     }
 
     /** Whether this server builds [loc] on [hotspot] in a [type] room: the garden's exit portal, or CON3's furniture. */

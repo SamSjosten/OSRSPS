@@ -468,8 +468,8 @@ class Houses(private val world: World) {
                         built != null && built in Oubliette.MAGIC_CAGES -> if (circle) null else loc.copy(id = built).also { circle = true }
                         // A guard stands as its monster, its space left bare (step CON10g).
                         built != null && !buildingMode && world.houseDungeon.post(loc, built) -> null
-                        built != null && !buildingMode -> loc.copy(id = Dungeon.hidden(Stairs.shown(room, loc.id, built)))
-                        built != null -> loc.copy(id = Stairs.shown(room, loc.id, built))
+                        built != null && !buildingMode -> loc.copy(id = Dungeon.hidden(AchievementGallery.shown(state, Stairs.shown(room, loc.id, built))))
+                        built != null -> loc.copy(id = AchievementGallery.shown(state, Stairs.shown(room, loc.id, built)))
                         buildingMode -> continue
                         isDoorHotspot(loc.id) -> door(state, room, loc, dx, dz)
                         else -> null

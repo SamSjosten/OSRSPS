@@ -1235,7 +1235,7 @@ object FurnitureBuilds {
     }
 
     /** Every built loc type, each with Remove as its op 5. */
-    val BUILT_LOCS: Set<Int> get() = BUILDS.values.flatMapTo(HashSet()) { it.variants.values + it.loc } + PortalDestinations.DIRECTED + Chapel.THEMED_LOCS + Chapel.LIT - NONE
+    val BUILT_LOCS: Set<Int> get() = BUILDS.values.flatMapTo(HashSet()) { it.variants.values + it.loc } + PortalDestinations.DIRECTED + Chapel.THEMED_LOCS + Chapel.LIT + AchievementGallery.DISPLAYS - NONE
 
     /** Hotspots and what is built on them: the house's locs that need handlers in its instance. */
     val INSTANCE_LOCS: Set<Int> get() = HOTSPOTS.keys + BUILT_LOCS
@@ -1416,7 +1416,7 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         val (house, room) = houses.buildingRoom(player, loc.x, loc.z, loc.level) ?: return world.message(player, GameLines.NOTHING_INTERESTING)
         val hotspot = house.hotspots[Houses.slot(loc.x, loc.z, loc.level, loc.layer)] ?: return
         // A lit lamp is removed as the lamp built there (CON8b).
-        if (room.built[hotspot.id] != Stairs.stored(room, hotspot.id, Chapel.unlit(loc.id))) return
+        if (room.built[hotspot.id] != Stairs.stored(room, hotspot.id, AchievementGallery.built(Chapel.unlit(loc.id)))) return
         // A house needs an exit portal: the last one stays (the Exit portal page).
         if (loc.id == House.EXIT_PORTAL && portals(player) <= 1) return world.message(player, ConstructionLines.REMOVE_ONLY_PORTAL)
         // A staircase to the other floor stays while the room at its top does (step CON5; GUESSED), so nobody is left upstairs;
@@ -1433,7 +1433,7 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         world.dialogues.start(context) {
             pick = choice(ConstructionLines.REMOVE_FURNITURE_YES, ConstructionLines.REMOVE_FURNITURE_NO, title = text(ConstructionLines.REMOVE_FURNITURE_TITLE))
         }
-        if (pick != 1 || !houses.stillHere(house, player) || room.built[hotspot.id] != Stairs.stored(room, hotspot.id, Chapel.unlit(loc.id)) || !world.locs.exists(loc)) return
+        if (pick != 1 || !houses.stillHere(house, player) || room.built[hotspot.id] != Stairs.stored(room, hotspot.id, AchievementGallery.built(Chapel.unlit(loc.id))) || !world.locs.exists(loc)) return
         if (loc.id == House.EXIT_PORTAL && portals(player) <= 1) return
         // The stores again: something may have gone in while the question was open (exploit review R71C-2).
         if (world.costumeRoom.holdsAny(player, loc.id) || world.prizeChest.holdsAny(player, loc.id, room)) return
@@ -1473,7 +1473,7 @@ class Furniture(private val world: World, private val houses: Houses, internal v
             val built = room.built[spot.id]
             val shows = when {
                 built != null && built in Oubliette.MAGIC_CAGES -> if (circle) null else spot.copy(id = built).also { circle = true }
-                built != null -> spot.copy(id = Stairs.shown(room, spot.id, built))
+                built != null -> spot.copy(id = AchievementGallery.shown(world.playerBySaveKey(house.owner)?.house, Stairs.shown(room, spot.id, built)))
                 else -> spot
             }
             world.locs.setPermanent(spot.x, spot.z, spot.level, spot.layer, shows)
