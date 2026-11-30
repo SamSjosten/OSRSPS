@@ -46,6 +46,7 @@ class HeadlessSlayerTest {
             objTypes = ObjTypes.of(ObjType(Slayer.ENCHANTED_GEM, "Enchanted gem", iops = listOf("Activate", "Check", "Partner", "Log", "Drop"))),
             npcTypes = types, npcSpawns = listOf(NpcSpawn(cow, 3224, 3218, source = "test"), NpcSpawn(rat, 3218, 3218, source = "test")),
             npcCombat = NpcCombat.load(types, SeqNames.NONE), slayerData = data, cycleMillis = millis,
+            scenarios = osrsps.game.Scenarios(listOf(osrsps.game.Scenario.parse("here", """{ "position": { "x": 3222, "z": 3218 } }"""))),
         )
     }
 
@@ -120,6 +121,20 @@ class HeadlessSlayerTest {
                 client.killAndWait("cow", cow.id)
                 client.await("the tenth task done") { if (client.varp(STREAK_VARP) == 10) Unit else null }
                 assertEquals("No task; streak 10, 140 points.", client.commandReply("slayer") { it.startsWith("No task") })
+            }
+        }
+    }
+
+    @Test
+    fun `a task finished in a scenario pays no points, as the reset puts the task and streak back (R74B-2)`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("dave").use { client ->
+                client.await("the login rebuild") { client.position }
+                client.commandReply("slayer streak 9") { it.startsWith("Streak") }
+                client.commandReply("slayer task cows 1 vannaka") { it.startsWith("Task") }
+                client.commandReply("scenario here") { it.startsWith("Started") }
+                client.killAndWait("cow", cow.id)
+                client.seen("[slayer.task_done_points streak=10 points=0 total=0]")
             }
         }
     }

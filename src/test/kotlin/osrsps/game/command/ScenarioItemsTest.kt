@@ -41,6 +41,11 @@ class ScenarioItemsTest {
         mapOf(
             small.countVarbit to VarbitType(4000, 0, 5), small.typeVarbit to VarbitType(4000, 6, 8),
             osrsps.game.skill.Slayer.VARBIT_POINTS to VarbitType(4001, 0, 16),
+            osrsps.game.content.TaiBwoWannai.FAVOUR_VARBIT to VarbitType(4002, 0, 10),
+            osrsps.game.content.MillLaneMill.VARBIT_FLOUR to VarbitType(4003, 0, 5),
+            osrsps.game.content.MillLaneMill.VARBIT_SHOW_FLOUR to VarbitType(4003, 6, 6),
+            osrsps.game.skill.farming.ToolStore.VARBIT_COMPOST to VarbitType(4004, 0, 7),
+            osrsps.game.skill.farming.ToolStore.VARBIT_EXTRA_COMPOST to VarbitType(4004, 8, 15),
         ),
     )
     private val world = World(
@@ -155,5 +160,24 @@ class ScenarioItemsTest {
         world.commands.execute(player, "reset", replies::add)
         assertEquals(400, player.vars.getVarbit(osrsps.game.skill.Slayer.VARBIT_POINTS))
         assertEquals(1234 to 56, player.vars[logs] to player.vars[magic])
+    }
+
+    @Test
+    fun `the tool leprechaun's compost, Tai Bwo Wannai favour and the flour bin are put away for the scenario (R74B-1, R74B-3, R74B-4)`() {
+        val compost = osrsps.game.skill.farming.ToolStore.Tool.COMPOST
+        osrsps.game.skill.farming.ToolStore.setStored(player, compost, 900)
+        player.vars.setVarbit(osrsps.game.content.TaiBwoWannai.FAVOUR_VARBIT, 1000)
+        player.vars.setVarbit(osrsps.game.content.MillLaneMill.VARBIT_FLOUR, 30)
+        player.vars.setVarbit(osrsps.game.content.MillLaneMill.VARBIT_SHOW_FLOUR, 1)
+        run("scenario kit")
+        assertEquals(0, osrsps.game.skill.farming.ToolStore.stored(player, compost).first, "no compost to take out in the scenario")
+        assertEquals(0, player.vars.getVarbit(osrsps.game.content.TaiBwoWannai.FAVOUR_VARBIT), "no favour to claim sticks with")
+        assertEquals(0, player.vars.getVarbit(osrsps.game.content.MillLaneMill.VARBIT_FLOUR), "no flour in the bin")
+        assertEquals(0, player.vars.getVarbit(osrsps.game.content.MillLaneMill.VARBIT_SHOW_FLOUR), "nor shown in it")
+        run("reset")
+        assertEquals(900, osrsps.game.skill.farming.ToolStore.stored(player, compost).first)
+        assertEquals(1000, player.vars.getVarbit(osrsps.game.content.TaiBwoWannai.FAVOUR_VARBIT))
+        assertEquals(30, player.vars.getVarbit(osrsps.game.content.MillLaneMill.VARBIT_FLOUR))
+        assertEquals(1, player.vars.getVarbit(osrsps.game.content.MillLaneMill.VARBIT_SHOW_FLOUR))
     }
 }
