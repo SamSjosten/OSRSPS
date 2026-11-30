@@ -3158,16 +3158,14 @@ class HeadlessHouseTest {
                 client.await("challenge mode") { client.messages().firstOrNull { it.text == "[construction_dungeon.challenge_now_on]" } }
                 assertTrue(server.world.houses.houseAt(rx, rz)!!.challenge)
 
-                // Over the trap: it springs or is dodged; sprung, it shows itself.
+                // Over the trap, its owner: it never springs on them (exploit review R73A-1); guests' traps are below.
                 client.command("tele ${rx + 3} ${rz + 1} 0")
                 client.await("the dungeon") { client.position?.takeIf { it == Coord(rx + 3, rz + 1, House.DUNGEON) } }
                 client.walk(rx + 3, rz + 4)
-                val outcome = client.await("the trap") {
-                    client.messages().firstOrNull { it.text == "[construction_dungeon.spike_trap]" || it.text == "[construction_dungeon.trap_dodged]" }
-                }
-                if (outcome.text == "[construction_dungeon.spike_trap]") {
-                    client.await("the trap shown") { if (SPIKE_TRAP in idsAt(rx + 3, rz + 2)) Unit else null }
-                }
+                client.await("past the trap") { client.position?.takeIf { it == Coord(rx + 3, rz + 4, House.DUNGEON) } }
+                client.awaitTicks(2)
+                assertTrue(client.messages().none { it.text == "[construction_dungeon.spike_trap]" || it.text == "[construction_dungeon.trap_dodged]" }, "no trap for the owner")
+                assertTrue(server.onTick { server.world.stepStops.none { it(player) } })
 
                 // Its owner opens the door: both leaves swing open together.
                 client.command("tele ${rx + 3} ${rz + 5} 0")
@@ -3182,7 +3180,7 @@ class HeadlessHouseTest {
     }
 
     @Test
-    fun `a guest picks or forces a dungeon door, every trap's effect lands, and a run stops on a live trap`(@TempDir dir: Path) {
+    fun `a guest picks or forces a dungeon door and meets its trap, its owner neither, and every trap's effect lands`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("tyra").use { owner ->
                 owner.ready()
@@ -3254,7 +3252,52 @@ class HeadlessHouseTest {
                     }
                     guest.await("the door forced") { if (OAK_DUNGEON_DOOR !in idsAt(rx + 3, rz + 6)) Unit else null }
                     assertEquals(strength + 10, server.onTick { visitor.skills.xp(Skill.STRENGTH) })
+
+                    // The trap, for a guest: a trap tile stops a run only in challenge mode.
+                    guest.command("setlevel hitpoints 99")
+                    guest.command("tele ${rx + 3} ${rz + 2} 0")
+                    guest.await("on the trap") { guest.position?.takeIf { it == Coord(rx + 3, rz + 2, House.DUNGEON) } }
+                    assertTrue(server.onTick { server.world.stepStops.none { it(visitor) } }, "no stop out of challenge mode")
+                    server.onTick { house.challenge = true }
+                    assertTrue(server.onTick { server.world.stepStops.any { it(visitor) } }, "a run stops on a live trap")
+                    // Stepped onto, it springs or is dodged; straight back over it, nothing (the cooldown, R73A-1).
+                    guest.command("tele ${rx + 3} ${rz + 1} 0")
+                    guest.await("before the trap") { guest.position?.takeIf { it == Coord(rx + 3, rz + 1, House.DUNGEON) } }
+                    guest.walk(rx + 3, rz + 3)
+                    val outcome = guest.await("the trap") {
+                        guest.messages().firstOrNull { it.text == "[construction_dungeon.spike_trap]" || it.text == "[construction_dungeon.trap_dodged]" }
+                    }
+                    if (outcome.text == "[construction_dungeon.spike_trap]") {
+                        guest.await("the trap shown") { if (SPIKE_TRAP in idsAt(rx + 3, rz + 2)) Unit else null }
+                    }
+                    val sprung = guest.messages().count { it.text == "[construction_dungeon.spike_trap]" || it.text == "[construction_dungeon.trap_dodged]" }
+                    guest.command("tele ${rx + 3} ${rz + 3} 0")
+                    guest.await("past it") { guest.position?.takeIf { it == Coord(rx + 3, rz + 3, House.DUNGEON) } }
+                    guest.walk(rx + 3, rz + 1)
+                    guest.await("back over it") { guest.position?.takeIf { it == Coord(rx + 3, rz + 1, House.DUNGEON) } }
+                    assertEquals(sprung, guest.messages().count { it.text == "[construction_dungeon.spike_trap]" || it.text == "[construction_dungeon.trap_dodged]" }, "no second trap so soon")
+                    server.onTick { house.challenge = false }
                 }
+
+                // Its owner's Force just opens the door: no roll, no XP (exploit review R73A-2).
+                server.onTick {
+                    val leaf = (rx + 1..rx + 6).flatMap { x -> (rz + 4..rz + 7).flatMap { z -> server.world.locs.at(x, z, House.DUNGEON) } }.first { it.id == OAK_DUNGEON_DOOR + 6 }
+                    server.world.doors.toggle(leaf, 1)
+                }
+                owner.await("shut for the owner") { if (OAK_DUNGEON_DOOR in idsAt(rx + 3, rz + 6)) Unit else null }
+                owner.command("tele ${rx + 3} ${rz + 5} 0")
+                owner.await("the owner by the door") { owner.position?.takeIf { it == Coord(rx + 3, rz + 5, House.DUNGEON) } }
+                val ownerStrength = server.onTick { player.skills.xp(Skill.STRENGTH) }
+                owner.locOp(OAK_DUNGEON_DOOR, rx + 3, rz + 6, Dungeon.FORCE)
+                owner.await("opened for its owner") { if (OAK_DUNGEON_DOOR !in idsAt(rx + 3, rz + 6)) Unit else null }
+                assertEquals(ownerStrength, server.onTick { player.skills.xp(Skill.STRENGTH) })
+
+                // A climb or a stranding onto a tile taken up (the lever) lands on the nearest free one (exploit review R73A-4).
+                val (fx, fz) = server.onTick {
+                    assertTrue(!server.world.canStand(rx + 5, rz + 5, House.GROUND), "the lever takes up its tile")
+                    Stairs.standable(server.world, house, rx + 5, rz + 5, House.GROUND)
+                }
+                assertTrue(server.onTick { server.world.canStand(fx, fz, House.GROUND) } && maxOf(kotlin.math.abs(fx - rx - 5), kotlin.math.abs(fz - rz - 5)) == 1)
 
                 // Each trap's effect, sprung on the owner (the dodge roll left out).
                 owner.command("setlevel hitpoints 99")
@@ -3266,10 +3309,9 @@ class HeadlessHouseTest {
                 val from = Tile(rx + 3, rz + 1)
                 val dungeon = server.world.houseDungeon
 
-                // Out of challenge mode a trap tile doesn't stop a run; in it, it does.
-                assertTrue(server.onTick { server.world.stepStops.none { it(player) } }, "no stop out of challenge mode")
+                // Not a stop for its owner, even in challenge mode.
                 server.onTick { house.challenge = true }
-                assertTrue(server.onTick { server.world.stepStops.any { it(player) } }, "a run stops on a live trap")
+                assertTrue(server.onTick { server.world.stepStops.none { it(player) } }, "no trap stop for the owner")
 
                 val spike = server.onTick { val hp = player.hitpoints; dungeon.sprung(player, house, trapLoc, Dungeon.Trap.SPIKE, from); hp - player.hitpoints }
                 assertTrue(spike in 3..5, "a spike trap hurts 3 to 5, not $spike")
