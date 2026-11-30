@@ -77,6 +77,7 @@ import osrsps.game.skill.construction.ServantFetchLines
 import osrsps.game.skill.construction.ServantServingLines
 import osrsps.game.skill.construction.SuperiorGardenLines
 import osrsps.game.skill.construction.AchievementGalleryLines
+import osrsps.game.skill.construction.PortalNexusLines
 import osrsps.game.skill.construction.DungeonLines
 import osrsps.game.skill.construction.OublietteLines
 import osrsps.game.skill.construction.TreasureRoomLines
@@ -221,6 +222,7 @@ object DialogueLines {
         ServantServingLines,
         SuperiorGardenLines,
         AchievementGalleryLines,
+        PortalNexusLines,
         DungeonLines,
         OublietteLines,
         TreasureRoomLines,

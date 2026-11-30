@@ -118,4 +118,20 @@ class FurnitureBuildsTest {
         assertEquals(listOf(20611 to 1, 26945 to 1, 20613 to 1, 9075 to 10_000), AchievementGallery.occultMaterials(5993))
         assertTrue(AchievementGallery.ALTARS.keys.all { it in FurnitureBuilds.UPGRADABLE } && 29154 in FurnitureBuilds.UPGRADABLE && 29156 !in FurnitureBuilds.UPGRADABLE)
     }
+
+    @Test
+    fun `the portal nexus room's pieces build on their places, have examines, and its amulets show their first option`() {
+        for ((space, rows) in listOf(33346 to 5802..5804, 33347 to 5524..5526, 33351 to 5535..5537, 33352 to 5806..5807, 33353 to 5806..5807)) {
+            for (row in rows) assertTrue(FurnitureBuilds.buildsAt(space, row, RoomType.PORTAL_NEXUS), "row $row")
+        }
+        for (id in (33408..33420)) assertTrue(osrsps.game.content.Examines.loc(id) != null, "loc $id")
+        assertTrue(33408 in FurnitureBuilds.UPGRADABLE && 33409 in FurnitureBuilds.UPGRADABLE && 33410 !in FurnitureBuilds.UPGRADABLE)
+        assertTrue((33411..33420).all { it in FurnitureBuilds.BUILT_LOCS })
+        val state = HouseState(xericLeft = 3, digsiteLeft = 2)
+        assertEquals(33413, PortalNexus.shown(state, PortalNexus.XERIC))
+        assertEquals(33417, PortalNexus.shown(state, PortalNexus.DIGSITE))
+        assertEquals(PortalNexus.XERIC, PortalNexus.shown(HouseState(), PortalNexus.XERIC))
+        assertEquals(PortalNexus.XERIC, AchievementGallery.built(33413))
+        assertEquals(PortalNexus.DIGSITE, AchievementGallery.built(33418))
+    }
 }

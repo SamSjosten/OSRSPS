@@ -353,14 +353,15 @@ class AchievementGallery(private val world: World, private val houses: Houses) {
                 // two skills at level 99, counted as the house is drawn).
                 if (cape.trimmed != null && owner != null && Skill.entries.count { owner.skills.baseLevel(it) >= 99 } >= 2) cape.trimmed else cape.loc
             } ?: loc
-            else -> loc
+            // The portal nexus room's mounted amulets as configured (step CON10m).
+            else -> PortalNexus.shown(state, loc)
         }
 
-        /** The built loc behind a shown [loc]: the bare display for any lair, the bare hanger for any cape, else [loc] itself. */
+        /** The built loc behind a shown [loc]: the bare display for any lair, the bare hanger for any cape, a mounted amulet's bare loc for its configured ones, else [loc] itself. */
         fun built(loc: Int): Int = when (loc) {
             in DISPLAYS -> BLANK_DISPLAY
             in HANGERS -> CAPE_HANGER
-            else -> loc
+            else -> PortalNexus.built(loc)
         }
 
         /** Admire on a mounted cape, emblem or coins; Take on a mounted cape. */

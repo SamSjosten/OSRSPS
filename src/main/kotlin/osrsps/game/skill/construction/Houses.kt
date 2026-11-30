@@ -36,6 +36,7 @@ object ConstructionLines : Lines("construction", "Portal (Player-owned house)") 
     val REMOVE_YES = line("remove_yes", "The prompt's option removing the room (no source yet)")
     val REMOVE_NO = line("remove_no", "The prompt's option keeping the room (no source yet)")
     val ROOM_LEVEL = line("room_level", "Picking a room above the player's Construction level, {level} (no source yet)", "level")
+    val ROOM_ONE_NEXUS = line("room_one_nexus", "Picking a portal nexus room with one in the house already (the Portal nexus page: only one; no source for the words)")
     val ROOM_ONE_MENAGERIE = line("room_one_menagerie", "Picking a menagerie with one in the house already (the Menagerie page: only one at a time; no source for the words)")
     val ROOM_COINS = line("room_coins", "Picking a room without its {cost} coins in the backpack (no source yet)", "cost")
     val ROOM_FLOOR = line("room_floor", "Picking a room for a floor it can't go on: a dungeon room above ground, or a garden or other ground floor room upstairs (no source yet)")
@@ -582,6 +583,8 @@ class Houses(private val world: World) {
             return world.message(player, ConstructionLines.ROOM_ONE_MENAGERIE)
         }
         if (swap != null && supports(state, swap)) return world.message(player, ConstructionLines.REMOVE_SUPPORTING)
+        // One portal nexus room a house (the Portal nexus page, step CON10m).
+        if (type == RoomType.PORTAL_NEXUS && state.rooms.any { it.type == RoomType.PORTAL_NEXUS }) return world.message(player, ConstructionLines.ROOM_ONE_NEXUS)
         // GUESSED: not through the menagerie's own doorway, which would leave the moved room joined to nothing.
         if (swap != null && beyond(x, z, facing).let { (bx, bz) -> state.room(bx, bz, floor) } === swap) return world.message(player, ConstructionLines.ROOM_ONE_MENAGERIE)
         if (menagerieBuilt && !roomFits(player, state, swap, x, z, level)) return

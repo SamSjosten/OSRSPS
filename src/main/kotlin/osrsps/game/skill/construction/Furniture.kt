@@ -366,6 +366,15 @@ object FurnitureBuilds {
         29143 to Hotspot(RoomType.ACHIEVEMENT_GALLERY, 3),
         29144 to Hotspot(RoomType.ACHIEVEMENT_GALLERY, 4),
         29145 to Hotspot(RoomType.ACHIEVEMENT_GALLERY, 5),
+        // The portal nexus room (step CON10m): its nexus space, rug spaces, curtain spaces and two amulet spaces
+        // (poh_telenexus_1, _2_middle, _2_side, _2_corner, _3, poh_nexus_4_amulet, _5_amulet), the room's places in order.
+        33346 to Hotspot(RoomType.PORTAL_NEXUS, 0),
+        33347 to Hotspot(RoomType.PORTAL_NEXUS, 1, MIDDLE),
+        33349 to Hotspot(RoomType.PORTAL_NEXUS, 1, SIDE),
+        33350 to Hotspot(RoomType.PORTAL_NEXUS, 1, CORNER),
+        33351 to Hotspot(RoomType.PORTAL_NEXUS, 2),
+        33352 to Hotspot(RoomType.PORTAL_NEXUS, 3),
+        33353 to Hotspot(RoomType.PORTAL_NEXUS, 4),
     )
 
     // The combat ring space's tiles, by their loc names: poh_gr_1_wall_combat, _bluecorner, _cobat_corner, _everything,
@@ -1009,6 +1018,15 @@ object FurnitureBuilds {
         6006 to Build(29166, 800),
         // The quest list (poh_quest_list).
         6007 to Build(29226, 310),
+        // The portal nexus room (step CON10m; the Portal nexus page's XP). Marble, gilded and crystalline portal nexuses
+        // (poh_nexus_portal_1 to _3), each the upgrade of the one before.
+        5802 to Build(33408, 2_000),
+        5803 to Build(33409, 2_600),
+        5804 to Build(33410, 2_600),
+        // Left out: the Raging Echoes portal nexus (5805), a Leagues unlock, as the room's other Raging Echoes pieces.
+        // The mounted Xeric's talisman and digsite pendant, bare (poh_amulet_xeric, poh_amulet_digsite; [PortalNexus.shown]).
+        5806 to Build(PortalNexus.XERIC, 500),
+        5807 to Build(PortalNexus.DIGSITE, 800),
     )
 
     /**
@@ -1140,6 +1158,11 @@ object FurnitureBuilds {
         (RoomType.ACHIEVEMENT_GALLERY to 3) to listOf(6003),
         (RoomType.ACHIEVEMENT_GALLERY to 4) to 6004..6006,
         (RoomType.ACHIEVEMENT_GALLERY to 5) to listOf(6007),
+        (RoomType.PORTAL_NEXUS to 0) to 5802..5804,
+        (RoomType.PORTAL_NEXUS to 1) to 5524..5528,
+        (RoomType.PORTAL_NEXUS to 2) to 5535..5538,
+        (RoomType.PORTAL_NEXUS to 3) to 5806..5807,
+        (RoomType.PORTAL_NEXUS to 4) to 5806..5807,
     )
 
     /** The balance beam's row ([CombatRoom.offBeam]). */
@@ -1210,12 +1233,13 @@ object FurnitureBuilds {
      * Built locs with Upgrade as their op 4: `poh_tools1` to `4`, the steel framed bench and the bench with a vice,
      * crafting tables 1 to 3, the combat dummy and undead combat dummy, the costume room's armour cases, cape racks,
      * fancy dress boxes, magic wardrobes and treasure chests short of the top one (step CON7d; the toy boxes have none),
-     * and the achievement gallery's three altars and its basic and fancy jewellery boxes (CON10j).
+     * the achievement gallery's three altars and its basic and fancy jewellery boxes (CON10j), and the marble and gilded
+     * portal nexuses (CON10m).
      * Each opens the creation menu with what builds over it.
      */
     val UPGRADABLE: Set<Int> = setOf(6786, 6787, 6788, 6789, 6793, 6794, 6796, 6797, 6798, 29336, 29337) + (29237..29240) + setOf(26297, 26298, 26299, 26830, 26831) +
         setOf(18778, 18780, 18766, 18767, 18768, 18769, 18770, 18772, 18774, 18784, 18786, 18788, 18790, 18792, 18794, 18804, 18806) +
-        AchievementGallery.ALTARS.keys + setOf(29154, 29155)
+        AchievementGallery.ALTARS.keys + setOf(29154, 29155) + PortalNexus.UPGRADABLE
 
     /**
      * The oak, teak and gilded wall decorations and the throne room's round, square and kite shields: each shows the
@@ -1235,7 +1259,7 @@ object FurnitureBuilds {
     }
 
     /** Every built loc type, each with Remove as its op 5. */
-    val BUILT_LOCS: Set<Int> get() = BUILDS.values.flatMapTo(HashSet()) { it.variants.values + it.loc } + PortalDestinations.DIRECTED + Chapel.THEMED_LOCS + Chapel.LIT + AchievementGallery.SHOWN_LOCS - NONE
+    val BUILT_LOCS: Set<Int> get() = BUILDS.values.flatMapTo(HashSet()) { it.variants.values + it.loc } + PortalDestinations.DIRECTED + Chapel.THEMED_LOCS + Chapel.LIT + AchievementGallery.SHOWN_LOCS + PortalNexus.SHOWN_LOCS - NONE
 
     /** Hotspots and what is built on them: the house's locs that need handlers in its instance. */
     val INSTANCE_LOCS: Set<Int> get() = HOTSPOTS.keys + BUILT_LOCS
@@ -1354,6 +1378,8 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         // Only a piece the save check knows for this place (R52B-1): what is built must always load again. Checked across
         // the place, as a tool store leaves bare the spaces past its own (Codex review on #968).
         if (!FurnitureBuilds.buildsAt(hotspot.id, piece.row, room.type)) return world.message(player, GameLines.NOTHING_INTERESTING)
+        // One of each mounted amulet a house (the Portal nexus page, step CON10m).
+        if (PortalNexus.mountedElsewhere(state, build.loc, room, hotspot.id)) return world.message(player, PortalNexusLines.AMULET_ONE)
         // Step CON5: a staircase asks which way it goes; upstairs it must be the one of the hall below.
         val staircase = piece.row in FurnitureBuilds.STAIRCASES
         // Step CON10e: a ground floor hall's staircase may go down.
@@ -1372,6 +1398,7 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         // Checked again after the wait: the materials may have gone, or the room or hotspot with them, or the hall below.
         if (!placeStands(house, room, hotspot, shown, current, player)) return
         if (staircase && !Stairs.fits(state, room, piece.row, down)) return
+        if (PortalNexus.mountedElsewhere(state, build.loc, room, hotspot.id)) return
         if (nailsFor(player, piece) != nails) return world.message(player, ConstructionLines.FURNITURE_MATERIALS)
         for ((obj, count) in piece.materials) if (obj != ANY_NAILS) takeAny(player, obj, count)
         for ((kind, count) in nails) Ned.take(player.inventory, kind, count)
@@ -1442,7 +1469,10 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         player.anim(BUILD_ANIM)
         // Anyone on the balance beam comes off it first (Codex review on #1018).
         if (loc.id in CombatRoom.BEAMS) world.combatRoom.offBeam(house, room)
+        val removed = room.built[hotspot.id]
         for (id in FurnitureBuilds.siblings(hotspot.id, room.type)) room.built.remove(id)
+        // A mounted amulet comes back (step CON10m).
+        player.house?.let { world.portalNexus.removed(player, it, removed) }
         // A staircase down goes with its way (step CON10e).
         if (stairs) Stairs.setDown(room, false)
         redraw(house, room, hotspot.id)

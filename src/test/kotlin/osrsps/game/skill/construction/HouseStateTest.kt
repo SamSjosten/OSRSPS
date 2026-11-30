@@ -168,4 +168,20 @@ class HouseStateTest {
         val dropped = HouseSaves.fromJson(HouseSaves.toJson(house))
         assertEquals<Map<Int, Int>?>(mapOf(15406 to 13616), dropped.room(3, 3)?.built)
     }
+
+    @Test
+    fun `the mounted amulets' first options and Xeric's Honour read back, and a first option out of range is dropped (CON10m)`() {
+        val house = HouseState.starter()
+        house.xericLeft = 5
+        house.digsiteLeft = 3
+        house.xericHonour = true
+        val read = HouseSaves.fromJson(HouseSaves.toJson(house))
+        assertEquals(5, read.xericLeft)
+        assertEquals(3, read.digsiteLeft)
+        assertTrue(read.xericHonour)
+        assertEquals(HouseSaves.toJson(house), HouseSaves.toJson(house.copy()))
+        val bad = read(HouseSaves.toJson(HouseState.starter()).toString().replaceFirst("{", "{\"xericLeft\":6,\"digsiteLeft\":-1,"))
+        assertEquals(0, bad.xericLeft)
+        assertEquals(0, bad.digsiteLeft)
+    }
 }
