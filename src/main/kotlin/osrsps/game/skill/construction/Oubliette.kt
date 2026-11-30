@@ -74,8 +74,9 @@ object OublietteLines : Lines("construction_oubliette", "Player-owned house oubl
  *
  * GUESSED: the tentacle hits every [TENTACLE_TICKS] and the flames every [FLAME_TICKS]; anyone in the pit is hit, the
  * owner too; picking and forcing roll on the dungeon doors' charts, oak and oak-and-steel cages as an oak door, steel
- * and spiked as a steel-plated one, bone as a marble one, taking [Dungeon.PICK_TICKS]; Go-down and Climb land on the
- * same tile one floor away (the trapdoor space and ladder space share their place in their rooms); the teleport trap's
+ * and spiked as a steel-plated one, bone as a marble one, taking [Dungeon.PICK_TICKS]; Go-down and Climb land by the
+ * other end's ladder or trapdoor space, on the nearest tile that can be stood on (no source says where; the two spaces
+ * share their place in their rooms, so in rooms turned alike that is the same tile one floor away); the teleport trap's
  * landing is the pit's first middle tile, and among oubliettes with equally priced pits the one built last; building a
  * trapdoor or ladder builds the other end only where both rooms already stand (one built later starts bare); an open
  * cage door or trapdoor shuts as the house is built again.
@@ -182,7 +183,7 @@ class Oubliette(private val world: World, private val houses: Houses) {
     }
 
     /**
-     * Where Go-down or Climb lands on [level]: the other end's [space] in cell [cellX], [cellZ] (else [from]'s tile), or
+     * GUESSED (no Wiki page or recording says): where Go-down or Climb lands on [level]: the other end's [space] in cell [cellX], [cellZ] (else [from]'s tile), or
      * the nearest tile to it that can be stood on. The two rooms may be turned differently, so the same tile can be a wall
      * or the pit (exploit review R74A-1).
      */
