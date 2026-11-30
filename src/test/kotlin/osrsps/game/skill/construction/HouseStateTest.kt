@@ -184,4 +184,24 @@ class HouseStateTest {
         assertEquals(0, bad.xericLeft)
         assertEquals(0, bad.digsiteLeft)
     }
+
+    @Test
+    fun `emptyStores empties every store and keeps the rest, and knows every field (R75A-1)`() {
+        val state = HouseState(prizeCoins = 5, prizeRoom = Houses.Cell(1, 2, 1), servantUses = 3, moneyBag = 7, treasure = 9, lairShown = 12007, xericLeft = 2, digsiteLeft = 1, xericHonour = true)
+        state.servantHeld += osrsps.game.InvObj(379, 2)
+        state.lairJars += 12007
+        state.capeHanger += 6570
+        state.emptyStores()
+        assertEquals(listOf(0, 0, 0, 0), listOf(state.prizeCoins, state.moneyBag, state.treasure, state.lairShown))
+        assertEquals(null, state.prizeRoom)
+        assertTrue(state.servantHeld.isEmpty() && state.lairJars.isEmpty() && state.capeHanger.isEmpty())
+        assertEquals(listOf(3, 2, 1), listOf(state.servantUses, state.xericLeft, state.digsiteLeft))
+        assertTrue(state.xericHonour)
+        // Every field is a store (emptied above) or kept on purpose: a new field fails here until it is put in one
+        // list, and a new store in emptyStores() too.
+        val stores = setOf("prizeCoins", "prizeRoom", "moneyBag", "servantHeld", "treasure", "lairJars", "lairShown", "capeHanger")
+        val kept = setOf("location", "rooms", "servant", "servantUses", "xericLeft", "digsiteLeft", "xericHonour")
+        val fields = HouseState::class.java.declaredFields.filterNot { java.lang.reflect.Modifier.isStatic(it.modifiers) }.map { it.name }.toSet()
+        assertEquals(stores + kept, fields, "a HouseState field is neither a store nor kept")
+    }
 }

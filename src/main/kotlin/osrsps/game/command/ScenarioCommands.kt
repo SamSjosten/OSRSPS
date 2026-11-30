@@ -183,15 +183,9 @@ private fun start(world: World, player: Player, scenario: Scenario) {
     // The bin's look goes with it, as MillLaneMill.setFlour keeps them together (Codex review on #1128).
     player.vars.setVarbitIfKnown(osrsps.game.content.MillLaneMill.VARBIT_SHOW_FLOUR, 0)
     // The house's stores too, and the costume room's: the snapshot holds them (a copy of the house), and a money bag,
-    // prize chest or treasure chest emptied during the scenario would come back full (exploit review R73B-2). The
-    // rooms stay, so the scenario can still go home.
-    player.house?.let { house ->
-        house.moneyBag = 0
-        house.prizeCoins = 0
-        house.prizeRoom = null
-        house.servantHeld.clear()
-        house.treasure = 0
-    }
+    // prize chest, treasure chest, boss lair display or cape hanger emptied during the scenario would come back full
+    // (exploit reviews R73B-2 and R75A-1). The rooms stay, so the scenario can still go home.
+    player.house?.emptyStores()
     player.costumes.clear()
     // Only the target goes: Bounty Hunter's timers, skips and repeat-victim window run on through the scenario and its
     // ::reset, so the Leagues Tutor's Put me back can't wipe them as a relog no longer does (exploit review R72C-1).
