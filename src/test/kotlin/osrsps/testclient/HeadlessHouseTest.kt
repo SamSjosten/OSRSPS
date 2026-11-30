@@ -3025,8 +3025,9 @@ class HeadlessHouseTest {
                 client.ready()
                 client.buyHouse()
                 val player = server.world.playerNamed("ines")!!
+                // East of the parlour, so its east doorway can try to remove it.
                 val gx = House.STARTER_X + 1
-                val gz = House.STARTER_Z
+                val gz = House.STARTER_Z + 1
                 server.onTick {
                     player.house!!.rooms += HouseRoom(RoomType.PORTAL_NEXUS, gx, gz)
                     for ((obj, count) in listOf(HAMMER to 1, SAW to 1, MARBLE_BLOCK to 8, GOLD_LEAF to 4, MAHOGANY_PLANK to 2, LIZARDMAN_FANG to 10_000, XERIC_INERT to 2, CURATORS_MEDALLION to 1)) {
@@ -3094,9 +3095,115 @@ class HeadlessHouseTest {
                 client.await("the space back") { if (client.shown(AMULET_SPACE_B, rx + 6, rz + 1)) Unit else null }
                 client.await("the pendant back") { if (client.count(PortalNexus.DIGSITE_PENDANT_1) == 1) Unit else null }
 
-                // The talisman's first option: to Xeric's Glade.
+                // Remove-room keeps the room while the talisman is mounted, so it can't go with it (exploit review R76A-3).
+                client.locOp(House.DOOR_HOTSPOT_LEFT, instance.baseX + (House.STARTER_X shl 3) + 7, rz + 3, House.BUILD)
+                client.await("the room kept") { client.messages().firstOrNull { it.text == "[construction_portal_nexus.room_amulet]" } }
+                assertEquals(RoomType.PORTAL_NEXUS, server.onTick { player.house!!.room(gx, gz)?.type })
+
+                // The talisman's first option: to Xeric's Glade, on a free tile within one of the Wiki's (R76A-2).
                 client.locOp(33412, rx + 1, rz + 1, PortalNexus.FIRST)
-                client.await("Xeric's Glade") { Unit.takeIf { player.x == 1752 && player.z == 3566 } }
+                client.await("Xeric's Glade") { Unit.takeIf { kotlin.math.abs(player.x - 1752) <= 1 && kotlin.math.abs(player.z - 3566) <= 1 && player.level == 0 } }
+            }
+        }
+    }
+
+    @Test
+    fun `a portal nexus takes teleports for their unboosted level and 1,000 times the runes, teleports anyone, and forgets them when removed`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("nell").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("nell")!!
+                val gx = House.STARTER_X + 1
+                val gz = House.STARTER_Z
+                server.onTick { player.house!!.rooms += HouseRoom(RoomType.PORTAL_NEXUS, gx, gz, built = hashMapOf(NEXUS_SPACE to 33408)) }
+                client.commandReply("setlevel magic 31") { true }
+                val at = client.goIn(House.HOME)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val nx = instance.baseX + (gx shl 3) + 3
+                val nz = instance.baseZ + (gz shl 3) + 3
+                client.await("the marble nexus") { if (client.shown(33408, nx, nz)) Unit else null }
+                fun configure(option: Int) {
+                    client.locOp(33408, nx, nz, PortalNexus.NEXUS_CONFIGURE)
+                    client.menu("construction_portal_nexus.config_add", "construction_portal_nexus.config_remove", "construction_portal_nexus.config_left")
+                    client.chooseOption(option)
+                }
+                fun add(place: String) {
+                    configure(1)
+                    var picked = false
+                    repeat(3) {
+                        if (picked) return@repeat
+                        val shown = client.awaitDialogue("a page of places") { it is DialogueView.Menu } as DialogueView.Menu
+                        val i = shown.options.indexOf(place)
+                        if (i >= 0) { picked = true; client.chooseOption(i + 1) } else client.chooseOption(shown.options.size)
+                    }
+                    assertTrue(picked, "$place is offered")
+                }
+
+                // Nothing added yet.
+                client.locOp(33408, nx, nz, PortalNexus.NEXUS_TELEPORT)
+                client.await("empty") { client.messages().firstOrNull { it.text == "[construction_portal_nexus.nexus_empty]" } }
+
+                // Falador needs 37 Magic, unboosted; Lumbridge needs 1,000 times its runes.
+                add("Falador Teleport")
+                client.await("the level") { client.messages().firstOrNull { it.text == "[construction_portal_nexus.nexus_level level=37]" } }
+                add("Lumbridge Teleport")
+                client.await("the runes") { client.messages().firstOrNull { it.text == "[construction_portal_nexus.nexus_runes]" } }
+                server.onTick {
+                    player.inventory.add(server.world.objTypes[TeleportObjs.LAW]!!, 2_000)
+                    player.inventory.add(server.world.objTypes[TeleportObjs.AIR]!!, 6_000)
+                    player.inventory.add(server.world.objTypes[TeleportObjs.EARTH]!!, 1_000)
+                    player.inventory.add(server.world.objTypes[TeleportObjs.FIRE]!!, 1_000)
+                }
+                client.await("the runes") { Unit.takeIf { client.count(TeleportObjs.FIRE) == 1_000 } }
+                val xp = server.onTick { player.skills.xp(Skill.MAGIC) }
+                add("Lumbridge Teleport")
+                client.await("added") { client.messages().firstOrNull { it.text == "[construction_portal_nexus.nexus_added place=Lumbridge Teleport]" } }
+                add("Varrock Teleport")
+                client.await("Varrock added") { client.messages().firstOrNull { it.text == "[construction_portal_nexus.nexus_added place=Varrock Teleport]" } }
+                client.await("the runes used") { if (client.count(TeleportObjs.LAW) + client.count(TeleportObjs.AIR) + client.count(TeleportObjs.EARTH) + client.count(TeleportObjs.FIRE) == 0) Unit else null }
+                assertEquals(xp, server.onTick { player.skills.xp(Skill.MAGIC) }, "no XP for adding a teleport")
+                assertEquals(listOf(TeleportObjs.LUMBRIDGE, TeleportObjs.VARROCK), server.onTick { player.house!!.nexusTeleports.toList() })
+
+                // The Teleport option picked as Varrock; Lumbridge taken out after the question, Varrock kept.
+                configure(3)
+                client.awaitDialogue("the places") { it is DialogueView.Menu && (it as DialogueView.Menu).options == listOf("Lumbridge Teleport", "Varrock Teleport") }
+                client.chooseOption(2)
+                client.await("left set") { client.messages().firstOrNull { it.text == "[construction_portal_nexus.left_set place=Varrock Teleport]" } }
+                configure(2)
+                client.awaitDialogue("the places") { it is DialogueView.Menu && (it as DialogueView.Menu).options.size == 2 }
+                client.chooseOption(1)
+                client.menu("construction_portal_nexus.remove_yes", "construction_portal_nexus.remove_no")
+                client.chooseOption(1)
+                client.await("removed") { client.messages().firstOrNull { it.text == "[construction_portal_nexus.nexus_removed place=Lumbridge Teleport]" } }
+                assertEquals(listOf(TeleportObjs.VARROCK) to TeleportObjs.VARROCK, server.onTick { player.house!!.nexusTeleports.toList() to player.house!!.nexusLeft })
+
+                // A guest can't configure it, but its Teleport Menu takes them.
+                server.onTick { player.house!!.nexusTeleports.add(0, TeleportObjs.LUMBRIDGE) }
+                server.login("otto").use { guest ->
+                    guest.ready()
+                    val visitor = server.world.playerNamed("otto")!!
+                    server.onTick { server.world.teleport(visitor, nx - 1, nz, House.GROUND) }
+                    guest.await("in the house") { guest.position?.takeIf { it == Coord(nx - 1, nz, House.GROUND) } }
+                    guest.locOp(33408, nx, nz, PortalNexus.NEXUS_CONFIGURE)
+                    guest.await("not theirs") { guest.messages().firstOrNull { it.text == "[construction_portal_nexus.nexus_owner_only]" } }
+                    guest.locOp(33408, nx, nz, PortalNexus.NEXUS_MENU)
+                    guest.awaitDialogue("the places") { it is DialogueView.Menu && (it as DialogueView.Menu).options == listOf("Lumbridge Teleport", "Varrock Teleport") }
+                    guest.chooseOption(1)
+                    guest.await("Lumbridge") { Unit.takeIf { visitor.x in 3219..3223 && visitor.z in 3216..3220 } }
+                }
+
+                // Removed in building mode, the nexus forgets its teleports.
+                val build = client.goIn(House.BUILD_MODE)
+                val again = assertNotNull(server.world.instances.at(build.x, build.z))
+                val bx = again.baseX + (gx shl 3) + 3
+                val bz = again.baseZ + (gz shl 3) + 3
+                client.await("the nexus in building mode") { if (client.shown(33408, bx, bz)) Unit else null }
+                client.locOp(33408, bx, bz, Furniture.REMOVE)
+                client.menu("construction.remove_furniture_yes", "construction.remove_furniture_no")
+                client.chooseOption(1)
+                client.await("the space back") { if (client.shown(NEXUS_SPACE, bx, bz)) Unit else null }
+                assertEquals(emptyList<Int>() to 0, server.onTick { player.house!!.nexusTeleports.toList() to player.house!!.nexusLeft })
             }
         }
     }

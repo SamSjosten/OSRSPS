@@ -1,0 +1,245 @@
+{
+  "name": "Construction step CON10n: a portal nexus room's marble nexus takes Lumbridge Teleport for 1,000 times its runes, and its Teleport goes there (::keys on)",
+  "account": "test",
+  "steps": [
+    {
+      "step": "waitForLogin"
+    },
+    {
+      "step": "command",
+      "text": "::keys on",
+      "expectMessage": "Dialogue shows keys"
+    },
+    {
+      "step": "command",
+      "text": "::scenario construction",
+      "expectMessage": "Started scenario construction.",
+      "comment": "beside the estate agent with 1,000 coins and no house; ::reset at the end takes the house away again"
+    },
+    {
+      "step": "npcOption",
+      "npc": "Estate agent",
+      "option": "Talk-to"
+    },
+    {
+      "step": "assertDialogue",
+      "contains": "[estate_agent.greeting]"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "chooseOption",
+      "text": "[estate_agent.how_get]"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "chooseOption",
+      "text": "[estate_agent.yes_please]"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "assertDialogue",
+      "contains": "[estate_agent.sold_book]"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "assertInventory",
+      "item": "Construction guide",
+      "count": 1
+    },
+    {
+      "step": "command",
+      "text": "::setlevel construction 72",
+      "expectMessage": "72",
+      "comment": "the nexus room and the marble nexus need 72"
+    },
+    {
+      "step": "command",
+      "text": "::item 995 200000",
+      "expectMessage": "200,000",
+      "comment": "the portal nexus room's price"
+    },
+    {
+      "step": "command",
+      "text": "::tele 2953 3224 0",
+      "expectMessage": "Teleported to 2953, 3224, 0"
+    },
+    {
+      "step": "waitTicks",
+      "ticks": 3
+    },
+    {
+      "step": "locOption",
+      "locId": 15478,
+      "option": "Build mode"
+    },
+    {
+      "step": "waitTicks",
+      "ticks": 4,
+      "comment": "the house is a new instance: the region redraws"
+    },
+    {
+      "step": "locOption",
+      "locId": 15313,
+      "option": "Build",
+      "comment": "the garden's south doorway, onto the yard"
+    },
+    {
+      "step": "assertInterface",
+      "interfaceId": 212,
+      "timeoutMs": 10000,
+      "comment": "poh_add_room"
+    },
+    {
+      "step": "clickWidget",
+      "interfaceId": 212,
+      "component": 28,
+      "comment": "the portal nexus room's button"
+    },
+    {
+      "step": "chooseOption",
+      "text": "[construction.build_room]",
+      "comment": "its north doorway meets the garden's: no turning needed"
+    },
+    {
+      "step": "assertNoDialogue"
+    },
+    {
+      "step": "assertInventory",
+      "item": "Coins",
+      "count": 0,
+      "timeoutMs": 5000
+    },
+    {
+      "step": "command",
+      "text": "::item 8786 4",
+      "expectMessage": "Marble block",
+      "comment": "the marble nexus"
+    },
+    {
+      "step": "command",
+      "text": "::item 2347 1",
+      "expectMessage": "Hammer"
+    },
+    {
+      "step": "command",
+      "text": "::item 8794 1",
+      "expectMessage": "Saw"
+    },
+    {
+      "step": "locOption",
+      "locId": 33346,
+      "option": "Build",
+      "comment": "poh_telenexus_1, the nexus space"
+    },
+    {
+      "step": "assertInterface",
+      "interfaceId": 458,
+      "timeoutMs": 10000,
+      "comment": "poh_furniture_creation"
+    },
+    {
+      "step": "clickWidget",
+      "interfaceId": 458,
+      "component": 4,
+      "comment": "slot 1: the marble nexus"
+    },
+    {
+      "step": "assertStat",
+      "skill": "Construction",
+      "xp": 901257,
+      "timeoutMs": 5000,
+      "comment": "level 72's 899,257 XP and the marble nexus's 2,000"
+    },
+    {
+      "step": "command",
+      "text": "::setlevel magic 31",
+      "expectMessage": "31",
+      "comment": "Lumbridge Teleport's level, unboosted"
+    },
+    {
+      "step": "command",
+      "text": "::item 563 1000",
+      "expectMessage": "Law rune",
+      "comment": "1,000 times Lumbridge Teleport's runes"
+    },
+    {
+      "step": "command",
+      "text": "::item 556 3000",
+      "expectMessage": "Air rune"
+    },
+    {
+      "step": "command",
+      "text": "::item 557 1000",
+      "expectMessage": "Earth rune"
+    },
+    {
+      "step": "locOption",
+      "locId": 33408,
+      "option": "Configuration",
+      "comment": "poh_nexus_portal_1"
+    },
+    {
+      "step": "chooseOption",
+      "text": "[construction_portal_nexus.config_add]"
+    },
+    {
+      "step": "chooseOption",
+      "text": "Lumbridge Teleport",
+      "comment": "the second place by level, after Varrock"
+    },
+    {
+      "step": "assertMessage",
+      "contains": "construction_portal_nexus.nexus_added",
+      "timeoutMs": 5000
+    },
+    {
+      "step": "assertInventory",
+      "item": "Law rune",
+      "count": 0,
+      "timeoutMs": 5000
+    },
+    {
+      "step": "assertInventory",
+      "item": "Air rune",
+      "count": 0
+    },
+    {
+      "step": "locOption",
+      "locId": 33408,
+      "option": "Teleport",
+      "comment": "the first slot's place, none picked"
+    },
+    {
+      "step": "waitTicks",
+      "ticks": 8
+    },
+    {
+      "step": "command",
+      "text": "::pos",
+      "expectMessage": "region 12850",
+      "comment": "Lumbridge's map square"
+    },
+    {
+      "step": "command",
+      "text": "::reset",
+      "expectMessage": "Back to how you were"
+    }
+  ]
+}

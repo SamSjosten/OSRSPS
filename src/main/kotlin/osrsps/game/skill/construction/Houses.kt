@@ -696,6 +696,8 @@ class Houses(private val world: World) {
         if (world.prizeChest.holdsRoom(player, room)) return world.message(player, PrizeChestLines.NOT_EMPTY)
         // GUESSED: a treasure room keeping the treasure, or the last with a chest while there is some, stays (CON10i).
         if (world.treasureRoom.holdsRoom(state, room)) return world.message(player, TreasureRoomLines.NOT_EMPTY)
+        // A portal nexus room with an amulet mounted stays: taken down, it comes back (exploit review R76A-3).
+        if (world.portalNexus.holdsAmulet(room)) return world.message(player, PortalNexusLines.ROOM_AMULET)
         // GUESSED: a hall whose staircase leads down stays while the dungeon's stairs room does, as a room upstairs holds
         // up the one below (step CON10e), so nobody is left in the dungeon with no way up.
         if (room.floor == House.GROUND && Stairs.down(room) && Stairs.connected(state, room)) return world.message(player, ConstructionLines.STAIRS_CONNECTED)
@@ -709,8 +711,11 @@ class Houses(private val world: World) {
         // The stores again: coins may have gone in while the question was open (exploit review R71C-2).
         if (world.prizeChest.holdsRoom(player, room) || world.treasureRoom.holdsRoom(state, room)) return
         if (room.built.values.any { world.costumeRoom.holdsAny(player, it) }) return
+        if (world.portalNexus.holdsAmulet(room)) return
         if (room.floor == House.GROUND && Stairs.down(room) && Stairs.connected(state, room)) return
         state.rooms.remove(room)
+        // A portal nexus room's teleports and amulets go with it (step CON10n).
+        world.portalNexus.roomRemoved(state, room)
         val cell = Cell(room.x, room.z, room.floor)
         lay(house, state, if (room.floor == House.GROUND) RoomType.YARD else null, cell, 0)
         if (room.floor != House.GROUND) Stairs.strand(world, house, state, cell)
