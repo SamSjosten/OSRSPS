@@ -2933,8 +2933,12 @@ class HeadlessHouseTest {
                     val visitor = server.world.playerNamed("dex")!!
                     server.onTick { server.world.teleport(visitor, hx, hz - 1, House.GROUND) }
                     guest.await("in the house") { guest.position?.takeIf { it == Coord(hx, hz - 1, House.GROUND) } }
+                    val from = guest.actorEvents().size
                     guest.locOp(MOUNTED_FIRE_CAPE, hx, hz, AchievementGallery.ADMIRE)
-                    guest.awaitTicks(3)
+                    // The praying animation plays (Codex review on #1131).
+                    guest.await("the praying animation") {
+                        guest.actorEvents(from).firstOrNull { !it.npc && it.index == guest.index && it.kind == ActorEventKind.ANIMATION && it.id == AchievementGallery.PRAY_ANIM }
+                    }
                     assertTrue(guest.messages().none { it.text == "[game.nothing_interesting]" }, "Admire works for a guest")
                     guest.locOp(MOUNTED_FIRE_CAPE, hx, hz, AchievementGallery.TAKE)
                     guest.await("not theirs") { guest.messages().firstOrNull { it.text == "[construction_achievement_gallery.cape_owner_only]" } }

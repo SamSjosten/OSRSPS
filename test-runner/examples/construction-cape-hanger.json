@@ -204,8 +204,10 @@
       "comment": "poh_mounted_fire_cape"
     },
     {
-      "step": "waitTicks",
-      "ticks": 3
+      "step": "assertAnimation",
+      "id": 645,
+      "timeoutMs": 5000,
+      "comment": "the praying animation (Codex review on #1131)"
     },
     {
       "step": "locOption",
