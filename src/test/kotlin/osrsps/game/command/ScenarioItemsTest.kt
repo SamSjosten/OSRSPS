@@ -30,6 +30,7 @@ class ScenarioItemsTest {
         ObjType(379, "Lobster", internalName = "lobster"),
         ObjType(995, "Coins", stackable = true, internalName = "coins"),
         ObjType(1351, "Bronze axe", internalName = "bronze_axe"),
+        ObjType(13392, "Xeric's talisman (inert)", internalName = "xerics_talisman_inert"),
     )
     private val kit = Scenario.parse(
         "kit",
@@ -110,6 +111,20 @@ class ScenarioItemsTest {
         assertTrue(after.servantHeld.isEmpty())
         assertEquals(20L, player.bank.count(379))
         assertEquals(mapOf(1351 to 1), player.costumes.toMap())
+    }
+
+    @Test
+    fun `a mounted amulet taken down in a scenario gives nothing back, and does outside one (R76A-1)`() {
+        val nexus = osrsps.game.skill.construction.PortalNexus
+        player.house = osrsps.game.skill.construction.HouseState(xericLeft = 2)
+        run("scenario kit")
+        world.portalNexus.removed(player, player.house!!, nexus.XERIC)
+        assertEquals(0L, player.inventory.count(nexus.XERIC_TALISMAN_INERT), "nothing back in the scenario")
+        assertTrue(world.zones.objsAt(player.x, player.z, player.level).none { it.id == nexus.XERIC_TALISMAN_INERT }, "nor on the floor")
+        run("reset")
+        assertEquals(2, player.house!!.xericLeft, "the amulet's setting back with the house")
+        world.portalNexus.removed(player, player.house!!, nexus.XERIC)
+        assertEquals(1L, player.inventory.count(nexus.XERIC_TALISMAN_INERT), "the talisman back outside a scenario")
     }
 
     @Test

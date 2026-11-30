@@ -3025,8 +3025,9 @@ class HeadlessHouseTest {
                 client.ready()
                 client.buyHouse()
                 val player = server.world.playerNamed("ines")!!
+                // East of the parlour, so its east doorway can try to remove it.
                 val gx = House.STARTER_X + 1
-                val gz = House.STARTER_Z
+                val gz = House.STARTER_Z + 1
                 server.onTick {
                     player.house!!.rooms += HouseRoom(RoomType.PORTAL_NEXUS, gx, gz)
                     for ((obj, count) in listOf(HAMMER to 1, SAW to 1, MARBLE_BLOCK to 8, GOLD_LEAF to 4, MAHOGANY_PLANK to 2, LIZARDMAN_FANG to 10_000, XERIC_INERT to 2, CURATORS_MEDALLION to 1)) {
@@ -3094,9 +3095,14 @@ class HeadlessHouseTest {
                 client.await("the space back") { if (client.shown(AMULET_SPACE_B, rx + 6, rz + 1)) Unit else null }
                 client.await("the pendant back") { if (client.count(PortalNexus.DIGSITE_PENDANT_1) == 1) Unit else null }
 
-                // The talisman's first option: to Xeric's Glade.
+                // Remove-room keeps the room while the talisman is mounted, so it can't go with it (exploit review R76A-3).
+                client.locOp(House.DOOR_HOTSPOT_LEFT, instance.baseX + (House.STARTER_X shl 3) + 7, rz + 3, House.BUILD)
+                client.await("the room kept") { client.messages().firstOrNull { it.text == "[construction_portal_nexus.room_amulet]" } }
+                assertEquals(RoomType.PORTAL_NEXUS, server.onTick { player.house!!.room(gx, gz)?.type })
+
+                // The talisman's first option: to Xeric's Glade, on a free tile within one of the Wiki's (R76A-2).
                 client.locOp(33412, rx + 1, rz + 1, PortalNexus.FIRST)
-                client.await("Xeric's Glade") { Unit.takeIf { player.x == 1752 && player.z == 3566 } }
+                client.await("Xeric's Glade") { Unit.takeIf { kotlin.math.abs(player.x - 1752) <= 1 && kotlin.math.abs(player.z - 3566) <= 1 && player.level == 0 } }
             }
         }
     }

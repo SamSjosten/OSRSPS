@@ -22,6 +22,7 @@ object PortalNexusLines : Lines("construction_portal_nexus", "Portal nexus") {
     val CONFIGURE_TITLE = line("configure_title", "the title of a mounted amulet's Configuration menu, the place its first option goes to; words guessed (live has its own interface)")
     val CONFIGURE_NONE = line("configure_none", "Configuration's option for no place on the first option (no source)")
     val CONFIGURED = line("configured", "Configuration on a mounted amulet: its first option now goes to the place picked (no source)", "place")
+    val ROOM_AMULET = line("room_amulet", "Remove on a portal nexus room with an amulet still mounted in it (ours: remove the amulet first; no source)")
     val HONOUR_LOCKED = line("honour_locked", "Xeric's Honour picked on a mounted talisman before an ancient tablet was used on the player's own (the Mounted xeric's talisman page; no source for the words)")
     val HONOUR_UNLOCKED = line("honour_unlocked", "an ancient tablet used on the owner's mounted talisman: Xeric's Honour is open (no source)")
     val NEXUS_OWNER_ONLY = line("nexus_owner_only", "Configuration on a portal nexus by anyone but the house's owner (no source)")
@@ -62,7 +63,8 @@ object PortalNexusLines : Lines("construction_portal_nexus", "Portal nexus") {
  *   page), kept in their house save ([HouseState.xericHonour]).
  * - Removed, the talisman comes back inert and the pendant with one charge (the pages: the fangs and medallion don't).
  *
- * The places' tiles are the Wiki's ([XERIC_PLACES]; the pendant's are the digsite pendant's own). GUESSED: the owner alone
+ * The places' tiles are the Wiki's ([XERIC_PLACES], landing on a free tile within one of each, so a blocked one can't
+ * leave a player stuck: exploit review R76A-2; the pendant's are the digsite pendant's own). GUESSED: the owner alone
  * configures; the chat menus (live has its own interface); the teleport is the jewellery's own (its animation, no
  * message), and works to Wilderness level 30 as the talisman does; the returned talisman is the inert one; a removed
  * amulet forgets its first option; the messages (no source).
@@ -107,7 +109,7 @@ class PortalNexus(private val world: World, private val houses: Houses) {
     /** The talisman's places, each named as its configured loc's first option. */
     private val xerics: TeleportJewellery by lazy {
         val destinations = XERIC_PLACES.mapIndexed { i, (x, z) ->
-            JewelleryDestination(placeName(XERIC_SHOWN[i + 1]), Landing(0, listOf(intArrayOf(x, z, x, z))))
+            JewelleryDestination(placeName(XERIC_SHOWN[i + 1]), Landing(0, listOf(intArrayOf(x - 1, z - 1, x + 1, z + 1))))
         }
         TeleportJewellery(MOUNTED_XERIC_KEY, "amulet", XERIC_WILDERNESS, emptyList(), -1, true, destinations)
     }
@@ -318,8 +320,14 @@ class PortalNexus(private val world: World, private val houses: Houses) {
             DIGSITE -> DIGSITE_PENDANT_1.also { state.digsiteLeft = 0 }
             else -> return
         }
+        // Nothing back in a scenario: its reset puts the house back with the amulet mounted, so one given here would be a
+        // second copy (exploit review R76A-1).
+        if (player.scenario != null) return
         world.objTypes[back]?.let { world.groundObjs.give(player, it, 1) }
     }
+
+    /** Whether [room] has an amulet mounted: such a room stays until it is taken down (exploit review R76A-3). */
+    fun holdsAmulet(room: HouseRoom): Boolean = room.built.values.any { it == XERIC || it == DIGSITE }
 
     /** [room], a portal nexus room, gone from [state] with all in it: its teleports and amulets' first options are forgotten, nothing comes back. */
     fun roomRemoved(state: HouseState, room: HouseRoom) {

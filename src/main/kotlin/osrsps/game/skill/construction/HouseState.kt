@@ -204,7 +204,8 @@ class HouseState(
      * Empties every store the house holds items or coins in, keeping its rooms and settings: a scenario starts with
      * this, as its snapshot holds a copy of the house and anything taken out during it would come back full on its
      * reset (exploit reviews R73B-2 and R75A-1). A new store field must be emptied here; HouseStateTest fails on a
-     * field it doesn't know as a store or as kept.
+     * field it doesn't know as a store or as kept. Furniture that gives an item back when removed is a store too, though
+     * it lives in [rooms]: its refund must give nothing in a scenario, as [PortalNexus.removed] does (R76A-1).
      */
     fun emptyStores() {
         moneyBag = 0

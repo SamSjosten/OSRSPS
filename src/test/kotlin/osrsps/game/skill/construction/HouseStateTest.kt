@@ -198,7 +198,8 @@ class HouseStateTest {
         assertEquals(listOf(3, 2, 1), listOf(state.servantUses, state.xericLeft, state.digsiteLeft))
         assertTrue(state.xericHonour)
         // Every field is a store (emptied above) or kept on purpose: a new field fails here until it is put in one
-        // list, and a new store in emptyStores() too.
+        // list, and a new store in emptyStores() too. "rooms" can't show furniture that refunds an item when removed (the
+        // mounted amulets): such a refund must give nothing in a scenario (R76A-1, ScenarioItemsTest).
         val stores = setOf("prizeCoins", "prizeRoom", "moneyBag", "servantHeld", "treasure", "lairJars", "lairShown", "capeHanger")
         val kept = setOf("location", "rooms", "servant", "servantUses", "xericLeft", "digsiteLeft", "xericHonour", "nexusTeleports", "nexusLeft")
         val fields = HouseState::class.java.declaredFields.filterNot { java.lang.reflect.Modifier.isStatic(it.modifiers) }.map { it.name }.toSet()
