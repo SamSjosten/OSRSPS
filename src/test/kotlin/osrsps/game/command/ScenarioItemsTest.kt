@@ -180,4 +180,19 @@ class ScenarioItemsTest {
         assertEquals(30, player.vars.getVarbit(osrsps.game.content.MillLaneMill.VARBIT_FLOUR))
         assertEquals(1, player.vars.getVarbit(osrsps.game.content.MillLaneMill.VARBIT_SHOW_FLOUR))
     }
+
+    @Test
+    fun `Zaff's day and the explorer's ring's uses run on through a scenario and its reset (R75B-2)`() {
+        val zaff = osrsps.game.content.ZaffBarrel.DAY
+        val ring = osrsps.game.content.ExplorersRing.TELEPORTS_USED
+        player.charges[zaff] = 20_000
+        player.charges[ring] = 2
+        run("scenario kit")
+        assertEquals(20_000 to 2, player.charges[zaff] to player.charges[ring], "the day's buy already made")
+        // A buy made in the scenario stays made after it.
+        player.charges[zaff] = 20_001
+        player.charges[ring] = 3
+        run("reset")
+        assertEquals(20_001 to 3, player.charges[zaff] to player.charges[ring])
+    }
 }

@@ -149,6 +149,7 @@ class HeadlessStrongholdOfSecurityTest {
                     StrongholdOfSecurity.VARBIT_STAMP to VarbitType(VARP_SOS_EMOTE, 3, 3),
                 ),
             ),
+            scenarios = osrsps.game.Scenarios(listOf(osrsps.game.Scenario.parse("gift", """{ "position": { "x": 1907, "z": 5223 } }"""))),
             cycleMillis = millis,
         )
     }
@@ -288,6 +289,24 @@ class HeadlessStrongholdOfSecurityTest {
                     client.locOp(StrongholdOfSecurity.GATE_OF_WAR_LEFT, 1907, 5203, StrongholdOfSecurity.OPEN)
                     client.awaitAt(1907, 5203, 0)
                 }
+            }
+        }
+    }
+
+    @Test
+    fun `the Gift of Peace pays no coins in a scenario, whose reset marks it unclaimed again (R75B-4)`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("alice").use { client ->
+                client.await("the login rebuild") { client.position }
+                client.commandReply("scenario gift") { it.startsWith("Started") }
+                client.awaitAt(1907, 5223, 0)
+                client.locOp(StrongholdOfSecurity.GIFT_OF_PEACE, 1907, 5222, StrongholdOfSecurity.OPEN)
+                client.message(StrongholdLines.GIFT_OPEN.key)
+                client.continueDialogue()
+                client.message(StrongholdLines.GIFT_REWARD.key)
+                client.continueDialogue()
+                assertEquals(1, client.await("the Flap emote") { client.varp(VARP_SOS_EMOTE).takeIf { it != 0 } })
+                assertTrue(client.inventory(BACKPACK).none { it?.id == StrongholdOfSecurity.COINS }, "no coins in the scenario")
             }
         }
     }

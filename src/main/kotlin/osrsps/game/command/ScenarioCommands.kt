@@ -47,6 +47,17 @@ internal fun startScenario(world: World, player: Player, scenario: Scenario): St
 }
 
 /**
+ * The account's daily limits, kept in charges: both a scenario's start and its ::reset keep them as they are now, as
+ * they do the random event timer. Cleared at the start, Zaff's staves and the explorer's ring sold or restored afresh on
+ * every Leagues Tutor start; wound back by the reset, a day's buy made in a scenario could be made again after it, and
+ * what they gave leaves the scenario (exploit review R75B-2). Ours: a scenario counts as the same day.
+ */
+private val ACCOUNT_DAILY_CHARGES = listOf(
+    osrsps.game.content.ZaffBarrel.DAY,
+    osrsps.game.content.ExplorersRing.DAY, osrsps.game.content.ExplorersRing.ENERGY_USED, osrsps.game.content.ExplorersRing.TELEPORTS_USED,
+)
+
+/**
  * Puts [player] back as they were before their first scenario, as `::reset` does, and returns its reply. Throws
  * [CommandFailure] when there is nothing to put back.
  */
@@ -68,7 +79,8 @@ internal fun resetScenario(world: World, player: Player): String {
     // The account's random event timer and its ::randomevent off stay as they are now, as starting the setup kept
     // them: the snapshot's would wind the timer back, so an event could be had per setup (exploit review R50A-1). An
     // event NPC out goes, so none crosses into the account.
-    val kept = osrsps.game.content.randomevents.RandomEvents.ACCOUNT_CHARGES.associateWith { player.charges[it] }
+    // Nor do its daily limits ([ACCOUNT_DAILY_CHARGES]).
+    val kept = (osrsps.game.content.randomevents.RandomEvents.ACCOUNT_CHARGES + ACCOUNT_DAILY_CHARGES).associateWith { player.charges[it] }
     world.randomEvents.end(player)
     // The pet cat out now goes, and the one the snapshot's follower varps hold comes back beside them.
     world.cats.beforeRestore(player)
@@ -219,7 +231,8 @@ private fun start(world: World, player: Player, scenario: Scenario) {
     for ((slot, obj) in loadout.equipment) player.equipment[slot] = obj
     // A scenario's charged items start empty, and its essence pouches too.
     // The account's random event timer and its ::randomevent off aren't the scenario's to reset.
-    val kept = osrsps.game.content.randomevents.RandomEvents.ACCOUNT_CHARGES.associateWith { player.charges[it] }
+    // Nor are its daily limits ([ACCOUNT_DAILY_CHARGES]).
+    val kept = (osrsps.game.content.randomevents.RandomEvents.ACCOUNT_CHARGES + ACCOUNT_DAILY_CHARGES).associateWith { player.charges[it] }
     // An event NPC out goes too, so none from the account pays into the setup (R50A-1).
     world.randomEvents.end(player)
     player.charges.clear()
