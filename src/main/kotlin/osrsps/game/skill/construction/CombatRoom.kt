@@ -460,5 +460,5 @@ class CombatRoom(private val world: World, private val houses: Houses) {
 
 /** Every obj a house gives that stays in it: taken from whoever leaves with it, carried or worn ([Houses]). */
 object HouseOnly {
-    val OBJS: Set<Int> = Kitchen.HOUSE_ONLY + CombatRoom.HOUSE_ONLY
+    val OBJS: Set<Int> = Kitchen.HOUSE_ONLY + CombatRoom.HOUSE_ONLY + TreasureHunt.STONE + PrizeChest.KEY
 }

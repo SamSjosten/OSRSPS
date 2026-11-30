@@ -222,7 +222,8 @@ object DrillDemon : RandomEvent("drill_demon", 6743) {
         for (varbit in POST_VARBITS) setVarbit(player, varbit, 0)
     }
 
-    private fun owns(player: Player, id: Int) = player.inventory.count(id) > 0 || player.equipment.count(id) > 0 || player.bank.count(id) > 0
+    private fun owns(player: Player, id: Int) =
+        player.inventory.count(id) > 0 || player.equipment.count(id) > 0 || player.bank.count(id) > 0 || (player.costumes[id] ?: 0) > 0
 
     /** Sets varbit [id], or does nothing when the cache has no such varbit (tests). */
     private fun setVarbit(player: Player, id: Int, value: Int) {

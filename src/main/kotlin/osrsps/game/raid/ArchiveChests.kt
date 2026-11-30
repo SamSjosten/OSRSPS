@@ -144,7 +144,7 @@ class ArchiveChests(private val world: World, private val raids: ArchiveRaids) {
      */
     internal fun owns(player: Player, item: Int): Boolean =
         player.inventory.count(item) > 0 || player.bank.count(item) > 0 || player.equipment.count(item) > 0 ||
-            player.archiveChest.count(item) > 0 ||
+            player.archiveChest.count(item) > 0 || (player.costumes[item] ?: 0) > 0 ||
             player.priceChecker.count(item) > 0 ||
             player.trade?.let { trade -> !trade.over && trade.sideOf(player).offer.count(item) > 0 } == true ||
             world.deaths.graveOf(player)?.items?.let { it.count(item) > 0 } == true ||

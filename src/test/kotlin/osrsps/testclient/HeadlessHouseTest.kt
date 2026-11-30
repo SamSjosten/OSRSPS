@@ -1456,6 +1456,17 @@ class HeadlessHouseTest {
                 client.ifButton(CostumeRoom.MAIN, CostumeRoom.ITEMS, 1, 0)
                 client.await("the teak plank back") { if (client.count(TEAK_PLANK) == 1 && stored().isEmpty()) Unit else null }
                 assertTrue(!server.onTick { server.world.costumeRoom.holdsAny(player, OAK_TREASURE_CHEST) })
+
+                // Remove-room keeps a costume room whose storage holds anything, as removing its piece does (exploit review
+                // R70B-2): Build on the parlour's east doorway, onto the costume room, refuses.
+                server.onTick { player.costumes[TEAK_PLANK] = 1 }
+                val build = client.goIn(House.BUILD_MODE)
+                val home = assertNotNull(server.world.instances.at(build.x, build.z))
+                val px = home.baseX + (House.STARTER_X shl 3)
+                val pz = home.baseZ + ((House.STARTER_Z + 1) shl 3)
+                client.locOp(House.DOOR_HOTSPOT_LEFT, px + 7, pz + 3, House.BUILD)
+                client.await("the costume room kept") { client.messages().firstOrNull { it.text == "[construction_costume.not_empty]" } }
+                assertNotNull(player.house!!.room(House.STARTER_X + 1, House.STARTER_Z + 1))
             }
         }
     }
@@ -1648,6 +1659,30 @@ class HeadlessHouseTest {
                 client.locOp(TreasureHunt.GAME, at.x + 1, at.z, TreasureHunt.ACTIVATE)
                 client.await("a stone at last") { if (client.count(TreasureHunt.STONE) == 1) Unit else null }
                 client.await("the house open again") { if (client.shown(TreasureHunt.OPEN, at.x + 1, at.z)) Unit else null }
+
+                // One stone a hunt: one dropped isn't given again (exploit review R70B-1), and it stays in the house.
+                assertTrue(TreasureHunt.STONE in osrsps.game.skill.construction.HouseOnly.OBJS)
+                server.onTick { wren.inventory.remove((0 until 28).first { wren.inventory[it]?.id == TreasureHunt.STONE }) }
+                client.await("the stone gone") { if (client.count(TreasureHunt.STONE) == 0) Unit else null }
+                client.locOp(TreasureHunt.OPEN, at.x + 1, at.z, TreasureHunt.ACTIVATE)
+                client.awaitTicks(5)
+                assertEquals(0, client.count(TreasureHunt.STONE))
+
+                // A guest who joins with a full pack gets no stone, and can join again once there's room (Codex review on #1126).
+                server.login("rook").use { other ->
+                    other.ready()
+                    val rook = server.world.playerNamed("rook")!!
+                    server.onTick {
+                        server.world.teleport(rook, at.x, at.z, House.GROUND)
+                        repeat(28) { rook.inventory.add(server.world.objTypes[OAK_PLANK]!!, 1) }
+                    }
+                    other.await("in the house, full") { if (server.onTick { rook.x == at.x && rook.inventory.count(OAK_PLANK) == 28L }) Unit else null }
+                    other.locOp(TreasureHunt.OPEN, at.x + 1, at.z, TreasureHunt.ACTIVATE)
+                    other.await("no room") { other.messages().firstOrNull { it.text == "[construction_treasure_hunt.no_space]" } }
+                    server.onTick { rook.inventory.remove(0) }
+                    other.locOp(TreasureHunt.OPEN, at.x + 1, at.z, TreasureHunt.ACTIVATE)
+                    other.await("the guest's stone") { if (server.onTick { rook.inventory.count(TreasureHunt.STONE) } == 1L) Unit else null }
+                }
             }
         }
     }
@@ -1775,6 +1810,49 @@ class HeadlessHouseTest {
                 server.onTick { server.world.prizeChest.won(wren, at.x, at.z) }
                 client.await("the key on the ground") { client.messages().firstOrNull { it.text == "[construction_prize_chest.key]" } }
                 assertTrue(server.onTick { server.world.zones.objsAt(wren.x, wren.z, wren.level).any { it.id == PrizeChest.KEY && it.owner == wren.saveKey } })
+
+                // A guest's key opens the chest only when this house gave it, and one kept in the bank counts as held
+                // (exploit review R71C-1).
+                server.login("rook").use { other ->
+                    other.ready()
+                    val rook = server.world.playerNamed("rook")!!
+                    server.onTick {
+                        server.world.teleport(rook, at.x, at.z, House.GROUND)
+                        rook.inventory.add(server.world.objTypes[PrizeChest.KEY]!!, 1)
+                    }
+                    other.await("in the house with a key from elsewhere") { other.position?.takeIf { it == Coord(at.x, at.z, House.GROUND) && other.count(PrizeChest.KEY) == 1 } }
+                    other.locOp(OAK_PRIZE_CHEST, at.x + 1, at.z, PrizeChest.OPEN)
+                    other.await("refused") { other.messages().firstOrNull { it.text == "[construction_prize_chest.need_key]" } }
+                    assertEquals(20_000, server.onTick { wren.house!!.prizeCoins })
+                    // That key held, a game won here gives no other; this house's own key opens the chest.
+                    server.onTick { server.world.prizeChest.won(rook, at.x, at.z) }
+                    assertEquals(1, server.onTick { rook.inventory.count(PrizeChest.KEY) })
+                    server.onTick {
+                        rook.inventory.remove(rook.inventory.contents().first { it.second.id == PrizeChest.KEY }.first, 1)
+                        rook.bank.add(server.world.objTypes[PrizeChest.KEY]!!, 1)
+                        server.world.prizeChest.won(rook, at.x, at.z)
+                    }
+                    assertEquals(0, server.onTick { rook.inventory.count(PrizeChest.KEY) }, "one in the bank counts")
+                    server.onTick {
+                        rook.bank.clear()
+                        server.world.prizeChest.won(rook, at.x, at.z)
+                    }
+                    other.await("this house's key") { if (other.count(PrizeChest.KEY) == 1) Unit else null }
+                    other.locOp(OAK_PRIZE_CHEST, at.x + 1, at.z, PrizeChest.OPEN)
+                    other.await("the prize") { other.messages().firstOrNull { it.text == "[construction_prize_chest.prize coins=20000]" } }
+
+                    // Coins whose room was lost from the save still make a game offer prizes, and any chest pays them
+                    // (Codex review on #1126).
+                    client.await("the chest shut") { if (server.onTick { server.world.locs.exists(chest) }) Unit else null }
+                    server.onTick {
+                        wren.house!!.prizeCoins = 5_000
+                        wren.house!!.prizeRoom = null
+                        server.world.prizeChest.won(rook, at.x, at.z)
+                    }
+                    assertEquals(1, server.onTick { rook.inventory.count(PrizeChest.KEY) })
+                    other.locOp(OAK_PRIZE_CHEST, at.x + 1, at.z, PrizeChest.OPEN)
+                    other.await("the recovered prize") { other.messages().firstOrNull { it.text == "[construction_prize_chest.prize coins=5000]" } }
+                }
             }
         }
     }

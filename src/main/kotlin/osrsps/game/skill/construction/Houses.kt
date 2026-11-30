@@ -696,11 +696,16 @@ class Houses(private val world: World) {
         // GUESSED: a hall whose staircase leads down stays while the dungeon's stairs room does, as a room upstairs holds
         // up the one below (step CON10e), so nobody is left in the dungeon with no way up.
         if (room.floor == House.GROUND && Stairs.down(room) && Stairs.connected(state, room)) return world.message(player, ConstructionLines.STAIRS_CONNECTED)
+        // Costume room storage holding anything stays, room and all, as when its piece is removed (exploit review R70B-2).
+        if (room.built.values.any { world.costumeRoom.holdsAny(player, it) }) return world.message(player, CostumeLines.NOT_EMPTY)
         var pick = 0
         world.dialogues.start(context) {
             pick = choice(ConstructionLines.REMOVE_YES, ConstructionLines.REMOVE_NO, title = text(ConstructionLines.REMOVE_TITLE))
         }
         if (pick != 1 || !stillHere(house, player) || state.room(room.x, room.z, room.floor) !== room || supports(state, room)) return
+        // The stores again: coins may have gone in while the question was open (exploit review R71C-2).
+        if (world.prizeChest.holdsRoom(player, room) || world.treasureRoom.holdsRoom(state, room)) return
+        if (room.built.values.any { world.costumeRoom.holdsAny(player, it) }) return
         if (room.floor == House.GROUND && Stairs.down(room) && Stairs.connected(state, room)) return
         state.rooms.remove(room)
         val cell = Cell(room.x, room.z, room.floor)

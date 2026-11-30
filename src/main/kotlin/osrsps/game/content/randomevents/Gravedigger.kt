@@ -279,7 +279,8 @@ object Gravedigger : RandomEvent("gravedigger", 6746) {
         world.randomEvents.areas.bringBack(player, away)
     }
 
-    private fun owns(player: Player, id: Int) = player.inventory.count(id) > 0 || player.equipment.count(id) > 0 || player.bank.count(id) > 0
+    private fun owns(player: Player, id: Int) =
+        player.inventory.count(id) > 0 || player.equipment.count(id) > 0 || player.bank.count(id) > 0 || (player.costumes[id] ?: 0) > 0
 
     /** The graveyard's locs whose handlers work in its copies. */
     val INSTANCE_LOCS: Set<Int> = (FULL_GRAVES + EMPTY_GRAVES + GRAVESTONES + MAUSOLEUM).toSet()

@@ -1,5 +1,5 @@
 {
- "name": "Construction step CON6h: the oak prize chest built in a games room (240 XP) takes the owner's coins up to 20,000, gives them back on the owner's Open, and Open with a prize key uses the key and gives the coins (::keys on)",
+ "name": "Construction step CON6h: the oak prize chest built in a games room (240 XP) takes the owner's coins up to 20,000, gives them back on the owner's Open, and ignores a prize key this house never gave (::keys on)",
  "account": "test",
  "steps": [
   {
@@ -212,23 +212,23 @@
    "step": "command",
    "text": "::item 7678 1",
    "expectMessage": "Prize key",
-   "comment": "a game's winner's key"
+   "comment": "a prize key this house never gave (exploit review R71C-1): only a key won in this house opens its chest"
   },
   {
    "step": "locOption",
    "locId": 13385,
    "option": "Open",
-   "comment": "the key is used and the coins come out; the chest shows open"
+   "comment": "the owner's Open ignores a key from elsewhere and takes the coins back; the key stays"
   },
   {
    "step": "assertMessage",
-   "contains": "[construction_prize_chest.prize coins=20000]",
+   "contains": "[construction_prize_chest.withdrawn coins=20000]",
    "timeoutMs": 5000
   },
   {
    "step": "assertInventory",
    "item": "Prize key",
-   "count": 0
+   "count": 1
   },
   {
    "step": "waitTicks",

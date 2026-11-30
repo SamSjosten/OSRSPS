@@ -33,6 +33,15 @@ class HouseStateTest {
     }
 
     @Test
+    fun `prize coins whose room is gone keep their coins with no room, and save so (R71C-2)`() {
+        val json = HouseSaves.toJson(HouseState.starter()).toString().replaceFirst("{", "{\"prizeCoins\":5000,\"prizeRoom\":{\"x\":7,\"z\":7,\"floor\":1},")
+        val read = read(json)
+        assertEquals(5_000, read.prizeCoins)
+        assertEquals(null, read.prizeRoom)
+        assertEquals(5_000, HouseSaves.fromJson(HouseSaves.toJson(read)).prizeCoins)
+    }
+
+    @Test
     fun `a save no server would write is refused`() {
         assertFailsWith<IllegalArgumentException> { read("""{"location":"atlantis","rooms":[]}""") }
         assertFailsWith<IllegalArgumentException> { read("""{"location":"rimmington","rooms":[{"type":"yard","x":0,"z":0}]}""") }

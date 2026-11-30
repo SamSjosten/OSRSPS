@@ -221,9 +221,10 @@ object HouseSaves {
     fun toJson(house: HouseState): JsonObject = buildJsonObject {
         put("location", house.location.key)
         val prizeRoom = house.prizeRoom
-        if (house.prizeCoins > 0 && prizeRoom != null) {
+        // Coins whose room was lost still save, so they are never dropped (exploit review R71C-2).
+        if (house.prizeCoins > 0) {
             put("prizeCoins", house.prizeCoins)
-            putJsonObject("prizeRoom") {
+            if (prizeRoom != null) putJsonObject("prizeRoom") {
                 put("x", prizeRoom.x)
                 put("z", prizeRoom.z)
                 put("floor", prizeRoom.floor)
@@ -298,10 +299,11 @@ object HouseSaves {
         // Never more than the biggest chest holds (GUESSED cap; the chest's own limit is checked as coins go in).
         val prizeCoins = json["prizeCoins"]?.jsonPrimitive?.int ?: 0
         require(prizeCoins in 0..PrizeChest.LIMITS.values.max()) { "A prize chest holding $prizeCoins coins" }
+        // Prize coins whose room is missing keep their coins with no room, which any prize chest of the house then holds,
+        // rather than failing the whole load ([PrizeChest]; exploit review R71C-2).
         val prizeRoom = json["prizeRoom"]?.jsonObject?.let { Houses.Cell(it.int("x"), it.int("z"), it.int("floor")) }
-        if (prizeCoins > 0) {
-            require(prizeRoom != null && rooms.any { Houses.Cell(it.x, it.z, it.floor) == prizeRoom }) { "Prize coins with no room to hold them" }
-        }
+            ?.takeIf { cell -> rooms.any { Houses.Cell(it.x, it.z, it.floor) == cell } }
+        if (prizeCoins > 0 && prizeRoom == null) logger.warn { "Prize coins ($prizeCoins) with no room to hold them: any prize chest holds them" }
         val servant = json["servant"]?.jsonPrimitive?.content?.let { key -> requireNotNull(Servants.Servant.byKey(key)) { "A servant $key" } }
         val servantUses = json["servantUses"]?.jsonPrimitive?.int ?: 0
         require(servantUses in 0..ServantJobs.USES) { "A servant with $servantUses trips unpaid" }
