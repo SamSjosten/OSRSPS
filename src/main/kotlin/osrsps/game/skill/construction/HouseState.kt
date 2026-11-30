@@ -193,6 +193,10 @@ class HouseState(
     var digsiteLeft: Int = 0,
     /** Whether an ancient tablet has opened Xeric's Honour on the owner's mounted talisman ([PortalNexus]). */
     var xericHonour: Boolean = false,
+    /** The teleports added to the portal nexus, by spell obj, in slot order ([PortalNexus]). */
+    val nexusTeleports: MutableList<Int> = ArrayList(),
+    /** The teleport (one of [nexusTeleports]) the nexus's Teleport option goes to, 0 for the first ([PortalNexus]). */
+    var nexusLeft: Int = 0,
 ) {
     fun room(x: Int, z: Int, floor: Int = House.GROUND): HouseRoom? = rooms.firstOrNull { it.x == x && it.z == z && it.floor == floor }
 
@@ -213,7 +217,7 @@ class HouseState(
         capeHanger.clear()
     }
 
-    fun copy(): HouseState = HouseState(location, rooms.mapTo(ArrayList()) { it.copy() }, prizeCoins, prizeRoom, servant, servantUses, moneyBag, ArrayList(servantHeld), treasure, ArrayList(lairJars), lairShown, ArrayList(capeHanger), xericLeft, digsiteLeft, xericHonour)
+    fun copy(): HouseState = HouseState(location, rooms.mapTo(ArrayList()) { it.copy() }, prizeCoins, prizeRoom, servant, servantUses, moneyBag, ArrayList(servantHeld), treasure, ArrayList(lairJars), lairShown, ArrayList(capeHanger), xericLeft, digsiteLeft, xericHonour, ArrayList(nexusTeleports), nexusLeft)
 
     companion object {
         /**
@@ -272,6 +276,8 @@ object HouseSaves {
         if (house.xericLeft != 0) put("xericLeft", house.xericLeft)
         if (house.digsiteLeft != 0) put("digsiteLeft", house.digsiteLeft)
         if (house.xericHonour) put("xericHonour", true)
+        if (house.nexusTeleports.isNotEmpty()) putJsonArray("nexusTeleports") { for (obj in house.nexusTeleports) add(obj) }
+        if (house.nexusLeft != 0) put("nexusLeft", house.nexusLeft)
         if (house.servantHeld.isNotEmpty()) {
             putJsonArray("servantHeld") {
                 for (obj in house.servantHeld) addJsonObject {
@@ -365,6 +371,15 @@ object HouseSaves {
             if (jar != null && jar in AchievementGallery.LAIRS && jar !in lairJars) lairJars += jar else logger.warn { "Dropped a boss lair jar $element" }
         }
         val lairShown = json["lairShown"]?.jsonPrimitive?.int?.takeIf { it in lairJars } ?: 0
+        // The nexus's teleports: each a portal's place (the server's teleports), once, at most the crystalline nexus's 41;
+        // anything else is dropped, not the house (logged).
+        val nexusTeleports = ArrayList<Int>()
+        for (element in json["nexusTeleports"]?.jsonArray.orEmpty()) {
+            val spell = element.jsonPrimitive.intOrNull
+            if (spell != null && spell in PortalDestinations.LOCS && spell !in nexusTeleports && nexusTeleports.size < PortalNexus.NEXUSES.values.max()) nexusTeleports += spell
+            else logger.warn { "Dropped a portal nexus teleport $element" }
+        }
+        val nexusLeft = json["nexusLeft"]?.jsonPrimitive?.intOrNull?.takeIf { it in nexusTeleports } ?: 0
         return HouseState(
             location, rooms, prizeCoins, if (prizeCoins > 0) prizeRoom else null, servant, if (servant == null) 0 else servantUses, moneyBag, servantHeld, treasure,
             lairJars, lairShown, capeHanger(json),
@@ -372,6 +387,7 @@ object HouseSaves {
             (json["xericLeft"]?.jsonPrimitive?.intOrNull ?: 0).takeIf { it in PortalNexus.XERIC_SHOWN.indices } ?: 0,
             (json["digsiteLeft"]?.jsonPrimitive?.intOrNull ?: 0).takeIf { it in PortalNexus.DIGSITE_SHOWN.indices } ?: 0,
             json["xericHonour"]?.jsonPrimitive?.booleanOrNull ?: false,
+            nexusTeleports, nexusLeft,
         )
     }
 

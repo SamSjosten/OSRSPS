@@ -200,8 +200,22 @@ class HouseStateTest {
         // Every field is a store (emptied above) or kept on purpose: a new field fails here until it is put in one
         // list, and a new store in emptyStores() too.
         val stores = setOf("prizeCoins", "prizeRoom", "moneyBag", "servantHeld", "treasure", "lairJars", "lairShown", "capeHanger")
-        val kept = setOf("location", "rooms", "servant", "servantUses", "xericLeft", "digsiteLeft", "xericHonour")
+        val kept = setOf("location", "rooms", "servant", "servantUses", "xericLeft", "digsiteLeft", "xericHonour", "nexusTeleports", "nexusLeft")
         val fields = HouseState::class.java.declaredFields.filterNot { java.lang.reflect.Modifier.isStatic(it.modifiers) }.map { it.name }.toSet()
         assertEquals(stores + kept, fields, "a HouseState field is neither a store nor kept")
+    }
+
+    @Test
+    fun `the portal nexus's teleports and its Teleport option read back, and a teleport that isn't a place is dropped (CON10n)`() {
+        val house = HouseState.starter()
+        house.nexusTeleports += listOf(3289, 3286)
+        house.nexusLeft = 3286
+        val read = HouseSaves.fromJson(HouseSaves.toJson(house))
+        assertEquals(listOf(3289, 3286), read.nexusTeleports.toList())
+        assertEquals(3286, read.nexusLeft)
+        assertEquals(HouseSaves.toJson(house), HouseSaves.toJson(house.copy()))
+        val bad = read(HouseSaves.toJson(HouseState.starter()).toString().replaceFirst("{", "{\"nexusTeleports\":[3289,1,3289],\"nexusLeft\":3286,"))
+        assertEquals(listOf(3289), bad.nexusTeleports.toList())
+        assertEquals(0, bad.nexusLeft)
     }
 }

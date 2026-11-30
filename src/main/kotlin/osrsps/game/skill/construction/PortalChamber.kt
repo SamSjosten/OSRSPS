@@ -110,14 +110,17 @@ class PortalChamber(private val world: World, private val houses: Houses) {
         if (houses.houseAt(loc.x, loc.z) == null) return
         val teleport = world.teleports.data.spells.firstOrNull { it.obj == spell } ?: return
         if (!world.teleports.allowedHere(player)) return
-        val landing = if (spell == Teleports.VARROCK_SPELL && player.vars.types.varbit(Teleports.VARBIT_VARROCK_GE) != null &&
-            player.vars.getVarbit(Teleports.VARBIT_VARROCK_GE) == 1) Teleports.GE_LANDING else teleport.landing
         world.teleports.start(context)
-        world.teleports.land(context, landing)
+        world.teleports.land(context, landing(player, teleport))
     }
 
     companion object {
         private val logger = KotlinLogging.logger {}
+
+        /** Where [teleport] lands [player] from a house: Varrock's at the Grand Exchange while its varbit says so. */
+        internal fun landing(player: osrsps.game.Player, teleport: TeleportSpell): osrsps.game.skill.magic.Landing =
+            if (teleport.obj == Teleports.VARROCK_SPELL && player.vars.types.varbit(Teleports.VARBIT_VARROCK_GE) != null &&
+                player.vars.getVarbit(Teleports.VARBIT_VARROCK_GE) == 1) Teleports.GE_LANDING else teleport.landing
 
         /** The teleport focus, greater teleport focus and scrying pool (poh_teleport_centrepiece, _grand, poh_scrying_pool), and Direct-portal (op 1). */
         val FOCI = setOf(13640, 13641, 13639)

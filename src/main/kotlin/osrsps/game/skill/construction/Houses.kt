@@ -711,6 +711,8 @@ class Houses(private val world: World) {
         if (room.built.values.any { world.costumeRoom.holdsAny(player, it) }) return
         if (room.floor == House.GROUND && Stairs.down(room) && Stairs.connected(state, room)) return
         state.rooms.remove(room)
+        // A portal nexus room's teleports and amulets go with it (step CON10n).
+        world.portalNexus.roomRemoved(state, room)
         val cell = Cell(room.x, room.z, room.floor)
         lay(house, state, if (room.floor == House.GROUND) RoomType.YARD else null, cell, 0)
         if (room.floor != House.GROUND) Stairs.strand(world, house, state, cell)
