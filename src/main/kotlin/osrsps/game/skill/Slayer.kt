@@ -427,7 +427,10 @@ class Slayer(private val world: World, val data: SlayerData) {
         val next = streakOf(player, master) + 1
         val streak = if (next > MAX_STREAK) next - STREAK_WRAP else next
         setStreakOf(player, master, streak)
-        val points = pointsFor(master?.points ?: 0, streak)
+        // Ours: no points for a task finished in a scenario. The task and streak are the account's, which ::reset (the
+        // Leagues Tutor's Put me back) puts back, so points earned on them would come again every time (exploit review
+        // 74, R74B-2).
+        val points = if (player.scenario != null) 0 else pointsFor(master?.points ?: 0, streak)
         setPoints(player, points(player) + points)
         // Guessed: the task var is cleared too, not only the count.
         player.vars[VARP_TARGET] = 0

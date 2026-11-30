@@ -160,6 +160,12 @@ private fun start(world: World, player: Player, scenario: Scenario) {
     for (name in listOf(osrsps.game.content.CustomVars.LOG_STORAGE, osrsps.game.content.CustomVars.LOG_STORAGE_MAGIC)) {
         player.vars.types.namedVarps[name]?.let { player.vars[it] = 0 }
     }
+    // So with the other stores kept in varbits, which the snapshot puts back the same way (exploit review 74): the tool
+    // leprechaun's tools and compost (R74B-1), Tai Bwo Wannai's favour, which the villagers pay out in trading sticks
+    // (R74B-3), and the flour in Mill Lane's bin (R74B-4).
+    for (tool in osrsps.game.skill.farming.ToolStore.Tool.entries) osrsps.game.skill.farming.ToolStore.setStored(player, tool, 0)
+    player.vars.setVarbitIfKnown(osrsps.game.content.TaiBwoWannai.FAVOUR_VARBIT, 0)
+    player.vars.setVarbitIfKnown(osrsps.game.content.MillLaneMill.VARBIT_FLOUR, 0)
     // The house's stores too, and the costume room's: the snapshot holds them (a copy of the house), and a money bag,
     // prize chest or treasure chest emptied during the scenario would come back full (exploit review R73B-2). The
     // rooms stay, so the scenario can still go home.
