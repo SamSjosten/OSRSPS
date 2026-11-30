@@ -150,6 +150,13 @@ private fun start(world: World, player: Player, scenario: Scenario) {
     player.lootKeysTaken.clear()
     // The looting bag too, for the same reason: it is in the snapshot.
     player.lootingBag.clear()
+    // Slayer reward points and the logs in the balloon crates too: they are in the snapshot, so points spent or logs
+    // flown on in the scenario would come back with ::reset, and what they bought would be dropped and picked up after
+    // it (exploit review 73, R73B-2).
+    player.vars.setVarbitIfKnown(osrsps.game.skill.Slayer.VARBIT_POINTS, 0)
+    for (name in listOf(osrsps.game.content.CustomVars.LOG_STORAGE, osrsps.game.content.CustomVars.LOG_STORAGE_MAGIC)) {
+        player.vars.types.namedVarps[name]?.let { player.vars[it] = 0 }
+    }
     // Only the target goes: Bounty Hunter's timers, skips and repeat-victim window run on through the scenario and its
     // ::reset, so the Leagues Tutor's Put me back can't wipe them as a relog no longer does (exploit review R72C-1).
     player.bounty.target = null
