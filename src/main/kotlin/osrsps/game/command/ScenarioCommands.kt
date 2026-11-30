@@ -133,6 +133,9 @@ private fun start(world: World, player: Player, scenario: Scenario) {
     // An open trade ends first, its offer back in the backpack, so the snapshot holds it (R40C-5).
     if (player.trade != null) world.trades.interrupt(player)
     world.hunter.traps.takeDown(player, refund = player.beforeScenario == null)
+    // A servant's bank trip ends first, what they carry banked, so the snapshot holds it once: a trip coming back during
+    // the scenario would hand over what ::reset puts back too (exploit review R73B-2).
+    world.servantJobs.leftHouse(player)
     if (player.beforeScenario == null) player.beforeScenario = world.snapshot(player)
     world.cats.startScenario(player)
     world.hunter.tracking.forget(player)
@@ -154,6 +157,16 @@ private fun start(world: World, player: Player, scenario: Scenario) {
     for (name in listOf(osrsps.game.content.CustomVars.LOG_STORAGE, osrsps.game.content.CustomVars.LOG_STORAGE_MAGIC)) {
         player.vars.types.namedVarps[name]?.let { player.vars[it] = 0 }
     }
+    // The house's stores too, and the costume room's: the snapshot holds them (a copy of the house), and a money bag,
+    // prize chest or treasure chest emptied during the scenario would come back full (exploit review R73B-2). The
+    // rooms stay, so the scenario can still go home.
+    player.house?.let { house ->
+        house.moneyBag = 0
+        house.prizeCoins = 0
+        house.prizeRoom = null
+        house.servantHeld.clear()
+    }
+    player.costumes.clear()
     // Only the target goes: Bounty Hunter's timers, skips and repeat-victim window run on through the scenario and its
     // ::reset, so the Leagues Tutor's Put me back can't wipe them as a relog no longer does (exploit review R72C-1).
     player.bounty.target = null

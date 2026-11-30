@@ -80,6 +80,27 @@ class ScenarioItemsTest {
     }
 
     @Test
+    fun `the house's stores and the costume room are empty in a scenario and hold one copy after (R73B-2)`() {
+        val house = osrsps.game.skill.construction.HouseState(prizeCoins = 100_000, moneyBag = 3_000_000, prizeRoom = osrsps.game.skill.construction.Houses.Cell(1, 2, 1))
+        house.servantHeld += InvObj(379, 20)
+        player.house = house
+        player.costumes[1351] = 1
+        run("scenario kit")
+        val inScenario = player.house!!
+        assertEquals(listOf(0, 0), listOf(inScenario.moneyBag, inScenario.prizeCoins))
+        assertEquals(null, inScenario.prizeRoom)
+        assertTrue(inScenario.servantHeld.isEmpty() && player.costumes.isEmpty(), "nothing to take out in the scenario")
+        run("reset")
+        val after = player.house!!
+        assertEquals(listOf(3_000_000, 100_000), listOf(after.moneyBag, after.prizeCoins))
+        assertEquals(osrsps.game.skill.construction.Houses.Cell(1, 2, 1), after.prizeRoom)
+        // What the servant carried went to the bank before the snapshot, so it is there once and the servant holds nothing.
+        assertTrue(after.servantHeld.isEmpty())
+        assertEquals(20L, player.bank.count(379))
+        assertEquals(mapOf(1351 to 1), player.costumes.toMap())
+    }
+
+    @Test
     fun `a scenario death leaves the grave from before it as it was`() {
         for (slot in 0 until 6) player.inventory[slot] = InvObj(1351, 1)
         dieHere()
