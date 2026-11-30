@@ -41,6 +41,16 @@ fun CommandRegistry.registerDiaryCommands(world: World) {
                 val tier = tier(2)
                 if (args.size == 4 && tier == null) fail("Usage: $usage")
                 tasks(area, tier, args.getOrNull(3)).forEach { diaries.undo(player, it) }
+                // The whole area's daily perk goes too, as its day runs on through ::scenario and ::reset: a script can
+                // buy Zaff's staves again on the same day (Codex review on #1133).
+                if (tier == null) when (area) {
+                    DiaryArea.VARROCK -> {
+                        player.charges[osrsps.game.content.ZaffBarrel.DAY] = 0
+                        world.zaffBarrel.login(player)
+                    }
+                    DiaryArea.LUMBRIDGE -> for (name in listOf(osrsps.game.content.ExplorersRing.DAY, osrsps.game.content.ExplorersRing.ENERGY_USED, osrsps.game.content.ExplorersRing.TELEPORTS_USED)) player.charges[name] = 0
+                    else -> {}
+                }
                 reply("Reset ${area.slug}${tier?.let { " " + it.name.lowercase() } ?: ""}.")
             }
             "journal" -> {

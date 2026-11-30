@@ -484,7 +484,9 @@ fun registerStrongholdOfSecurity(world: World) {
                 }
                 // Claimed before the box shows, so nothing during it can open the reward twice.
                 player.vars.setVarbit(floor.varbit, 1)
-                if (floor.coins > 0) world.objTypes[COINS]?.let { world.groundObjs.give(player, it, floor.coins) }
+                // Ours: no coins in a scenario, whose ::reset marks the reward unclaimed again, so the coins could be dropped
+                // and the reward claimed again on every Leagues Tutor start (exploit review R75B-4).
+                if (floor.coins > 0 && player.scenario == null) world.objTypes[COINS]?.let { world.groundObjs.give(player, it, floor.coins) }
                 val hitpoints = player.skills.baseLevel(Skill.HITPOINTS)
                 if (player.hitpoints < hitpoints) player.hitpoints = hitpoints
                 // Lowered stats only: a boost stays.

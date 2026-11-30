@@ -1,5 +1,5 @@
 {
- "name": "Edgeville piece step 12: the Stronghold of Security's first floor. Down the entrance, the Dead Explorer's notes, the portal to the reward room, the Gift of Peace once (coins and the Flap emote), the gates letting the player through without questions once it is claimed, and back up the ladder (::keys on)",
+ "name": "Edgeville piece step 12: the Stronghold of Security's first floor. Down the entrance, the Dead Explorer's notes, the portal to the reward room, the Gift of Peace once (no coins in a scenario; the Flap emote), the gates letting the player through without questions once it is claimed, and back up the ladder (::keys on)",
  "account": "test",
  "steps": [
   {"step": "waitForLogin"},
@@ -29,8 +29,8 @@
   {"step": "continueDialogue"},
   {"step": "assertDialogue", "contains": "stronghold_of_security.gift_reward", "timeoutMs": 10000},
   {"step": "continueDialogue"},
-  {"step": "assertInventory", "item": "Coins", "count": 2000, "timeoutMs": 10000},
   {"step": "assertVarbit", "id": 2309, "value": 1, "timeoutMs": 10000, "comment": "sos_emote_flap: the Flap emote unlocked, the reward claimed"},
+  {"step": "assertInventory", "item": "Coins", "count": 0, "comment": "no coins inside a ::scenario, whose ::reset marks the reward unclaimed again (exploit review R75B-4)"},
   {"step": "locOption", "locId": 20656, "option": "Open", "x": 1907, "y": 5222},
   {"step": "assertDialogue", "contains": "stronghold_of_security.gift_claimed", "timeoutMs": 10000},
   {"step": "continueDialogue"},

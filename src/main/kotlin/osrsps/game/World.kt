@@ -435,6 +435,8 @@ class World(
     farmingClock: () -> Long = System::currentTimeMillis,
     /** The real time random events fall due by, ms since 1970 ([osrsps.game.content.randomevents.RandomEvents]); tests move it. */
     randomEventClock: () -> Long = System::currentTimeMillis,
+    /** The UTC day Zaff's barrel sells a day's staves by ([ZaffBarrel]); tests fix it. */
+    zaffDay: () -> Long = { java.time.LocalDate.now(java.time.ZoneOffset.UTC).toEpochDay() },
     /** Whether crops fall ill on their own; tests of other farming turn it off and make crops ill with `::farmdisease`. */
     farmingDiseases: Boolean = true,
     /** Who may run the commands that change the world for everyone. */
@@ -1341,7 +1343,7 @@ class World(
     /** The lodestone network; see [LodestoneNetwork]. Its map is a modal of our own, [LodestoneMap]. */
     /** The achievement diaries; see [Diaries]. */
     val diaries = Diaries(this, scrollFont)
-    private val zaffBarrel = ZaffBarrel(this)
+    internal val zaffBarrel = ZaffBarrel(this, zaffDay)
 
     val lodestones = LodestoneNetwork(
         customVars,
