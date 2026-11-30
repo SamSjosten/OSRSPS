@@ -166,6 +166,8 @@ private fun start(world: World, player: Player, scenario: Scenario) {
     for (tool in osrsps.game.skill.farming.ToolStore.Tool.entries) osrsps.game.skill.farming.ToolStore.setStored(player, tool, 0)
     player.vars.setVarbitIfKnown(osrsps.game.content.TaiBwoWannai.FAVOUR_VARBIT, 0)
     player.vars.setVarbitIfKnown(osrsps.game.content.MillLaneMill.VARBIT_FLOUR, 0)
+    // The bin's look goes with it, as MillLaneMill.setFlour keeps them together (Codex review on #1128).
+    player.vars.setVarbitIfKnown(osrsps.game.content.MillLaneMill.VARBIT_SHOW_FLOUR, 0)
     // The house's stores too, and the costume room's: the snapshot holds them (a copy of the house), and a money bag,
     // prize chest or treasure chest emptied during the scenario would come back full (exploit review R73B-2). The
     // rooms stay, so the scenario can still go home.
