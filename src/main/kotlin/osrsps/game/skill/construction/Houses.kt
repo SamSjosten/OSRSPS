@@ -463,6 +463,8 @@ class Houses(private val world: World) {
                     house.hotspots[slot(loc.x, loc.z, loc.level, loc.layer)] = loc
                     val built = room.built[loc.id]
                     val shows = when {
+                        // A guard stands as its monster, its space left bare (step CON10g).
+                        built != null && !buildingMode && world.houseDungeon.post(loc, built) -> null
                         built != null && !buildingMode -> loc.copy(id = Dungeon.hidden(Stairs.shown(room, loc.id, built)))
                         built != null -> loc.copy(id = Stairs.shown(room, loc.id, built))
                         buildingMode -> continue

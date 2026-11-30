@@ -50,7 +50,7 @@ class NpcCombatTest {
             "roostermagic" to 2302, "roosterparry" to 2300, "roosterdeath" to 2301,
             "sheep_attack" to 250, "sheep_block" to 251, "sheep_death" to 252, "duck_rework_death" to 3468,
             "slice_surface_goblin_squat_unarmed_attack" to 6184, "slice_surface_goblin_defend" to 6183, "slice_surface_goblin_death" to 6182,
-            "spider_update_attack" to 5327, "spider_update_defend" to 5328, "spider_update_death" to 5329,
+            "spider_update_attack" to 5327, "troll_attack" to 284, "troll_block" to 285, "troll_death" to 287, "spider_update_defend" to 5328, "spider_update_death" to 5329,
             "tbw_mosquito_attack" to 2397, "tbw_mosquito_defend" to 2399, "tbw_mosquito_death" to 2398,
             "tbw_broodoo_dance" to 2401, "tbw_broodoo_shield_block" to 2403,
             "snake_attack" to 275, "snake_block" to 276, "snake_death" to 278,

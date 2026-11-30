@@ -9,6 +9,8 @@ import osrsps.game.combat.HitsplatType
 import osrsps.game.content.arriveDelay
 import osrsps.game.content.message
 import osrsps.game.dialogue.Lines
+import osrsps.game.npc.Npc
+import osrsps.game.npc.NpcSpawn
 import osrsps.game.script.ScriptContext
 import osrsps.game.skill.SuccessRoll
 import osrsps.game.zone.ZoneLoc
@@ -53,10 +55,18 @@ object DungeonLines : Lines("construction_dungeon", "Player-owned house dungeon"
  *   to twenty tiles away (there is no oubliette yet: with one, it would send them there, step CON10h).
  * - Out of building mode a trap shows its hidden form (`poh_trap_1_hidden` to `_5_hidden`).
  *
+ * Construction step CON10g: the dungeon's guards, from the Wiki's Guard space page and each guard's page (read
+ * 2026-11-29). A guard built on a guard space (`poh_skeleton` to `poh_hellhound`) stands as its monster out of building
+ * mode ([GUARDS]); in challenge mode it attacks nearby players ("Guards are activated when challenge mode is turned on and
+ * will attack nearby players", the Dungeon page). Monsters in a house count for no Slayer task and give no XP (the Guard
+ * space page). Their fighting numbers are in npc-combat.json.
+ *
  * GUESSED: the owner opens without a roll; picking and forcing take [PICK_TICKS] and do nothing on a failure but say
- * so; challenge mode lasts until the house is built again; the owner springs traps too; a sprung trap shows itself
+ * so; challenge mode lasts until the house is built again; traps never spring on the owner, and a player meets at most one every [TRAP_COOLDOWN] ticks; a sprung trap shows itself
  * from then on; the vine holds for [VINE_TICKS]; the teleport trap's landing is a random tile of the dungeon that can
- * be stood on; the marble trap drains from the current level. The messages have no source.
+ * be stood on and walked to; the marble trap drains from the current level. The messages have no source. For the guards: out of
+ * challenge mode they stand still and can't be attacked; in it they attack anyone in reach, the owner too; one killed
+ * stays dead until the house is built again; they drop nothing.
  */
 class Dungeon(private val world: World, private val houses: Houses) {
     /** A door's tier: its closed and open leaves, and its lock's numbers. */
@@ -90,14 +100,59 @@ class Dungeon(private val world: World, private val houses: Houses) {
         // A run stops on a trap, so its effect starts there and a second trap past it is stepped onto, and checked, on its
         // own step (Codex review on #1118; as the Agility Arena's floor traps).
         world.stepStops += ::onLiveTrap
+        val shutOut = world.combat.shutOut
+        world.combat.shutOut = { player, npc -> (npc.type.id in GUARD_NPCS && !active(npc)) || shutOut(player, npc) }
+        val spares = world.aggression.spares
+        world.aggression.spares = { npc, player -> (npc.type.id in GUARD_NPCS && !active(npc)) || spares(npc, player) }
+        val noXp = world.combat.noXp
+        world.combat.noXp = { npc -> npc.type.id in GUARD_NPCS || noXp(npc) }
     }
 
     /** Whether [player] stands on a trap that would spring: in a house's dungeon in challenge mode, out of building mode. */
     private fun onLiveTrap(player: Player): Boolean {
         if (player.level != House.DUNGEON) return false
         val house = houses.houseAt(player.x, player.z) ?: return false
-        if (!house.challenge || house.buildingMode) return false
+        if (!trapsLive(player, house)) return false
         return world.locs.at(player.x, player.z, House.DUNGEON).any { Trap.at(it.id) != null }
+    }
+
+    /**
+     * Whether [house]'s traps spring for [player]: challenge mode, out of building mode, not its owner, and no trap of it
+     * in the last [TRAP_COOLDOWN] ticks (exploit review R73A-1: pacing between a trap's tiles farmed the dodge XP).
+     */
+    private fun trapsLive(player: Player, house: Houses.Open): Boolean {
+        if (!house.challenge || house.buildingMode || house.owner == player.saveKey) return false
+        val last = lastTrap[player.saveKey] ?: return true
+        return world.tick - last >= TRAP_COOLDOWN
+    }
+
+    /** The tick each player last met a trap, by save key. */
+    private val lastTrap = HashMap<String, Long>()
+
+    /**
+     * [house]'s challenge mode on or off. Off, its guards drop whoever they fight, as an ongoing fight checks neither
+     * [active] nor shut-out (Codex review on #1119).
+     */
+    internal fun setChallenge(house: Houses.Open, on: Boolean) {
+        house.challenge = on
+        if (on) return
+        for (npc in world.npcs.all) {
+            if (npc.type.id !in GUARD_NPCS || npc.target == null || !house.instance.contains(npc.x, npc.z)) continue
+            npc.target = null
+            world.npcs.stopFollowing(npc)
+        }
+    }
+
+    /** Whether guard [npc]'s house is in challenge mode, so it fights. */
+    private fun active(npc: Npc): Boolean = houses.houseAt(npc.x, npc.z)?.let { it.challenge && !it.buildingMode } == true
+
+    /** Out of building mode, guard [built] on its space [loc] stands there as its monster; false for anything else. */
+    internal fun post(loc: ZoneLoc, built: Int): Boolean {
+        val npc = GUARDS[built] ?: return false
+        val type = world.npcTypes[npc] ?: return true.also { logger.warn { "No guard type $npc" } }
+        val spawned = world.spawnNpc(NpcSpawn(type, loc.x, loc.z, loc.level, source = "house dungeon guard", respawns = false))
+        logger.info { "A ${type.name} guards ${loc.x}, ${loc.z} (${spawned != null})" }
+        return true
     }
 
     /** Open on a closed door: its owner opens it; anyone else finds it locked. */
@@ -110,7 +165,9 @@ class Dungeon(private val world: World, private val houses: Houses) {
     /** Pick-lock or Force on a closed [door]'s leaf [loc]: the roll, then the door open with the skill's XP, or a message. */
     private suspend fun unlock(context: ScriptContext, loc: ZoneLoc, door: Door, force: Boolean) {
         val player = context.player
-        if (houses.houseAt(loc.x, loc.z) == null) return world.message(player, GameLines.NOTHING_INTERESTING)
+        val house = houses.houseAt(loc.x, loc.z) ?: return world.message(player, GameLines.NOTHING_INTERESTING)
+        // Its owner just opens it: no roll and no XP (exploit review R73A-2: Force, Close, repeat farmed the XP).
+        if (house.owner == player.saveKey) return open(player, loc)
         context.delay(PICK_TICKS)
         if (!world.locs.exists(loc)) return
         val skill = if (force) Skill.STRENGTH else Skill.THIEVING
@@ -133,7 +190,7 @@ class Dungeon(private val world: World, private val houses: Houses) {
             pick = choice(DungeonLines.CHALLENGE_ON, DungeonLines.CHALLENGE_OFF, title = text(DungeonLines.CHALLENGE_TITLE))
         }
         if (pick == 0 || !houses.stillHere(house, player)) return
-        house.challenge = pick == 1
+        setChallenge(house, pick == 1)
         world.message(player, if (house.challenge) DungeonLines.CHALLENGE_NOW_ON else DungeonLines.CHALLENGE_NOW_OFF)
         logger.info { "${player.username} turned challenge mode ${if (house.challenge) "on" else "off"}" }
     }
@@ -142,7 +199,7 @@ class Dungeon(private val world: World, private val houses: Houses) {
     private fun stepped(player: Player, trail: List<Tile>) {
         if (player.level != House.DUNGEON || player.dead || trail.size < 2) return
         val house = houses.houseAt(player.x, player.z) ?: return
-        if (!house.challenge || house.buildingMode) return
+        if (!trapsLive(player, house)) return
         for (i in 1 until trail.size) {
             val to = trail[i]
             val trapLoc = world.locs.at(to.x, to.z, House.DUNGEON).firstOrNull { Trap.at(it.id) != null } ?: continue
@@ -153,6 +210,7 @@ class Dungeon(private val world: World, private val houses: Houses) {
 
     /** [player] onto [trap] at [loc], from [from]: dodged, or its effect. */
     internal fun spring(player: Player, house: Houses.Open, loc: ZoneLoc, trap: Trap, from: Tile) {
+        lastTrap[player.saveKey] = world.tick
         if (SuccessRoll.roll(world.random, DODGE_LOW, DODGE_HIGH, player.skills.currentLevel(Skill.AGILITY))) {
             player.skills.addTenths(Skill.AGILITY, trap.dodgeXpTenths)
             return world.message(player, DungeonLines.TRAP_DODGED)
@@ -203,7 +261,8 @@ class Dungeon(private val world: World, private val houses: Houses) {
             val z = player.z + world.random.nextInt(2 * TELEPORT_RANGE + 1) - TELEPORT_RANGE
             if (!instance.contains(x, z) || (x == player.x && z == player.z)) return@repeat
             if (state.room((x - instance.baseX) shr 3, (z - instance.baseZ) shr 3, House.DUNGEON) == null) return@repeat
-            if (world.canStand(x, z, House.DUNGEON)) return Tile(x, z)
+            // Only a tile it could walk to: not a room cut off from it (exploit review R73A-3).
+            if (world.canStand(x, z, House.DUNGEON) && !world.findRoute(player, x, z).alternative) return Tile(x, z)
         }
         return null
     }
@@ -221,6 +280,10 @@ class Dungeon(private val world: World, private val houses: Houses) {
             Door(13348, 13349, 13354, 13355, 2 to 50, 52 to 50, 200),
         )
 
+        /** By the guard's built loc, its monster: skeleton, guard dog, hobgoblin, baby red dragon, huge spider, troll, hellhound. */
+        val GUARDS = mapOf(13366 to 130, 13367 to 131, 13368 to 132, 13372 to 137, 13370 to 134, 13369 to 133, 2715 to 135)
+        val GUARD_NPCS: Set<Int> = GUARDS.values.toSet()
+
         /** The throne room's levers: `poh_lever_oak_4`, `_teak_4`, `_mag_4`. */
         val LEVERS = setOf(13674, 13672, 13673)
 
@@ -235,6 +298,9 @@ class Dungeon(private val world: World, private val houses: Houses) {
         const val VINE_TICKS = 8
 
         const val TELEPORT_RANGE = 20
+
+        /** GUESSED: after a trap, the player's next is a while off (exploit review R73A-1). */
+        const val TRAP_COOLDOWN = 10L
         private const val TELEPORT_TRIES = 50
 
         /** The open leaves and hidden traps, which no hotspot builds, for use in a house's instance. */
