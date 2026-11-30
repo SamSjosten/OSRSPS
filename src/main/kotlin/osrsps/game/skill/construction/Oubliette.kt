@@ -79,7 +79,7 @@ object OublietteLines : Lines("construction_oubliette", "Player-owned house oubl
  * landing is the pit's first middle tile, and among oubliettes with equally priced pits the one built last; building a
  * trapdoor or ladder builds the other end only where both rooms already stand (one built later starts bare); an open
  * cage door or trapdoor shuts as the house is built again.
- * For part 2: only the owner pulls; a held player can't move until let go or out of the house; the fall comes
+ * For part 2: only the owner pulls, and the floor traps never catch the owner; a held player can't move until let go or out of the house; the fall comes
  * [FALL_TICKS] after the Pull, onto the same tile below (else the pit's first middle tile), the trapdoor showing open
  * for [OPEN_TICKS]; with no oubliette below the trapdoor opens but nobody falls; spikes hurt as the dungeon's spike trap
  * does, 3 to 5. The messages have no source.
@@ -320,7 +320,11 @@ class Oubliette(private val world: World, private val houses: Houses) {
         return house.hotspots.values.filter { it.id == THRONE_FLOOR && it.level == House.GROUND && it.x - baseX in 0..7 && it.z - baseZ in 0..7 }
     }
 
-    /** The players standing on the throne room's floor spaces in that cell, but not its owner (exploit review R74A-4). */
+    /**
+     * The players standing on the throne room's floor spaces in that cell, but not its owner. GUESSED: no Wiki page or
+     * recording says the owner is spared; it follows the dungeon's traps, which spare the owner ([Dungeon]), and keeps the
+     * owner from caging themselves with no way to pull again (exploit review R74A-4).
+     */
     private fun onFloor(house: Houses.Open, cellX: Int, cellZ: Int): List<Player> {
         val tiles = floorTiles(house, cellX, cellZ).mapTo(HashSet()) { Tile(it.x, it.z) }
         return world.onlinePlayers.filter { it.level == House.GROUND && !it.dead && Tile(it.x, it.z) in tiles && houses.houseAt(it.x, it.z) === house && it.saveKey != house.owner }
