@@ -234,7 +234,8 @@ class Stairs(private val world: World, private val houses: Houses, private val f
      */
     private fun climb(player: Player, house: Houses.Open, room: HouseRoom, loc: ZoneLoc, level: Int) {
         val (x, z) = landing(player, house, room, loc) ?: return
-        world.teleport(player, x, z, level)
+        val (tx, tz) = standable(world, house, x, z, level)
+        world.teleport(player, tx, tz, level)
     }
 
     /** Where [climb] puts [player], or null when they are no longer beside [loc] in [house]. */
@@ -412,7 +413,7 @@ class Stairs(private val world: World, private val houses: Houses, private val f
 
         /**
          * After a room upstairs or in the dungeon at [cell] goes: whoever stood in it, and everyone on that floor once no
-         * staircase leads from it, goes to the ground floor on the same tile (GUESSED).
+         * staircase leads from it, goes to the ground floor on the same tile, or the nearest one there they can stand on (GUESSED).
          */
         fun strand(world: World, house: Houses.Open, state: HouseState, cell: Houses.Cell) {
             val way = state.rooms.any { it.floor == cell.floor && connected(state, it) }
@@ -420,8 +421,26 @@ class Stairs(private val world: World, private val houses: Houses, private val f
             for (player in world.onlinePlayers) {
                 if (player.level != cell.floor || !instance.contains(player.x, player.z)) continue
                 val inCell = (player.x - instance.baseX) shr 3 == cell.x && (player.z - instance.baseZ) shr 3 == cell.z
-                if (inCell || !way) world.teleport(player, player.x, player.z, House.GROUND)
+                if (!inCell && way) continue
+                val (x, z) = standable(world, house, player.x, player.z, House.GROUND)
+                world.teleport(player, x, z, House.GROUND)
             }
+        }
+
+        /**
+         * [x], [z] on [level] if a player can stand there, else the nearest tile of [house] there that one can (exploit review
+         * R73A-4: a climb or a stranding kept the tile, furniture or no room under it). GUESSED: nearest by rings out to a
+         * room's width; none found, the tile as it was.
+         */
+        fun standable(world: World, house: Houses.Open, x: Int, z: Int, level: Int): Pair<Int, Int> {
+            if (world.canStand(x, z, level)) return x to z
+            for (r in 1..8) for (dx in -r..r) for (dz in -r..r) {
+                if (maxOf(kotlin.math.abs(dx), kotlin.math.abs(dz)) != r) continue
+                val tx = x + dx
+                val tz = z + dz
+                if (house.instance.contains(tx, tz) && world.canStand(tx, tz, level)) return tx to tz
+            }
+            return x to z
         }
     }
 }

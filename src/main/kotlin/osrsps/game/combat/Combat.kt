@@ -218,8 +218,14 @@ class Combat(
      */
     var passive: (Npc) -> Boolean = { npc -> dummy(npc) }
 
-    /** Whether hitting [npc] gives XP: anything but a [dummy]. */
-    fun paysXp(npc: Npc): Boolean = !dummy(npc)
+    /**
+     * Set by content: whether [Npc] gives no XP for hitting it, and counts for no Slayer task, though it fights as usual:
+     * the house dungeon's guards ([osrsps.game.skill.construction.Dungeon]; OSRS Wiki, Guard space).
+     */
+    var noXp: (Npc) -> Boolean = { false }
+
+    /** Whether hitting [npc] gives XP: anything but a [dummy] or a [noXp] one. */
+    fun paysXp(npc: Npc): Boolean = !dummy(npc) && !noXp(npc)
 
     /**
      * Set by content: for an [Npc] whose hits pay XP by the damage alone, in place of the usual combat XP, the XP for a
