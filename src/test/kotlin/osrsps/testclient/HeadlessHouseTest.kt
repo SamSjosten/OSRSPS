@@ -1794,6 +1794,37 @@ class HeadlessHouseTest {
                 server.onTick { server.world.prizeChest.won(wren, at.x, at.z) }
                 client.await("the key on the ground") { client.messages().firstOrNull { it.text == "[construction_prize_chest.key]" } }
                 assertTrue(server.onTick { server.world.zones.objsAt(wren.x, wren.z, wren.level).any { it.id == PrizeChest.KEY && it.owner == wren.saveKey } })
+
+                // A guest's key opens the chest only when this house gave it, and one kept in the bank counts as held
+                // (exploit review R71C-1).
+                server.login("rook").use { other ->
+                    other.ready()
+                    val rook = server.world.playerNamed("rook")!!
+                    server.onTick {
+                        server.world.teleport(rook, at.x, at.z, House.GROUND)
+                        rook.inventory.add(server.world.objTypes[PrizeChest.KEY]!!, 1)
+                    }
+                    other.await("in the house with a key from elsewhere") { other.position?.takeIf { it == Coord(at.x, at.z, House.GROUND) && other.count(PrizeChest.KEY) == 1 } }
+                    other.locOp(OAK_PRIZE_CHEST, at.x + 1, at.z, PrizeChest.OPEN)
+                    other.await("refused") { other.messages().firstOrNull { it.text == "[construction_prize_chest.need_key]" } }
+                    assertEquals(20_000, server.onTick { wren.house!!.prizeCoins })
+                    // That key held, a game won here gives no other; this house's own key opens the chest.
+                    server.onTick { server.world.prizeChest.won(rook, at.x, at.z) }
+                    assertEquals(1, server.onTick { rook.inventory.count(PrizeChest.KEY) })
+                    server.onTick {
+                        rook.inventory.remove(rook.inventory.contents().first { it.second.id == PrizeChest.KEY }.first, 1)
+                        rook.bank.add(server.world.objTypes[PrizeChest.KEY]!!, 1)
+                        server.world.prizeChest.won(rook, at.x, at.z)
+                    }
+                    assertEquals(0, server.onTick { rook.inventory.count(PrizeChest.KEY) }, "one in the bank counts")
+                    server.onTick {
+                        rook.bank.clear()
+                        server.world.prizeChest.won(rook, at.x, at.z)
+                    }
+                    other.await("this house's key") { if (other.count(PrizeChest.KEY) == 1) Unit else null }
+                    other.locOp(OAK_PRIZE_CHEST, at.x + 1, at.z, PrizeChest.OPEN)
+                    other.await("the prize") { other.messages().firstOrNull { it.text == "[construction_prize_chest.prize coins=20000]" } }
+                }
             }
         }
     }

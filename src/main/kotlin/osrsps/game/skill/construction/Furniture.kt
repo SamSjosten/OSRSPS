@@ -1393,6 +1393,9 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         }
         if (pick != 1 || !houses.stillHere(house, player) || room.built[hotspot.id] != Stairs.stored(room, hotspot.id, Chapel.unlit(loc.id)) || !world.locs.exists(loc)) return
         if (loc.id == House.EXIT_PORTAL && portals(player) <= 1) return
+        // The stores again: something may have gone in while the question was open (exploit review R71C-2).
+        if (world.costumeRoom.holdsAny(player, loc.id) || world.prizeChest.holdsAny(player, loc.id, room)) return
+        if (world.treasureRoom.lastChestHolding(player, loc.id, room)) return
         if (stairs && connects(player, room)) return
         player.anim(BUILD_ANIM)
         // Anyone on the balance beam comes off it first (Codex review on #1018).

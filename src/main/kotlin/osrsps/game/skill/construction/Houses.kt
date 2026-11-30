@@ -703,6 +703,9 @@ class Houses(private val world: World) {
             pick = choice(ConstructionLines.REMOVE_YES, ConstructionLines.REMOVE_NO, title = text(ConstructionLines.REMOVE_TITLE))
         }
         if (pick != 1 || !stillHere(house, player) || state.room(room.x, room.z, room.floor) !== room || supports(state, room)) return
+        // The stores again: coins may have gone in while the question was open (exploit review R71C-2).
+        if (world.prizeChest.holdsRoom(player, room) || world.treasureRoom.holdsRoom(state, room)) return
+        if (room.built.values.any { world.costumeRoom.holdsAny(player, it) }) return
         if (room.floor == House.GROUND && Stairs.down(room) && Stairs.connected(state, room)) return
         state.rooms.remove(room)
         val cell = Cell(room.x, room.z, room.floor)

@@ -40,7 +40,8 @@ object PrizeChestLines : Lines("construction_prize_chest", "Prize chest (Player-
  * and the coins are kept with the house ([HouseState.prizeCoins], saved); a game "offers prizes" while the chest holds
  * coins, and its winner then gets one key unless they carry one; the games are Hangman, the Jester, the Treasure hunt
  * and the elemental balance; Open with a key uses it up and gives every coin held (an empty chest keeps the key); the
- * owner's Open without a key takes the coins back; any key opens any chest; the chest shows open for [OPEN_TICKS]; a
+ * owner's Open without a key takes the coins back; a key opens only the chest of the house that gave it, and stays in
+ * that house ([HouseOnly]; exploit review R71C-1); the chest shows open for [OPEN_TICKS]; a
  * chest holding coins can't be removed. The messages have no source.
  */
 class PrizeChest(private val world: World, private val houses: Houses) {
@@ -62,8 +63,12 @@ class PrizeChest(private val world: World, private val houses: Houses) {
     private fun cellOf(house: Houses.Open, loc: ZoneLoc) =
         Houses.Cell((loc.x - house.instance.baseX) shr 3, (loc.z - house.instance.baseZ) shr 3, loc.level)
 
-    /** Whether the chest at [loc] is the one holding [state]'s coins: they are in one chest, never shared (Codex review on #1090). */
-    private fun holds(house: Houses.Open, state: HouseState, loc: ZoneLoc) = state.prizeCoins > 0 && state.prizeRoom == cellOf(house, loc)
+    /**
+     * Whether the chest at [loc] is the one holding [state]'s coins: they are in one chest, never shared (Codex review on
+     * #1090); coins whose room was lost from the save are held by any chest (exploit review R71C-2).
+     */
+    private fun holds(house: Houses.Open, state: HouseState, loc: ZoneLoc) =
+        state.prizeCoins > 0 && (state.prizeRoom == null || state.prizeRoom == cellOf(house, loc))
 
     private fun deposit(player: Player, loc: ZoneLoc, slot: Int, obj: Int) {
         val (house, state) = houseOf(loc) ?: return
@@ -82,9 +87,13 @@ class PrizeChest(private val world: World, private val houses: Houses) {
         logger.info { "${player.username} put $coins coins in their prize chest (${state.prizeCoins} held)" }
     }
 
+    /** Whose house's chest each player's prize key opens, by save key: the house that gave it (exploit review R71C-1). */
+    private val issued = HashMap<String, String>()
+
     private fun open(player: Player, loc: ZoneLoc) {
         val (house, state) = houseOf(loc) ?: return
-        val keySlot = player.inventory.contents().firstOrNull { it.second.id == KEY }?.first
+        // Only a key this house gave opens its chest (exploit review R71C-1).
+        val keySlot = player.inventory.contents().firstOrNull { it.second.id == KEY }?.first?.takeIf { issued[player.saveKey] == house.owner }
         val owner = house.owner == player.saveKey
         if (keySlot == null && !owner) return world.message(player, PrizeChestLines.NEED_KEY)
         val coins = state.prizeCoins
@@ -94,7 +103,10 @@ class PrizeChest(private val world: World, private val houses: Houses) {
         val stack = player.inventory.count(COINS)
         val room = stack > 0 || keySlot != null || player.inventory.contents().size < osrsps.game.Inventory.INV_CAPACITY
         if (!room || stack + coins > Int.MAX_VALUE) return world.message(player, PrizeChestLines.NO_SPACE)
-        if (keySlot != null) player.inventory.remove(keySlot, 1)
+        if (keySlot != null) {
+            player.inventory.remove(keySlot, 1)
+            issued.remove(player.saveKey)
+        }
         player.inventory.add(type, coins)
         state.prizeCoins = 0
         state.prizeRoom = null
@@ -109,7 +121,9 @@ class PrizeChest(private val world: World, private val houses: Houses) {
         val state = world.onlinePlayers.firstOrNull { it.saveKey == house.owner }?.house ?: return
         val room = state.prizeRoom?.let { state.room(it.x, it.z, it.floor) }
         if (state.prizeCoins <= 0 || room == null || room.built.values.none { it in LIMITS }) return
-        if (winner.inventory.count(KEY) > 0) return
+        // One key at a time, wherever it is kept (exploit review R71C-1).
+        if (winner.inventory.count(KEY) > 0 || winner.bank.count(KEY) > 0) return
+        issued[winner.saveKey] = house.owner
         val key = world.objTypes[KEY] ?: return
         // A full pack: the key goes on the ground at their feet, theirs alone, so the prize isn't lost (Codex review on #1090).
         if (winner.inventory.add(key, 1) <= 0) {
@@ -124,7 +138,9 @@ class PrizeChest(private val world: World, private val houses: Houses) {
     /** Whether [room] of [owner]'s house holds their prize chest's coins. */
     fun holdsRoom(owner: Player, room: HouseRoom): Boolean {
         val state = owner.house ?: return false
-        return state.prizeCoins > 0 && state.prizeRoom == Houses.Cell(room.x, room.z, room.floor)
+        if (state.prizeCoins <= 0) return false
+        // Coins whose room was lost: every games room with a chest holds them (exploit review R71C-2).
+        return state.prizeRoom == Houses.Cell(room.x, room.z, room.floor) || (state.prizeRoom == null && room.built.values.any { it in LIMITS })
     }
 
     companion object {
