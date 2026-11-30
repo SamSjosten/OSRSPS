@@ -1,5 +1,5 @@
 {
- "name": "Edgeville piece step 13b: the Stronghold of Security's third floor. Down the Catacomb of Famine's ladder, back up the dripping vine, the Box of Health once (coins, the Idea emote, a lowered stat restored), the portal to it, a pair of oozing barriers passed without a question once it is claimed, and up the goo covered vine to the start of the floor (::keys on)",
+ "name": "Edgeville piece step 13b: the Stronghold of Security's third floor. Down the Catacomb of Famine's ladder, back up the dripping vine, the Box of Health once (no coins in a scenario; the Idea emote, a lowered stat restored), the portal to it, a pair of oozing barriers passed without a question once it is claimed, and up the goo covered vine to the start of the floor (::keys on)",
  "account": "test",
  "steps": [
   {"step": "waitForLogin"},
@@ -19,8 +19,8 @@
   {"step": "continueDialogue"},
   {"step": "assertDialogue", "contains": "stronghold_of_security.box_reward", "timeoutMs": 10000},
   {"step": "continueDialogue"},
-  {"step": "assertInventory", "item": "Coins", "count": 5000, "timeoutMs": 10000},
   {"step": "assertVarbit", "id": 2311, "value": 1, "timeoutMs": 10000, "comment": "sos_emote_idea: Idea unlocked, the reward claimed"},
+  {"step": "assertInventory", "item": "Coins", "count": 0, "comment": "no coins inside a ::scenario, whose ::reset marks the reward unclaimed again (exploit review R75B-4)"},
   {"step": "command", "text": "::tele 2121 5258 0", "expectMessage": "Teleported to 2121, 5258, 0", "comment": "beside the floor's portal"},
   {"step": "locOption", "locId": 23707, "option": "Use", "x": 2120, "y": 5258},
   {"step": "assertMessage", "contains": "stronghold_of_security.portal_enter", "timeoutMs": 10000},

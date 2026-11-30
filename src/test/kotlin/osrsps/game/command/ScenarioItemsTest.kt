@@ -46,11 +46,12 @@ class ScenarioItemsTest {
             osrsps.game.content.MillLaneMill.VARBIT_SHOW_FLOUR to VarbitType(4003, 6, 6),
             osrsps.game.skill.farming.ToolStore.VARBIT_COMPOST to VarbitType(4004, 0, 7),
             osrsps.game.skill.farming.ToolStore.VARBIT_EXTRA_COMPOST to VarbitType(4004, 8, 15),
+            osrsps.game.content.ZaffBarrel.VARBIT_CLAIMED to VarbitType(4005, 0, 0),
         ),
     )
     private val world = World(
         IntArray(0), CollisionMap().apply { markLoaded(50, 50) }, varTypes, objTypes = types,
-        npcTypes = NpcTypes.of(NpcType(Deaths.GRAVE, "Grave")), scenarios = Scenarios(listOf(kit)),
+        npcTypes = NpcTypes.of(NpcType(Deaths.GRAVE, "Grave")), scenarios = Scenarios(listOf(kit)), zaffDay = { DAY },
     )
     private val player = Player(1, "test", 3222, 3218, 0, varTypes)
     private val replies = mutableListOf<String>()
@@ -179,5 +180,45 @@ class ScenarioItemsTest {
         assertEquals(1000, player.vars.getVarbit(osrsps.game.content.TaiBwoWannai.FAVOUR_VARBIT))
         assertEquals(30, player.vars.getVarbit(osrsps.game.content.MillLaneMill.VARBIT_FLOUR))
         assertEquals(1, player.vars.getVarbit(osrsps.game.content.MillLaneMill.VARBIT_SHOW_FLOUR))
+    }
+
+    @Test
+    fun `Zaff's day and the explorer's ring's uses run on through a scenario and its reset (R75B-2)`() {
+        val zaff = osrsps.game.content.ZaffBarrel.DAY
+        val ring = osrsps.game.content.ExplorersRing.TELEPORTS_USED
+        player.charges[zaff] = 20_000
+        player.charges[ring] = 2
+        run("scenario kit")
+        assertEquals(20_000 to 2, player.charges[zaff] to player.charges[ring], "the day's buy already made")
+        // A buy made in the scenario stays made after it.
+        player.charges[zaff] = 20_001
+        player.charges[ring] = 3
+        run("reset")
+        assertEquals(20_001 to 3, player.charges[zaff] to player.charges[ring])
+    }
+
+    @Test
+    fun `Zaff's barrel shows a day's buy made in a scenario as made after its reset`() {
+        val today = DAY.toInt()
+        val claimed = osrsps.game.content.ZaffBarrel.VARBIT_CLAIMED
+        run("scenario kit")
+        // The buy, as the barrel makes it: the day and the empty barrel.
+        player.charges[osrsps.game.content.ZaffBarrel.DAY] = today
+        player.vars.setVarbit(claimed, 1)
+        run("reset")
+        assertEquals(1, player.vars.getVarbit(claimed), "the barrel empty, as the day's buy is made")
+    }
+
+    @Test
+    fun `resetting the Varrock diary takes the day's buy back, so a script can buy again the same day`() {
+        val claimed = osrsps.game.content.ZaffBarrel.VARBIT_CLAIMED
+        player.charges[osrsps.game.content.ZaffBarrel.DAY] = DAY.toInt()
+        player.vars.setVarbit(claimed, 1)
+        run("diary reset varrock")
+        assertEquals(0 to 0, player.charges[osrsps.game.content.ZaffBarrel.DAY] to player.vars.getVarbit(claimed))
+    }
+
+    private companion object {
+        const val DAY = 20_400L
     }
 }

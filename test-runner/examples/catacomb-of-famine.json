@@ -1,5 +1,5 @@
 {
- "name": "Edgeville piece step 13a: the Stronghold of Security's second floor. Down the Vault of War's ladder, back up and down again, the Grain of Plenty once (coins and the Slap Head emote), the portal to it, a pair of Rickety doors passed without a question once it is claimed, and up a rope to the start of the floor (::keys on)",
+ "name": "Edgeville piece step 13a: the Stronghold of Security's second floor. Down the Vault of War's ladder, back up and down again, the Grain of Plenty once (no coins in a scenario; the Slap Head emote), the portal to it, a pair of Rickety doors passed without a question once it is claimed, and up a rope to the start of the floor (::keys on)",
  "account": "test",
  "steps": [
   {"step": "waitForLogin"},
@@ -20,8 +20,8 @@
   {"step": "continueDialogue"},
   {"step": "assertDialogue", "contains": "stronghold_of_security.grain_reward", "timeoutMs": 10000},
   {"step": "continueDialogue"},
-  {"step": "assertInventory", "item": "Coins", "count": 3000, "timeoutMs": 10000},
   {"step": "assertVarbit", "id": 2310, "value": 1, "timeoutMs": 10000, "comment": "sos_emote_doh: Slap Head unlocked, the reward claimed"},
+  {"step": "assertInventory", "item": "Coins", "count": 0, "comment": "no coins inside a ::scenario, whose ::reset marks the reward unclaimed again (exploit review R75B-4)"},
   {"step": "command", "text": "::tele 2040 5240 0", "expectMessage": "Teleported to 2040, 5240, 0", "comment": "beside the floor's portal"},
   {"step": "locOption", "locId": 19005, "option": "Use", "x": 2039, "y": 5240},
   {"step": "assertMessage", "contains": "stronghold_of_security.portal_enter", "timeoutMs": 10000},
