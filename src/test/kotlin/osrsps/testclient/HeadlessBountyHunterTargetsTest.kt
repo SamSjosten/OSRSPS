@@ -75,6 +75,26 @@ class HeadlessBountyHunterTargetsTest {
         }
     }
 
+    @Test
+    fun `a player in a scenario isn't paired with one who isn't`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("hal").use { a ->
+                server.login("ivy").use { b ->
+                    val world = server.world
+                    a.into(3420, 4092, 1)
+                    val hal = world.playerNamed("hal")!!
+                    val scenario = osrsps.game.Scenario.parse("arena", """{ "position": { "x": 3420, "z": 4092 } }""")
+                    val started = java.util.concurrent.CompletableFuture<Unit>()
+                    world.npcScripts.later(1) { osrsps.game.command.startScenario(world, hal, scenario); started.complete(Unit) }
+                    started.get(10, java.util.concurrent.TimeUnit.SECONDS)
+                    b.into(3421, 4092, 1)
+                    a.awaitTicks(3 * BountyHunterTargets.MATCH_EVERY)
+                    assertNull(BountyHunterTargets.target(world, hal), "no real target for a scenario's player (exploit review R73B-3)")
+                }
+            }
+        }
+    }
+
     private fun HeadlessClient.saw(key: String, times: Int = 1) =
         await("$key x$times") { Unit.takeIf { messages().count { it.text.startsWith("[$key") } >= times } }
 
