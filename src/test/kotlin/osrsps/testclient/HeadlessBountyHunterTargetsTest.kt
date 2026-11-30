@@ -46,18 +46,51 @@ class HeadlessBountyHunterTargetsTest {
                 val gus = world.playerNamed("gus")!!
                 val scenario = osrsps.game.Scenario.parse("bare", """{ "position": { "x": 3222, "z": 3218 } }""")
                 val done = java.util.concurrent.CompletableFuture<Pair<Long, Long>>()
+                var inScenario = -1 to -1
+                var afterReset = -1 to -1
                 world.npcScripts.later(1) {
                     gus.bounty.victims["vic"] = world.tick
                     gus.bounty.cooldownUntil = world.tick + 500
                     gus.bounty.penaltyUntil = world.tick + 3_000
+                    gus.vars[world.customVars.bountyCofferVarp] = 40_000
+                    gus.vars[osrsps.game.content.BountyHunterRewards.VARP_POINTS] = 77
                     osrsps.game.command.startScenario(world, gus, scenario)
+                    // The coffer and points start empty in the scenario, so nothing taken from them comes back twice
+                    // (exploit review R73B-2).
+                    inScenario = gus.vars[world.customVars.bountyCofferVarp] to gus.vars[osrsps.game.content.BountyHunterRewards.VARP_POINTS]
+                    // A skip penalty taken in the scenario keeps its half-points kill through the reset (R73B-4).
+                    gus.bounty.penaltyKillPending = true
                     osrsps.game.command.resetScenario(world, gus)
+                    afterReset = gus.vars[world.customVars.bountyCofferVarp] to gus.vars[osrsps.game.content.BountyHunterRewards.VARP_POINTS]
                     done.complete(gus.bounty.cooldownUntil to gus.bounty.penaltyUntil)
                 }
                 val (cooldown, penalty) = done.get(10, java.util.concurrent.TimeUnit.SECONDS)
                 assertTrue(cooldown > world.tick, "the cooldown kept (exploit review R72C-1)")
                 assertTrue(penalty > world.tick, "the skip penalty kept")
                 assertTrue("vic" in gus.bounty.victims, "the repeat-victim window kept")
+                assertEquals(0 to 0, inScenario, "an empty coffer and no points in the scenario")
+                assertEquals(40_000 to 77, afterReset, "the real ones back at the reset")
+                assertTrue(gus.bounty.penaltyKillPending, "the half-points kill still owed")
+            }
+        }
+    }
+
+    @Test
+    fun `a player in a scenario isn't paired with one who isn't`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("hal").use { a ->
+                server.login("ivy").use { b ->
+                    val world = server.world
+                    a.into(3420, 4092, 1)
+                    val hal = world.playerNamed("hal")!!
+                    val scenario = osrsps.game.Scenario.parse("arena", """{ "position": { "x": 3420, "z": 4092 } }""")
+                    val started = java.util.concurrent.CompletableFuture<Unit>()
+                    world.npcScripts.later(1) { osrsps.game.command.startScenario(world, hal, scenario); started.complete(Unit) }
+                    started.get(10, java.util.concurrent.TimeUnit.SECONDS)
+                    b.into(3421, 4092, 1)
+                    a.awaitTicks(3 * BountyHunterTargets.MATCH_EVERY)
+                    assertNull(BountyHunterTargets.target(world, hal), "no real target for a scenario's player (exploit review R73B-3)")
+                }
             }
         }
     }

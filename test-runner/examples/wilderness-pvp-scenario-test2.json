@@ -1,0 +1,15 @@
+{
+  "name": "Wilderness PvP and scenarios (exploit review R73B-3), two players (run with wilderness-pvp-scenario-test.json on the other VM at the same time): test2, not in a ::scenario, is refused when it tries to attack test, who is in one, at Wilderness level 6 (::keys on)",
+  "account": "test2",
+  "steps": [
+    {"step": "waitForLogin"},
+    {"step": "command", "text": "::keys on", "expectMessage": "Dialogue shows keys"},
+    {"step": "command", "text": "::tele 3091 3560 0", "expectMessage": "Teleported to 3091, 3560, 0", "comment": "Wilderness level 6, beside test"},
+    {"step": "waitTicks", "ticks": 3},
+    {"step": "playerOption", "player": "test", "option": "Attack", "timeoutMs": 120000, "comment": "once test comes, in its scenario"},
+    {"step": "assertMessage", "contains": "[pvp.scenario]", "timeoutMs": 10000, "comment": "a real player can't attack a scenario's one"},
+    {"step": "waitTicks", "ticks": 15, "comment": "time for test's own try"},
+    {"step": "command", "text": "::tele 3222 3218 0", "expectMessage": "Teleported to 3222, 3218, 0", "comment": "out of the Wilderness"},
+    {"step": "command", "text": "::keys off", "expectMessage": "Dialogue shows words"}
+  ]
+}

@@ -149,7 +149,9 @@ object BountyHunterTargets {
         while (waiting.isNotEmpty()) {
             val a = waiting.removeAt(0)
             val b = waiting.firstOrNull {
-                !skipped(world, a, it) && !skipped(world, it, a) && inRange(world, a, it) && inRange(world, it, a) && !sameHost(a.address, it.address)
+                !skipped(world, a, it) && !skipped(world, it, a) && inRange(world, a, it) && inRange(world, it, a) && !sameHost(a.address, it.address) &&
+                    // A player in a ::scenario is paired only with another: their deaths cost nothing real (R73B-3).
+                    (a.scenario == null) == (it.scenario == null)
             } ?: continue
             waiting.remove(b)
             assign(world, a, b)

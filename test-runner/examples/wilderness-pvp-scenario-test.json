@@ -1,0 +1,16 @@
+{
+  "name": "Wilderness PvP and scenarios (exploit review R73B-3), two players (run with wilderness-pvp-scenario-test2.json on the other VM at the same time): test, in a ::scenario, and test2, not in one, are refused when they try to attack each other at Wilderness level 6, both ways (::keys on)",
+  "account": "test",
+  "steps": [
+    {"step": "waitForLogin"},
+    {"step": "command", "text": "::keys on", "expectMessage": "Dialogue shows keys"},
+    {"step": "command", "text": "::scenario lumbridge-bare", "expectMessage": "Started scenario lumbridge-bare.", "comment": "in a scenario; ::reset at the end puts the account back"},
+    {"step": "command", "text": "::tele 3090 3560 0", "expectMessage": "Teleported to 3090, 3560, 0", "comment": "Wilderness level 6, only after the scenario has started"},
+    {"step": "waitTicks", "ticks": 3},
+    {"step": "playerOption", "player": "test2", "option": "Attack", "timeoutMs": 120000, "comment": "once test2 comes"},
+    {"step": "assertMessage", "contains": "[pvp.scenario]", "timeoutMs": 10000, "comment": "a scenario's player can't attack a real one"},
+    {"step": "waitTicks", "ticks": 15, "comment": "time for test2's own try"},
+    {"step": "command", "text": "::reset", "expectMessage": "Back to how you were"},
+    {"step": "command", "text": "::keys off", "expectMessage": "Dialogue shows words"}
+  ]
+}
