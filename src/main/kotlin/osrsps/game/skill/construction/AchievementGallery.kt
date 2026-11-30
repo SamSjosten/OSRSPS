@@ -66,7 +66,7 @@ object AchievementGalleryLines : Lines("construction_achievement_gallery", "Achi
  *
  * Step CON10k: the boss lair display (the Boss lair display page). A boss's jar used on it is stored in the house
  * ([HouseState.lairJars]), one of each kind; Configure picks which stored jar's lair it shows ([HouseState.lairShown]),
- * or none; Jars takes a stored jar back. The house's owner only. GUESSED: the two chat menus (live has its own
+ * or none; Jars takes a stored jar back. The house's owner only; a house with two galleries shows the same lair in both. GUESSED: the two chat menus (live has its own
  * interface), all messages (no source), the first jar stored shows at once, no kill count is checked (holding the jar
  * stands for the kill: the jars drop from their boss only), and no Bank PIN is asked before Jars (the page: "protected
  * by a Bank PIN"; this server has none to ask). Jars stay stored when the display is removed, and show again when one is
@@ -153,10 +153,18 @@ class AchievementGallery(private val world: World, private val houses: Houses) {
     /** The display [loc] in its owner's house [state] shows [jar]'s lair (0: bare), redrawn now. */
     private fun show(loc: ZoneLoc, state: HouseState, jar: Int) {
         state.lairShown = jar
+        redrawAll(loc, state, BLANK_DISPLAY)
+    }
+
+    /**
+     * Draws again every [built] piece in the house where [loc] stands, whose owner's save is [state]: what it shows is the
+     * house's, so a house with two galleries shows the same in both (Codex review on #1130).
+     */
+    private fun redrawAll(loc: ZoneLoc, state: HouseState, built: Int) {
         val house = houses.houseAt(loc.x, loc.z) ?: return
-        val hotspot = house.hotspots[Houses.slot(loc.x, loc.z, loc.level, loc.layer)] ?: return
-        val room = state.room((loc.x - house.instance.baseX) shr 3, (loc.z - house.instance.baseZ) shr 3, loc.level) ?: return
-        world.furniture.redraw(house, room, hotspot.id)
+        for (room in state.rooms) {
+            for ((hotspot, piece) in room.built.entries.toList()) if (piece == built) world.furniture.redraw(house, room, hotspot)
+        }
     }
 
     /** Whether [loc] still stands in a house. */

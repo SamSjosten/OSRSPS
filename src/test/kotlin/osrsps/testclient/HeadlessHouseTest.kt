@@ -2813,6 +2813,8 @@ class HeadlessHouseTest {
                 val gz = House.STARTER_Z
                 server.onTick {
                     player.house!!.rooms += HouseRoom(RoomType.ACHIEVEMENT_GALLERY, gx, gz, built = hashMapOf(GALLERY_LAIR_SPACE to AchievementGallery.BLANK_DISPLAY))
+                    // A second gallery with its own display, which shows the same lair (Codex review on #1130).
+                    player.house!!.rooms += HouseRoom(RoomType.ACHIEVEMENT_GALLERY, gx - 2, gz, built = hashMapOf(GALLERY_LAIR_SPACE to AchievementGallery.BLANK_DISPLAY))
                     for (obj in listOf(JAR_OF_DIRT, JAR_OF_SAND, HAMMER)) player.inventory.add(server.world.objTypes[obj]!!, 1)
                 }
                 client.await("the jars") { if (client.count(JAR_OF_DIRT) == 1 && client.count(JAR_OF_SAND) == 1 && client.count(HAMMER) == 1) Unit else null }
@@ -2846,6 +2848,7 @@ class HeadlessHouseTest {
                 assertEquals(listOf("Jar of Dirt", "Jar of Sand", "[construction_achievement_gallery.lair_blank]"), menu.options)
                 client.chooseOption(2)
                 client.await("the Kalphite Queen") { if (client.shown(KQ_DISPLAY, dx, dz)) Unit else null }
+                client.await("in the other gallery too") { if (client.shown(KQ_DISPLAY, dx - 16, dz)) Unit else null }
 
                 // A guest can't work it.
                 server.login("lars").use { guest ->
@@ -2864,6 +2867,7 @@ class HeadlessHouseTest {
                 client.chooseOption(2)
                 client.await("the sand back") { if (client.count(JAR_OF_SAND) == 1) Unit else null }
                 client.await("bare again") { if (client.shown(AchievementGallery.BLANK_DISPLAY, dx, dz)) Unit else null }
+                client.await("both bare") { if (server.world.locs.at(dx - 16, dz, House.GROUND).any { it.id == AchievementGallery.BLANK_DISPLAY }) Unit else null }
                 assertEquals(listOf(JAR_OF_DIRT) to 0, server.onTick { state.lairJars.toList() to state.lairShown })
                 val saved = server.onTick { HouseSaves.fromJson(HouseSaves.toJson(state.also { it.lairShown = JAR_OF_DIRT })) }
                 assertEquals(listOf(JAR_OF_DIRT) to JAR_OF_DIRT, saved.lairJars.toList() to saved.lairShown)
