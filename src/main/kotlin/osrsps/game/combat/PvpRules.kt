@@ -20,6 +20,7 @@ object PvpLines : Lines("pvp", "Wilderness") {
     val TELEBLOCKED = line("teleblocked", "A player's Tele Block landed on you, naming the caster (words from the Wiki's Tele Block page)", "name")
     val TELEBLOCK_REMOVED = line("teleblock_removed", "You were credited with killing the player whose Tele Block was on you, naming them (words from the Wiki's Tele Block page)", "name")
     val TELEBLOCK_ALREADY = line("teleblock_already", "Tele Block cast on a player who is Tele Blocked already (Wiki, Tele Block: immune while it lasts; the words unsourced)")
+    val SCENARIO = line("scenario", "Attack between a player in a ::scenario (the Leagues Tutor's loadouts) and one who isn't (exploit review R73B-3; the words unsourced)")
     val TELEPORT_BLOCKED = line("teleport_blocked", "Any teleport tried while Tele Blocked (the words unsourced)")
 }
 
@@ -36,6 +37,9 @@ object PvpRules {
         if (own == 0) return listOf(PvpLines.NOT_IN_WILDERNESS)
         val theirs = Wilderness.pvpLevel(target.x, target.z)
         if (theirs == 0) return listOf(PvpLines.TARGET_NOT_IN_WILDERNESS)
+        // A scenario's player risks nothing real, so they fight only each other: a scenario death is no PvP death, but
+        // their kill of a real player cost that player everything (exploit review R73B-3). GUESSED: no live rule.
+        if ((attacker.scenario == null) != (target.scenario == null)) return listOf(PvpLines.SCENARIO)
         // Bounty Hunter targets may fight from any combat levels apart (step N7).
         if (!BountyHunterTargets.paired(attacker, target) && !Wilderness.inRange(attacker.skills.combatLevel, own, target.skills.combatLevel, theirs)) {
             return listOf(PvpLines.LEVEL_DIFFERENCE, PvpLines.MOVE_DEEPER)

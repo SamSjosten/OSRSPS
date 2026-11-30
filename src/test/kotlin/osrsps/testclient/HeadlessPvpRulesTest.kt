@@ -118,4 +118,29 @@ class HeadlessPvpRulesTest {
             }
         }
     }
+
+    @Test
+    fun `a player in a scenario and one who isn't can't fight each other`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("kai").use { a ->
+                server.login("lee").use { b ->
+                    a.await("the login rebuild") { a.position }
+                    b.await("the login rebuild") { b.position }
+                    val world = server.world
+                    val kai = world.playerNamed("kai")!!
+                    val scenario = osrsps.game.Scenario.parse("wild", """{ "position": { "x": 3090, "z": 3540 } }""")
+                    val started = java.util.concurrent.CompletableFuture<Unit>()
+                    world.npcScripts.later(1) { osrsps.game.command.startScenario(world, kai, scenario); started.complete(Unit) }
+                    started.get(10, java.util.concurrent.TimeUnit.SECONDS)
+                    a.await("kai in the Wilderness") { a.position?.takeIf { it == Coord(3090, 3540, 0) } }
+                    b.tele(3091, 3540)
+                    a.await("lee in view") { a.otherPlayers().takeIf { it.isNotEmpty() } }
+                    // Exploit review R73B-3: either way round.
+                    a.refusedWith(PvpLines.SCENARIO) { a.playerOp(b.index, PlayerOps.ATTACK) }
+                    b.await("kai in view") { b.otherPlayers().takeIf { it.isNotEmpty() } }
+                    b.refusedWith(PvpLines.SCENARIO) { b.playerOp(a.index, PlayerOps.ATTACK) }
+                }
+            }
+        }
+    }
 }

@@ -309,6 +309,9 @@ class HeadlessPvpDeathTest {
                     killer.tele(3090, LEVEL_25)
                     victim.tele(3091, LEVEL_25)
                     lia.scenario = "pvp"
+                    // Both in one, as the runner's pairs are: a scenario's player fights only another (R73B-3).
+                    val kai = world.playerNamed("kai")!!
+                    kai.scenario = "pvp"
                     killer.await("the victim in view again") { killer.otherPlayers().takeIf { it.isNotEmpty() } }
                     killer.playerOp(victim.index, PlayerOps.ATTACK)
                     killer.await("another hit on lia") { lia.pvpDamage["kai"] }
@@ -316,6 +319,7 @@ class HeadlessPvpDeathTest {
                     victim.await("[combat.dead] again") { victim.messages().count { it.text == "[combat.dead]" }.takeIf { it >= 2 } }
                     assertNull(lia.deathKiller, "no killer for a scenario death")
                     lia.scenario = null
+                    kai.scenario = null
                 }
             }
         }
