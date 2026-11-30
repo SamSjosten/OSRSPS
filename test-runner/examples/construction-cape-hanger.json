@@ -1,0 +1,231 @@
+{
+  "name": "Construction step CON10l: an achievement gallery's cape hanger shows a fire cape used on it, which is admired and taken back (::keys on)",
+  "account": "test",
+  "steps": [
+    {
+      "step": "waitForLogin"
+    },
+    {
+      "step": "command",
+      "text": "::keys on",
+      "expectMessage": "Dialogue shows keys"
+    },
+    {
+      "step": "command",
+      "text": "::scenario construction",
+      "expectMessage": "Started scenario construction.",
+      "comment": "beside the estate agent with 1,000 coins and no house; ::reset at the end takes the house away again"
+    },
+    {
+      "step": "npcOption",
+      "npc": "Estate agent",
+      "option": "Talk-to"
+    },
+    {
+      "step": "assertDialogue",
+      "contains": "[estate_agent.greeting]"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "chooseOption",
+      "text": "[estate_agent.how_get]"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "chooseOption",
+      "text": "[estate_agent.yes_please]"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "assertDialogue",
+      "contains": "[estate_agent.sold_book]"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "assertInventory",
+      "item": "Construction guide",
+      "count": 1
+    },
+    {
+      "step": "command",
+      "text": "::setlevel construction 80",
+      "expectMessage": "80",
+      "comment": "the gallery and the cape hanger need 80"
+    },
+    {
+      "step": "command",
+      "text": "::item 995 200000",
+      "expectMessage": "200,000",
+      "comment": "the achievement gallery's price"
+    },
+    {
+      "step": "command",
+      "text": "::tele 2953 3224 0",
+      "expectMessage": "Teleported to 2953, 3224, 0"
+    },
+    {
+      "step": "waitTicks",
+      "ticks": 3
+    },
+    {
+      "step": "locOption",
+      "locId": 15478,
+      "option": "Build mode"
+    },
+    {
+      "step": "waitTicks",
+      "ticks": 4,
+      "comment": "the house is a new instance: the region redraws"
+    },
+    {
+      "step": "locOption",
+      "locId": 15313,
+      "option": "Build",
+      "comment": "the garden's south doorway, onto the yard"
+    },
+    {
+      "step": "assertInterface",
+      "interfaceId": 212,
+      "timeoutMs": 10000,
+      "comment": "poh_add_room"
+    },
+    {
+      "step": "clickWidget",
+      "interfaceId": 212,
+      "component": 62,
+      "comment": "the achievement gallery's button"
+    },
+    {
+      "step": "chooseOption",
+      "text": "[construction.build_room]",
+      "comment": "its north doorway meets the garden's: no turning needed"
+    },
+    {
+      "step": "assertNoDialogue"
+    },
+    {
+      "step": "assertInventory",
+      "item": "Coins",
+      "count": 0,
+      "timeoutMs": 5000
+    },
+    {
+      "step": "command",
+      "text": "::item 8786 1",
+      "expectMessage": "Marble block",
+      "comment": "the cape hanger: a marble block and a gold leaf"
+    },
+    {
+      "step": "command",
+      "text": "::item 8784 1",
+      "expectMessage": "Gold leaf"
+    },
+    {
+      "step": "command",
+      "text": "::item 2347 1",
+      "expectMessage": "Hammer"
+    },
+    {
+      "step": "command",
+      "text": "::item 8794 1",
+      "expectMessage": "Saw"
+    },
+    {
+      "step": "locOption",
+      "locId": 29144,
+      "option": "Build",
+      "comment": "the display space"
+    },
+    {
+      "step": "assertInterface",
+      "interfaceId": 458,
+      "timeoutMs": 10000,
+      "comment": "poh_furniture_creation"
+    },
+    {
+      "step": "clickWidget",
+      "interfaceId": 458,
+      "component": 6,
+      "comment": "slot 3, after the mounted emblem and coins: the cape hanger"
+    },
+    {
+      "step": "assertStat",
+      "skill": "Construction",
+      "xp": 1986868,
+      "timeoutMs": 5000,
+      "comment": "level 80's 1,986,068 XP and the hanger's 800"
+    },
+    {
+      "step": "assertInventory",
+      "item": "Gold leaf",
+      "count": 0
+    },
+    {
+      "step": "command",
+      "text": "::item 6570 1",
+      "expectMessage": "Fire cape"
+    },
+    {
+      "step": "useItemOnLoc",
+      "itemId": 6570,
+      "locId": 29166,
+      "comment": "poh_mounted_capestand_blank"
+    },
+    {
+      "step": "assertMessage",
+      "contains": "construction_achievement_gallery.cape_hung"
+    },
+    {
+      "step": "assertInventory",
+      "item": "Fire cape",
+      "count": 0
+    },
+    {
+      "step": "locOption",
+      "locId": 29169,
+      "option": "Admire",
+      "comment": "poh_mounted_fire_cape"
+    },
+    {
+      "step": "waitTicks",
+      "ticks": 3
+    },
+    {
+      "step": "locOption",
+      "locId": 29169,
+      "option": "Take"
+    },
+    {
+      "step": "assertInventory",
+      "item": "Fire cape",
+      "count": 1,
+      "timeoutMs": 5000
+    },
+    {
+      "step": "assertMessage",
+      "contains": "construction_achievement_gallery.cape_taken"
+    },
+    {
+      "step": "command",
+      "text": "::reset",
+      "expectMessage": "Back to how you were"
+    }
+  ]
+}

@@ -1235,7 +1235,7 @@ object FurnitureBuilds {
     }
 
     /** Every built loc type, each with Remove as its op 5. */
-    val BUILT_LOCS: Set<Int> get() = BUILDS.values.flatMapTo(HashSet()) { it.variants.values + it.loc } + PortalDestinations.DIRECTED + Chapel.THEMED_LOCS + Chapel.LIT + AchievementGallery.DISPLAYS - NONE
+    val BUILT_LOCS: Set<Int> get() = BUILDS.values.flatMapTo(HashSet()) { it.variants.values + it.loc } + PortalDestinations.DIRECTED + Chapel.THEMED_LOCS + Chapel.LIT + AchievementGallery.SHOWN_LOCS - NONE
 
     /** Hotspots and what is built on them: the house's locs that need handlers in its instance. */
     val INSTANCE_LOCS: Set<Int> get() = HOTSPOTS.keys + BUILT_LOCS
@@ -1473,7 +1473,7 @@ class Furniture(private val world: World, private val houses: Houses, internal v
             val built = room.built[spot.id]
             val shows = when {
                 built != null && built in Oubliette.MAGIC_CAGES -> if (circle) null else spot.copy(id = built).also { circle = true }
-                built != null -> spot.copy(id = AchievementGallery.shown(world.playerBySaveKey(house.owner)?.house, Stairs.shown(room, spot.id, built)))
+                built != null -> spot.copy(id = world.playerBySaveKey(house.owner).let { owner -> AchievementGallery.shown(owner?.house, owner, Stairs.shown(room, spot.id, built)) })
                 else -> spot
             }
             world.locs.setPermanent(spot.x, spot.z, spot.level, spot.layer, shows)

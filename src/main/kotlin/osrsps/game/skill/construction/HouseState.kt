@@ -184,10 +184,12 @@ class HouseState(
     val lairJars: MutableList<Int> = ArrayList(),
     /** The jar (one of [lairJars]) whose lair the display shows, 0 for none ([AchievementGallery]). */
     var lairShown: Int = 0,
+    /** The cape hung on the cape hanger and its hood, if it needs one; empty for none ([AchievementGallery]). */
+    val capeHanger: MutableList<Int> = ArrayList(),
 ) {
     fun room(x: Int, z: Int, floor: Int = House.GROUND): HouseRoom? = rooms.firstOrNull { it.x == x && it.z == z && it.floor == floor }
 
-    fun copy(): HouseState = HouseState(location, rooms.mapTo(ArrayList()) { it.copy() }, prizeCoins, prizeRoom, servant, servantUses, moneyBag, ArrayList(servantHeld), treasure, ArrayList(lairJars), lairShown)
+    fun copy(): HouseState = HouseState(location, rooms.mapTo(ArrayList()) { it.copy() }, prizeCoins, prizeRoom, servant, servantUses, moneyBag, ArrayList(servantHeld), treasure, ArrayList(lairJars), lairShown, ArrayList(capeHanger))
 
     companion object {
         /**
@@ -242,6 +244,7 @@ object HouseSaves {
         if (house.treasure > 0) put("treasure", house.treasure)
         if (house.lairJars.isNotEmpty()) putJsonArray("lairJars") { for (jar in house.lairJars) add(jar) }
         if (house.lairShown != 0) put("lairShown", house.lairShown)
+        if (house.capeHanger.isNotEmpty()) putJsonArray("capeHanger") { for (obj in house.capeHanger) add(obj) }
         if (house.servantHeld.isNotEmpty()) {
             putJsonArray("servantHeld") {
                 for (obj in house.servantHeld) addJsonObject {
@@ -337,8 +340,22 @@ object HouseSaves {
         val lairShown = json["lairShown"]?.jsonPrimitive?.int?.takeIf { it in lairJars } ?: 0
         return HouseState(
             location, rooms, prizeCoins, if (prizeCoins > 0) prizeRoom else null, servant, if (servant == null) 0 else servantUses, moneyBag, servantHeld, treasure,
-            lairJars, lairShown,
+            lairJars, lairShown, capeHanger(json),
         )
+    }
+
+    /**
+     * The cape hanger's cape and hood from [json]: a cape that hangs, then its hood if it needs one. Anything else is
+     * dropped, not the house (logged).
+     */
+    private fun capeHanger(json: JsonObject): MutableList<Int> {
+        val saved = json["capeHanger"]?.jsonArray?.mapNotNull { it.jsonPrimitive.intOrNull } ?: return ArrayList()
+        val cape = saved.firstOrNull()?.let { AchievementGallery.CAPES[it] }
+        if (cape == null || saved.drop(1) != listOfNotNull(cape.hood)) {
+            if (saved.isNotEmpty()) logger.warn { "Dropped a cape hanger's $saved" }
+            return ArrayList()
+        }
+        return saved.toMutableList()
     }
 
     /** Whether this server builds [loc] on [hotspot] in a [type] room: the garden's exit portal, or CON3's furniture. */

@@ -3,6 +3,7 @@ package osrsps.game.skill.construction
 import io.github.oshai.kotlinlogging.KotlinLogging
 import osrsps.game.GameLines
 import osrsps.game.Player
+import osrsps.game.Skill
 import osrsps.game.World
 import osrsps.game.bank.setVarbitIfKnown
 import osrsps.game.combat.Spellbook
@@ -36,6 +37,12 @@ object AchievementGalleryLines : Lines("construction_achievement_gallery", "Achi
     val LAIR_CONFIGURE_TITLE = line("lair_configure_title", "the title of a boss lair display's Configure menu of lairs; words guessed (live has its own interface)")
     val LAIR_JARS_TITLE = line("lair_jars_title", "the title of a boss lair display's Jars menu, to take a jar back; words guessed (live has its own interface)")
     val LAIR_BLANK = line("lair_blank", "Configure's option for showing no lair, the display left bare (no source)")
+    val CAPE_OWNER_ONLY = line("cape_owner_only", "a cape used on, or Take on, a cape hanger by anyone but the house's owner (no source)")
+    val CAPE_NOT_CAPE = line("cape_not_cape", "something that can't be hung used on a cape hanger (no source)")
+    val CAPE_ALREADY = line("cape_already", "a cape used on a cape hanger that already shows one (no source)")
+    val CAPE_NEED_HOOD = line("cape_need_hood", "a cape used on a cape hanger without its hood in the pack (the Cape hanger page: both are needed; no source for the words)", "hood")
+    val CAPE_HUNG = line("cape_hung", "a cape hung on a cape hanger (no source)", "cape")
+    val CAPE_TAKEN = line("cape_taken", "Take on a mounted cape: it comes back (no source)", "cape")
 }
 
 /**
@@ -61,8 +68,7 @@ object AchievementGalleryLines : Lines("construction_achievement_gallery", "Achi
  * GUESSED: Venerate plays the praying animation ([PRAY_ANIM]) and says which book is open (the words wait on a
  * recording); the occult altar's Venerate offers the three other books in a chat menu; the box's two chat menus (live
  * has its own interface, `poh_jewellery_box`), and the teleport as the jewellery's own with no message.
- * Left out for now: the adventure log's and quest list's Read (no quests here), the cape hanger's capes and the mounted
- * pieces' Admire (step CON10l).
+ * Left out: the adventure log's and quest list's Read (no quests here).
  *
  * Step CON10k: the boss lair display (the Boss lair display page). A boss's jar used on it is stored in the house
  * ([HouseState.lairJars]), one of each kind; Configure picks which stored jar's lair it shows ([HouseState.lairShown]),
@@ -71,6 +77,15 @@ object AchievementGalleryLines : Lines("construction_achievement_gallery", "Achi
  * stands for the kill: the jars drop from their boss only), and no Bank PIN is asked before Jars (the page: "protected
  * by a Bank PIN"; this server has none to ask). Jars stay stored when the display is removed, and show again when one is
  * built.
+ *
+ * Step CON10l: the cape hanger and the mounted emblem and coins (the Cape hanger and Mounted emblem pages). A cape that
+ * hangs ([CAPES]: the prestige capes, skillcapes, quest point, music and diary capes, and max capes) used on the bare
+ * hanger hangs there with its hood, which it needs (the page: "both the hood and the skillcape"); the hanger shows it
+ * ([HouseState.capeHanger]), an untrimmed skillcape as trimmed once the owner has two 99s. Take gives both back. Anyone
+ * may Admire a mounted cape, emblem or coins (the praying animation, the pages say). GUESSED: the owner only hangs and
+ * takes; a hanger showing a cape refuses another until it is taken; Take needs room for both; the messages (no source);
+ * the cape stays hung when the hanger is removed, and shows again on a new one; a house with two galleries shows its one cape on both hangers. Left out: the capes' perks (Teleport,
+ * Search, Spellbook, Perks, Commune, Rename Boat), which do nothing yet.
  */
 class AchievementGallery(private val world: World, private val houses: Houses) {
     fun register() {
@@ -79,6 +94,12 @@ class AchievementGallery(private val world: World, private val houses: Houses) {
             world.handlers.onLoc(display, JARS) { op -> arriveDelay(); jars(this, op.loc ?: return@onLoc) }
             world.handlers.onObjOnLoc(display) { op -> arriveDelay(); putJar(player, op.loc ?: return@onObjOnLoc, op.sub, op.obj) }
         }
+        for (hanger in HANGERS) world.handlers.onObjOnLoc(hanger) { op -> arriveDelay(); hang(player, op.loc ?: return@onObjOnLoc, op.obj) }
+        for (mounted in MOUNTED_CAPES) {
+            world.handlers.onLoc(mounted, TAKE) { op -> arriveDelay(); takeCape(player, op.loc ?: return@onLoc) }
+        }
+        // Anyone may admire a mounted cape, emblem or coins (the Cape hanger and Mounted emblem pages).
+        for (admired in MOUNTED_CAPES + MOUNTED_PIECES) world.handlers.onLoc(admired, ADMIRE) { op -> arriveDelay(); if (stands(op.loc ?: return@onLoc)) player.anim(PRAY_ANIM) }
         for ((altar, book) in ALTARS) world.handlers.onLoc(altar, VENERATE) { op -> arriveDelay(); venerate(player, op.loc ?: return@onLoc, book) }
         world.handlers.onLoc(OCCULT, VENERATE) { op -> arriveDelay(); occultMenu(this, op.loc ?: return@onLoc) }
         for (option in 2..4) {
@@ -91,11 +112,7 @@ class AchievementGallery(private val world: World, private val houses: Houses) {
     }
 
     /** [player]'s own house's save, where [loc] stands in it; else a message and null (the display is its owner's only). */
-    private fun ownDisplay(player: Player, loc: ZoneLoc): HouseState? {
-        val house = houses.houseAt(loc.x, loc.z) ?: return null
-        if (house.owner != player.saveKey) return null.also { world.message(player, AchievementGalleryLines.LAIR_OWNER_ONLY) }
-        return player.house
-    }
+    private fun ownDisplay(player: Player, loc: ZoneLoc): HouseState? = ownHouse(player, loc, AchievementGalleryLines.LAIR_OWNER_ONLY)
 
     /** The jar names, as the cache has them. */
     private fun jarName(jar: Int): String = world.objTypes[jar]?.name ?: "?"
@@ -148,6 +165,51 @@ class AchievementGallery(private val world: World, private val houses: Houses) {
         if (state.lairShown == jar) show(loc, state, 0)
         world.message(player, AchievementGalleryLines.LAIR_TAKEN, "jar" to jarName(jar))
         logger.info { "${player.username} took a ${jarName(jar)} from their boss lair display" }
+    }
+
+    /** A cape used on a cape hanger: hung, with its hood when it has one, if the hanger shows none. */
+    private fun hang(player: Player, loc: ZoneLoc, obj: Int) {
+        if (!stands(loc)) return
+        val state = ownHouse(player, loc, AchievementGalleryLines.CAPE_OWNER_ONLY) ?: return
+        val cape = CAPES[obj] ?: return world.message(player, AchievementGalleryLines.CAPE_NOT_CAPE)
+        if (state.capeHanger.isNotEmpty()) return world.message(player, AchievementGalleryLines.CAPE_ALREADY)
+        val capeSlot = player.inventory.contents().firstOrNull { it.second.id == obj }?.first ?: return
+        val hoodSlot = cape.hood?.let { hood ->
+            player.inventory.contents().firstOrNull { it.second.id == hood }?.first
+                ?: return world.message(player, AchievementGalleryLines.CAPE_NEED_HOOD, "hood" to (world.objTypes[hood]?.name ?: "?"))
+        }
+        if (player.inventory.remove(capeSlot, 1) != 1) return
+        if (hoodSlot != null && player.inventory.remove(hoodSlot, 1) != 1) {
+            // The hood was found a moment ago, so this shouldn't happen; if it does, the cape goes back rather than being lost.
+            world.objTypes[obj]?.let { player.inventory.add(it, 1) }
+            return
+        }
+        state.capeHanger += listOfNotNull(obj, cape.hood)
+        redrawAll(loc, state, CAPE_HANGER)
+        world.message(player, AchievementGalleryLines.CAPE_HUNG, "cape" to (world.objTypes[obj]?.name ?: "?"))
+        logger.info { "${player.username} hung a ${world.objTypes[obj]?.name} on their cape hanger" }
+    }
+
+    /** Take on a mounted cape: the cape and its hood back, the hanger bare again; with no room for both, nothing moves. */
+    private fun takeCape(player: Player, loc: ZoneLoc) {
+        if (!stands(loc)) return
+        val state = ownHouse(player, loc, AchievementGalleryLines.CAPE_OWNER_ONLY) ?: return
+        val hung = state.capeHanger.toList()
+        if (hung.isEmpty()) return
+        val types = hung.map { world.objTypes[it] ?: return }
+        if (player.inventory.freeSlots < types.size) return world.message(player, GameLines.NO_SPACE)
+        for (type in types) player.inventory.add(type, 1)
+        state.capeHanger.clear()
+        redrawAll(loc, state, CAPE_HANGER)
+        world.message(player, AchievementGalleryLines.CAPE_TAKEN, "cape" to (types.first().name ?: "?"))
+        logger.info { "${player.username} took a ${types.first().name} from their cape hanger" }
+    }
+
+    /** [player]'s own house's save where [loc] stands, else [refusal] said and null. */
+    private fun ownHouse(player: Player, loc: ZoneLoc, refusal: osrsps.game.dialogue.Line): HouseState? {
+        val house = houses.houseAt(loc.x, loc.z) ?: return null
+        if (house.owner != player.saveKey) return null.also { world.message(player, refusal) }
+        return player.house
     }
 
     /** The display [loc] in its owner's house [state] shows [jar]'s lair (0: bare), redrawn now. */
@@ -277,11 +339,86 @@ class AchievementGallery(private val world: World, private val houses: Houses) {
         /** The bare display and every lair it can show. */
         val DISPLAYS: Set<Int> = setOf(BLANK_DISPLAY) + LAIRS.values
 
-        /** What the built bare display [loc] shows in a house whose save is [state]: the lair chosen, else itself. */
-        fun shown(state: HouseState?, loc: Int): Int = if (loc != BLANK_DISPLAY) loc else state?.lairShown?.let { LAIRS[it] } ?: loc
+        /** Every loc a built bare display or hanger may show as. */
+        val SHOWN_LOCS: Set<Int> get() = DISPLAYS + HANGERS
 
-        /** The built loc behind a shown display [loc]: the bare display for any lair, else [loc] itself. */
-        fun built(loc: Int): Int = if (loc in DISPLAYS) BLANK_DISPLAY else loc
+        /**
+         * What built [loc] shows in a house whose save is [state] and whose owner is [owner]: the bare boss lair display as
+         * the lair chosen, the bare cape hanger as the cape hung on it; else [loc] itself.
+         */
+        fun shown(state: HouseState?, owner: Player?, loc: Int): Int = when (loc) {
+            BLANK_DISPLAY -> state?.lairShown?.let { LAIRS[it] } ?: loc
+            CAPE_HANGER -> state?.capeHanger?.firstOrNull()?.let { CAPES[it] }?.let { cape ->
+                // The Cape hanger page: an untrimmed skillcape shows trimmed once its owner has a second 99 (GUESSED: any
+                // two skills at level 99, counted as the house is drawn).
+                if (cape.trimmed != null && owner != null && Skill.entries.count { owner.skills.baseLevel(it) >= 99 } >= 2) cape.trimmed else cape.loc
+            } ?: loc
+            else -> loc
+        }
+
+        /** The built loc behind a shown [loc]: the bare display for any lair, the bare hanger for any cape, else [loc] itself. */
+        fun built(loc: Int): Int = when (loc) {
+            in DISPLAYS -> BLANK_DISPLAY
+            in HANGERS -> CAPE_HANGER
+            else -> loc
+        }
+
+        /** Admire on a mounted cape, emblem or coins; Take on a mounted cape. */
+        const val ADMIRE = 1
+        const val TAKE = 4
+
+        /** The bare cape hanger (`poh_mounted_capestand_blank`), the one built. */
+        const val CAPE_HANGER = 29166
+
+        /** The mounted emblem and coins (`poh_mounted_emblem`, `_coins`). */
+        val MOUNTED_PIECES = setOf(29164, 29165)
+
+        /** A cape that hangs: the loc it shows as, the hood it needs (the Cape hanger page), and the trimmed loc an untrimmed skillcape turns into. */
+        class Cape(val loc: Int, val hood: Int? = null, val trimmed: Int? = null)
+
+        /**
+         * Each cape that hangs, by item (the Cape hanger page; the `poh_mounted_*` locs): the fire, infernal, champion's,
+         * mythical and Xeric's capes; every skillcape, untrimmed and trimmed, with its hood; the quest point, music and
+         * achievement diary capes with theirs; and the max capes with their hoods (the imbued ancient one as the imbued
+         * Zamorak one, the page's bug).
+         */
+        val CAPES: Map<Int, Cape> = buildMap {
+            put(6570, Cape(29169))
+            put(21295, Cape(26713))
+            put(21439, Cape(30403))
+            put(22114, Cape(31983))
+            for ((i, loc) in (32537..32541).withIndex()) put(22388 + 2 * i, Cape(loc))
+            // Skillcapes: the untrimmed item, then trimmed, then hood, and the two mounted locs.
+            for ((item, loc) in listOf(
+                9747 to 29182, 9750 to 29220, 9753 to 29190, 9756 to 29212, 9759 to 29210, 9762 to 29206, 9765 to 29214,
+                9768 to 29202, 9771 to 29180, 9774 to 29200, 9777 to 29222, 9780 to 29188, 9783 to 29198, 9786 to 29216,
+                9789 to 29184, 9792 to 29208, 9795 to 29218, 9798 to 29196, 9801 to 29186, 9804 to 29194, 9807 to 29224,
+                9810 to 29192, 9948 to 29204,
+            )) {
+                put(item, Cape(loc, hood = item + 2, trimmed = loc + 1))
+                put(item + 1, Cape(loc + 1, hood = item + 2))
+            }
+            put(31288, Cape(58664, hood = 31292, trimmed = 58665))
+            put(31290, Cape(58665, hood = 31292))
+            put(9813, Cape(29178, hood = 9814))
+            put(13068, Cape(29179, hood = 9814))
+            put(13221, Cape(29176, hood = 13223))
+            put(13222, Cape(29177, hood = 13223))
+            put(19476, Cape(29167, hood = 13070))
+            put(13069, Cape(29168, hood = 13070))
+            for ((cape, hood, loc) in listOf(
+                Triple(13280, 13281, 29170), Triple(13329, 13330, 29171), Triple(13331, 13332, 29172), Triple(13333, 13334, 29173),
+                Triple(13335, 13336, 29174), Triple(13337, 13338, 29175), Triple(20760, 20764, 29625), Triple(21285, 21282, 26714),
+                Triple(21776, 21778, 31979), Triple(21780, 21782, 31980), Triple(21784, 21786, 31981), Triple(21898, 21900, 31982),
+                Triple(24855, 24857, 39621), Triple(27363, 27366, 46226), Triple(28902, 28904, 50706), Triple(34625, 34627, 31980),
+            )) put(cape, Cape(loc, hood = hood))
+        }
+
+        /** Every mounted cape's loc. */
+        val MOUNTED_CAPES: Set<Int> = CAPES.values.flatMapTo(HashSet()) { listOfNotNull(it.loc, it.trimmed) }
+
+        /** The bare hanger and every cape it shows. */
+        val HANGERS: Set<Int> = setOf(CAPE_HANGER) + MOUNTED_CAPES
 
         /** The ancient, lunar and dark altars (poh_altar_ancient, _lunar, _dark), with their book. */
         val ALTARS: Map<Int, Int> = mapOf(29147 to Spellbook.ANCIENT, 29148 to Spellbook.LUNAR, 29149 to Spellbook.ARCEUUS)
