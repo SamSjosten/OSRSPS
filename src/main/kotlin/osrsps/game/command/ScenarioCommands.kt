@@ -168,6 +168,7 @@ private fun start(world: World, player: Player, scenario: Scenario) {
         house.prizeCoins = 0
         house.prizeRoom = null
         house.servantHeld.clear()
+        for (room in house.rooms) room.built.remove(-osrsps.game.skill.construction.TreasureRoom.TREASURE_SPACE)
     }
     player.costumes.clear()
     // Only the target goes: Bounty Hunter's timers, skips and repeat-victim window run on through the scenario and its
