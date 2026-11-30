@@ -166,6 +166,10 @@ class HeadlessHouseTest {
         LocType(MOUNTED_ATTACK_CAPE, "Mounted Attack Cape", ops = listOf("Admire", null, null, "Take", null), collision = LocCollisionType(width = 1, length = 1)),
         LocType(MOUNTED_ATTACK_CAPE + 1, "Mounted Attack Cape (t)", ops = listOf("Admire", null, null, "Take", null), collision = LocCollisionType(width = 1, length = 1)),
         // The portal nexus room's nexus and amulet spaces, its nexuses and its mounted amulets, bare and configured (CON10m).
+        // The league hall's second pedestal space and its trophy case space, and what is built there (CON10o).
+        hotspot(LEAGUE_PEDESTAL_SPACE, "Pedestal space", 2), hotspot(TROPHY_CASE_SPACE, "Trophy case space", 2),
+        LocType(41065, "Trophy pedestal", ops = listOf(null, "Inspect", null, null, "Remove"), collision = LocCollisionType(width = 2, length = 2)),
+        LocType(41155, "Oak trophy case", ops = listOf(null, "Open", null, null, "Remove"), collision = LocCollisionType(width = 2, length = 2)),
         hotspot(NEXUS_SPACE, "Portal Nexus space", 2), hotspot(AMULET_SPACE_A, "Amulet space"), hotspot(AMULET_SPACE_B, "Amulet space"),
         LocType(33408, "Portal Nexus", ops = listOf("Teleport", "Teleport Menu", "Configuration", "Upgrade", "Remove"), collision = LocCollisionType(width = 2, length = 2)),
         LocType(33409, "Portal Nexus", ops = listOf("Teleport", "Teleport Menu", "Configuration", "Upgrade", "Remove"), collision = LocCollisionType(width = 2, length = 2)),
@@ -357,6 +361,8 @@ class HeadlessHouseTest {
         objs[JAR_OF_DIRT] = ObjType(JAR_OF_DIRT, "Jar of Dirt")
         for ((id, name) in listOf(FIRE_CAPE to "Fire cape", ATTACK_CAPE to "Attack cape", ATTACK_CAPE + 2 to "Attack hood")) objs[id] = ObjType(id, name)
         objs[JAR_OF_SAND] = ObjType(JAR_OF_SAND, "Jar of Sand")
+        objs[ROPE] = ObjType(ROPE, "Rope")
+        objs[RED_DYE] = ObjType(RED_DYE, "Red dye")
         // The portal nexus room's materials, the ancient tablet, and the digsite pendants the jewellery file needs (CON10m).
         for ((id, name) in listOf(MARBLE_BLOCK to "Marble block", XERIC_INERT to "Xeric's talisman (inert)", CURATORS_MEDALLION to "Curator's medallion",
             PortalNexus.ANCIENT_TABLET to "Ancient tablet")) objs[id] = ObjType(id, name)
@@ -596,6 +602,10 @@ class HeadlessHouseTest {
                 add(ZoneLoc(AMULET_SPACE_A, LocShape.CENTREPIECE_STRAIGHT, 0, RoomType.PORTAL_NEXUS.templateX + 1, RoomType.PORTAL_NEXUS.templateZ + 1, 0))
                 add(ZoneLoc(AMULET_SPACE_B, LocShape.CENTREPIECE_STRAIGHT, 0, RoomType.PORTAL_NEXUS.templateX + 6, RoomType.PORTAL_NEXUS.templateZ + 1, 0))
                 doors(RoomType.PORTAL_NEXUS.templateX, RoomType.PORTAL_NEXUS.templateZ, listOf(0, 1, 2, 3)).forEach(::add)
+                // The league hall's second pedestal space and its trophy case space where the cache has them.
+                add(ZoneLoc(LEAGUE_PEDESTAL_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, RoomType.LEAGUE_HALL.templateX + 3, RoomType.LEAGUE_HALL.templateZ + 6, 0))
+                add(ZoneLoc(TROPHY_CASE_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, RoomType.LEAGUE_HALL.templateX + 6, RoomType.LEAGUE_HALL.templateZ + 0, 0))
+                doors(RoomType.LEAGUE_HALL.templateX, RoomType.LEAGUE_HALL.templateZ, listOf(0, 2, 3)).forEach(::add)
                 // Its two lamp spaces, either side of the altar a row up.
                 add(ZoneLoc(LAMP_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, chapel.templateX + 2, chapel.templateZ + 4, 0))
                 add(ZoneLoc(LAMP_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, chapel.templateX + 4, chapel.templateZ + 4, 0))
@@ -650,6 +660,7 @@ class HeadlessHouseTest {
                     RoomType.MENAGERIE_OUTDOORS.id to listOf(petHouses, emptyList(), habitats, scratchingPosts, arenas, petLists, feeders),
                     RoomType.ACHIEVEMENT_GALLERY.id to listOf(galleryAltars, emptyList(), jewelleryBoxes),
                     RoomType.PORTAL_NEXUS.id to listOf(nexuses, emptyList(), emptyList(), mountedAmulets, mountedAmulets),
+                    RoomType.LEAGUE_HALL.id to listOf(emptyList(), pedestals, emptyList(), emptyList(), trophyCases),
                 ),
             ),
             // The treasure chest's first three lists, a set of one item each (the cache's hold reward sets).
@@ -724,6 +735,9 @@ class HeadlessHouseTest {
         FurnitureOption(5802, "Marble portal nexus", 22705, listOf(MARBLE_BLOCK to 4), level = 72, upgradeFrom = 1),
         FurnitureOption(5803, "Gilded portal nexus", 22706, listOf(MARBLE_BLOCK to 4, GOLD_LEAF to 2), level = 82, upgradeFrom = 1),
     )
+    /** The league hall's trophy pedestal and oak trophy case, as the cache has them (rows 6008 and 6013). */
+    private val pedestals = listOf(FurnitureOption(6008, "Trophy pedestal", 25351, listOf(LIMESTONE_BRICK to 4, ROPE to 1, RED_DYE to 1), level = 27))
+    private val trophyCases = listOf(FurnitureOption(6013, "Oak trophy case", 25353, listOf(OAK_PLANK to 6), level = 36))
     private val mountedAmulets = listOf(
         FurnitureOption(5806, "Mounted Xeric's talisman", 22708, listOf(MAHOGANY_PLANK to 1, GOLD_LEAF to 1, LIZARDMAN_FANG to 5000, XERIC_INERT to 1), level = 72),
         FurnitureOption(5807, "Mounted Digsite pendant", 22709, listOf(MAHOGANY_PLANK to 1, GOLD_LEAF to 1, CURATORS_MEDALLION to 1), level = 82),
@@ -3209,6 +3223,52 @@ class HeadlessHouseTest {
     }
 
     @Test
+    fun `a league hall's pedestal space builds its own pedestal, its trophy case builds, and a pedestal is removed`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("lars").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("lars")!!
+                val gx = House.STARTER_X + 1
+                val gz = House.STARTER_Z
+                server.onTick {
+                    // Its west door meets the garden's east one.
+                    player.house!!.rooms += HouseRoom(RoomType.LEAGUE_HALL, gx, gz)
+                    for ((obj, count) in listOf(HAMMER to 1, SAW to 1, LIMESTONE_BRICK to 4, ROPE to 1, RED_DYE to 1, OAK_PLANK to 6)) player.inventory.add(server.world.objTypes[obj]!!, count)
+                }
+                client.command("setlevel construction 36")
+                val xp = client.await("level 36") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.level == 36 } }.xp
+                client.await("the materials") { if (client.count(OAK_PLANK) == 6 && client.count(RED_DYE) == 1) Unit else null }
+                val at = client.goIn(House.BUILD_MODE)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val rx = instance.baseX + (gx shl 3)
+                val rz = instance.baseZ + (gz shl 3)
+                fun pick(loc: Int, x: Int, z: Int) {
+                    client.locOp(loc, x, z, House.BUILD)
+                    client.await("the creation menu on $loc") { if (Furniture.MENU in client.openInterfaces()) Unit else null }
+                    client.resumePause(Furniture.MENU, Furniture.MENU_CONTENTS, 1)
+                }
+
+                // The second pedestal space's own trophy pedestal (poh_leaguehall_pedestal_2_simple).
+                pick(LEAGUE_PEDESTAL_SPACE, rx + 3, rz + 6)
+                client.await("the second pedestal") { if (client.shown(41065, rx + 3, rz + 6)) Unit else null }
+                client.await("its XP") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.xp == xp + 86 } }
+                pick(TROPHY_CASE_SPACE, rx + 6, rz)
+                client.await("the oak trophy case") { if (client.shown(41155, rx + 6, rz)) Unit else null }
+                client.await("its XP") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.xp == xp + 86 + 360 } }
+                assertEquals(41065, server.onTick { player.house!!.room(gx, gz)!!.built[LEAGUE_PEDESTAL_SPACE] })
+                val saved = server.onTick { HouseSaves.fromJson(HouseSaves.toJson(player.house!!)) }
+                assertEquals(41065, saved.room(gx, gz)!!.built[LEAGUE_PEDESTAL_SPACE])
+
+                client.locOp(41065, rx + 3, rz + 6, Furniture.REMOVE)
+                client.menu("construction.remove_furniture_yes", "construction.remove_furniture_no")
+                client.chooseOption(1)
+                client.await("the space back") { if (client.shown(LEAGUE_PEDESTAL_SPACE, rx + 3, rz + 6)) Unit else null }
+            }
+        }
+    }
+
+    @Test
     fun `a superior garden's pool is built, upgraded and drunk from, and its theme lays its ground over the theme spaces`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("lena").use { client ->
@@ -5302,6 +5362,10 @@ class HeadlessHouseTest {
         const val GALLERY_BOX_SPACE = 29142
         const val GALLERY_LAIR_SPACE = 29143
         const val NEXUS_SPACE = 33346
+        const val LEAGUE_PEDESTAL_SPACE = 41025
+        const val ROPE = 954
+        const val RED_DYE = 1763
+        const val TROPHY_CASE_SPACE = 41027
         const val AMULET_SPACE_A = 33352
         const val AMULET_SPACE_B = 33353
         const val MARBLE_BLOCK = 8786

@@ -81,6 +81,11 @@ object FurnitureBuilds {
     private const val MIDDLE = "middle"
     private const val SIDE = "side"
     private const val CORNER = "corner"
+
+    /** The league hall's three pedestal spaces, whose pedestals are each their own loc (CON10o). */
+    private const val PEDESTAL_1 = "pedestal_1"
+    private const val PEDESTAL_2 = "pedestal_2"
+    private const val PEDESTAL_3 = "pedestal_3"
     private const val SCROLLS = "scrolls"
     private const val CROCKERY = "crockery"
     private const val STOOL = "stool"
@@ -375,6 +380,20 @@ object FurnitureBuilds {
         33351 to Hotspot(RoomType.PORTAL_NEXUS, 2),
         33352 to Hotspot(RoomType.PORTAL_NEXUS, 3),
         33353 to Hotspot(RoomType.PORTAL_NEXUS, 4),
+        // The league hall (step CON10o): its three pedestal spaces, each with its own pedestals, its rug spaces, and its
+        // trophy case, banner stand, outfit stand, statue and accomplishment scroll spaces (poh_leaguehall_*_hotspot),
+        // the room's places in order.
+        41024 to Hotspot(RoomType.LEAGUE_HALL, 0, PEDESTAL_1),
+        41025 to Hotspot(RoomType.LEAGUE_HALL, 1, PEDESTAL_2),
+        41026 to Hotspot(RoomType.LEAGUE_HALL, 2, PEDESTAL_3),
+        41031 to Hotspot(RoomType.LEAGUE_HALL, 3, MIDDLE),
+        41032 to Hotspot(RoomType.LEAGUE_HALL, 3, SIDE),
+        41033 to Hotspot(RoomType.LEAGUE_HALL, 3, CORNER),
+        41027 to Hotspot(RoomType.LEAGUE_HALL, 4),
+        41028 to Hotspot(RoomType.LEAGUE_HALL, 5),
+        41029 to Hotspot(RoomType.LEAGUE_HALL, 6),
+        41030 to Hotspot(RoomType.LEAGUE_HALL, 7),
+        41034 to Hotspot(RoomType.LEAGUE_HALL, 8),
     )
 
     // The combat ring space's tiles, by their loc names: poh_gr_1_wall_combat, _bluecorner, _cobat_corner, _everything,
@@ -1027,6 +1046,25 @@ object FurnitureBuilds {
         // The mounted Xeric's talisman and digsite pendant, bare (poh_amulet_xeric, poh_amulet_digsite; [PortalNexus.shown]).
         5806 to Build(PortalNexus.XERIC, 500),
         5807 to Build(PortalNexus.DIGSITE, 800),
+        // The league hall (step CON10o; the League hall page's XP). Trophy and ornate trophy pedestals, each pedestal space
+        // its own (poh_leaguehall_pedestal_1_simple to _3_decorative, empty).
+        6008 to Build(41035, 86, mapOf(PEDESTAL_1 to 41035, PEDESTAL_2 to 41065, PEDESTAL_3 to 41095)),
+        6009 to Build(41050, 2_106, mapOf(PEDESTAL_1 to 41050, PEDESTAL_2 to 41080, PEDESTAL_3 to 41110)),
+        // Its rug and opulent rug (poh_leaguehall_rug_corner_1, _side_1, _middle_1, and the _2s).
+        6010 to rug(41129, 41127, 41125, 60),
+        6011 to rug(41130, 41128, 41126, 360),
+        // Oak and mahogany trophy cases, banner stand and ornate banner stand, oak and mahogany outfit stands, league
+        // statue and ornate league statue, and the accomplishment scroll, all empty (poh_leaguehall_trophycase_oak, ...).
+        6013 to Build(41155, 360),
+        6014 to Build(41157, 1_440),
+        6015 to Build(41159, 40),
+        6016 to Build(41162, 1_300),
+        6017 to Build(41165, 240),
+        6018 to Build(41172, 860),
+        6019 to Build(41179, 120),
+        6020 to Build(41180, 3_600),
+        6022 to Build(41182, 310),
+        // Left out: the Trailblazer rug (6012) and globe (6021) and the Raging Echoes rug (5528), from Leagues rewards.
     )
 
     /**
@@ -1163,6 +1201,15 @@ object FurnitureBuilds {
         (RoomType.PORTAL_NEXUS to 2) to 5535..5538,
         (RoomType.PORTAL_NEXUS to 3) to 5806..5807,
         (RoomType.PORTAL_NEXUS to 4) to 5806..5807,
+        (RoomType.LEAGUE_HALL to 0) to 6008..6009,
+        (RoomType.LEAGUE_HALL to 1) to 6008..6009,
+        (RoomType.LEAGUE_HALL to 2) to 6008..6009,
+        (RoomType.LEAGUE_HALL to 3) to listOf(6010, 6011, 6012, 5528),
+        (RoomType.LEAGUE_HALL to 4) to 6013..6014,
+        (RoomType.LEAGUE_HALL to 5) to 6015..6016,
+        (RoomType.LEAGUE_HALL to 6) to 6017..6018,
+        (RoomType.LEAGUE_HALL to 7) to 6019..6021,
+        (RoomType.LEAGUE_HALL to 8) to listOf(6022),
     )
 
     /** The balance beam's row ([CombatRoom.offBeam]). */

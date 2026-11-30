@@ -134,4 +134,16 @@ class FurnitureBuildsTest {
         assertEquals(PortalNexus.XERIC, AchievementGallery.built(33413))
         assertEquals(PortalNexus.DIGSITE, AchievementGallery.built(33418))
     }
+
+    @Test
+    fun `the league hall's pieces build on their places, each pedestal space its own pedestal, and have examines`() {
+        for ((space, rows) in listOf(41024 to 6008..6009, 41025 to 6008..6009, 41026 to 6008..6009, 41031 to 6010..6011, 41027 to 6013..6014,
+            41028 to 6015..6016, 41029 to 6017..6018, 41030 to 6019..6020, 41034 to 6022..6022)) {
+            for (row in rows) assertTrue(FurnitureBuilds.buildsAt(space, row, RoomType.LEAGUE_HALL), "row $row on $space")
+        }
+        assertTrue(!FurnitureBuilds.buildsAt(41031, 6012, RoomType.LEAGUE_HALL) && !FurnitureBuilds.buildsAt(41030, 6021, RoomType.LEAGUE_HALL), "the Leagues rewards are left out")
+        assertEquals(mapOf(41024 to 41035, 41025 to 41065, 41026 to 41095).values.toList(), listOf(41024, 41025, 41026).map { FurnitureBuilds.BUILDS.getValue(6008).locFor(FurnitureBuilds.HOTSPOTS.getValue(it).variant) })
+        val built = listOf(41035, 41050, 41065, 41080, 41095, 41110, 41155, 41157, 41159, 41162, 41165, 41172, 41179, 41180, 41182) + (41125..41130)
+        for (id in built) assertTrue(osrsps.game.content.Examines.loc(id) != null && id in FurnitureBuilds.BUILT_LOCS, "loc $id")
+    }
 }
