@@ -112,7 +112,8 @@
     "Locs: Karamja (step K5.2): every other named loc type on Karamja (Musa Point, Brimhaven, the jungle, Shilo Village, Tai Bwo Wannai, the Kharazi Jungle, Cairn Isle, Crandor, the Ship Yard), in the Brimhaven Dungeon, the volcano's dungeon, the Shilo gem mine and Mor Ul Rek (the 242 cache, 2026-11-29), keyed one per id. Not Sailing's charting, docking and ship locs, the house portal and advertisement (Construction), nor the gates and timber defences K4.3 left out. Words come from the Wiki; a loc with no Wiki text keeps an empty line.",
     "Construction step CON10j (2026-11-30): the achievement gallery's built furniture (the altars, adventure logs, jewellery boxes, boss lair display, mounted display and quest list), one per piece from its own page; the occult altar and the jewellery boxes are multilocs, keyed by their first form with the placed multiloc and the other forms under also.",
     "Construction step CON10k (2026-11-30): each lair the boss lair display shows, from the Boss lair display page's list of displays.",
-    "Construction step CON10l (2026-11-30): each cape the cape hanger shows, from the Cape hanger page's infoboxes (prestige, 99, 99 (t) and max)."
+    "Construction step CON10l (2026-11-30): each cape the cape hanger shows, from the Cape hanger page's infoboxes (prestige, 99, 99 (t) and max).",
+    "Construction step CON10m (2026-11-30): the portal nexus room's nexuses and mounted amulets, from their own pages' infoboxes; each mounted amulet keyed by its bare loc with its configured ones under also."
   ],
   "npcs": [
     {"npc": 0, "name": "Tool Leprechaun"},
@@ -3506,6 +3507,11 @@
     {"loc": 32539, "name": "Mounted Xeric's Sentinel", "wiki": "Cape hanger page, Prestige infobox"},
     {"loc": 32540, "name": "Mounted Xeric's General", "wiki": "Cape hanger page, Prestige infobox"},
     {"loc": 32541, "name": "Mounted Xeric's Champion", "wiki": "Cape hanger page, Prestige infobox"},
+    {"loc": 33408, "name": "Portal Nexus", "wiki": "Marble portal nexus page, infobox"},
+    {"loc": 33409, "name": "Portal Nexus", "wiki": "Gilded portal nexus page, infobox"},
+    {"loc": 33410, "name": "Portal Nexus", "wiki": "Crystalline portal nexus page, infobox"},
+    {"loc": 33419, "name": "Xeric's Talisman", "also": [33411, 33412, 33413, 33414, 33415], "wiki": "Mounted xeric's talisman page, infobox"},
+    {"loc": 33420, "name": "Digsite Pendant", "also": [33416, 33417, 33418], "wiki": "Mounted digsite pendant page, infobox"},
     {"loc": 34653, "name": "Alchemical Hydra display", "wiki": "Boss lair display page, list of displays (Alchemical Hydra)"},
     {"loc": 34805, "name": "Rubble"},
     {"loc": 34833, "name": "Sarachnis display", "wiki": "Boss lair display page, list of displays (Sarachnis)"},

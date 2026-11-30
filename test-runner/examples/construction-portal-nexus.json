@@ -1,0 +1,321 @@
+{
+  "name": "Construction step CON10m: a portal nexus room added off the garden takes the marble nexus and its gilded upgrade, the mounted Xeric's talisman configured to Xeric's Glade, and the mounted digsite pendant, whose Teleport menu goes to the Digsite (::keys on)",
+  "account": "test",
+  "steps": [
+    {
+      "step": "waitForLogin"
+    },
+    {
+      "step": "command",
+      "text": "::keys on",
+      "expectMessage": "Dialogue shows keys"
+    },
+    {
+      "step": "command",
+      "text": "::scenario construction",
+      "expectMessage": "Started scenario construction.",
+      "comment": "beside the estate agent with 1,000 coins and no house; ::reset at the end takes the house away again"
+    },
+    {
+      "step": "npcOption",
+      "npc": "Estate agent",
+      "option": "Talk-to"
+    },
+    {
+      "step": "assertDialogue",
+      "contains": "[estate_agent.greeting]"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "chooseOption",
+      "text": "[estate_agent.how_get]"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "chooseOption",
+      "text": "[estate_agent.yes_please]"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "assertDialogue",
+      "contains": "[estate_agent.sold_book]"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "assertInventory",
+      "item": "Construction guide",
+      "count": 1
+    },
+    {
+      "step": "command",
+      "text": "::setlevel construction 82",
+      "expectMessage": "82",
+      "comment": "the nexus room needs 72; the gilded nexus and the digsite pendant 82"
+    },
+    {
+      "step": "command",
+      "text": "::item 995 200000",
+      "expectMessage": "200,000",
+      "comment": "the portal nexus room's price"
+    },
+    {
+      "step": "command",
+      "text": "::tele 2953 3224 0",
+      "expectMessage": "Teleported to 2953, 3224, 0"
+    },
+    {
+      "step": "waitTicks",
+      "ticks": 3
+    },
+    {
+      "step": "locOption",
+      "locId": 15478,
+      "option": "Build mode"
+    },
+    {
+      "step": "waitTicks",
+      "ticks": 4,
+      "comment": "the house is a new instance: the region redraws"
+    },
+    {
+      "step": "locOption",
+      "locId": 15313,
+      "option": "Build",
+      "comment": "the garden's south doorway, onto the yard"
+    },
+    {
+      "step": "assertInterface",
+      "interfaceId": 212,
+      "timeoutMs": 10000,
+      "comment": "poh_add_room"
+    },
+    {
+      "step": "clickWidget",
+      "interfaceId": 212,
+      "component": 28,
+      "comment": "the portal nexus room's button"
+    },
+    {
+      "step": "chooseOption",
+      "text": "[construction.build_room]",
+      "comment": "its north doorway meets the garden's: no turning needed"
+    },
+    {
+      "step": "assertNoDialogue"
+    },
+    {
+      "step": "assertInventory",
+      "item": "Coins",
+      "count": 0,
+      "timeoutMs": 5000
+    },
+    {
+      "step": "command",
+      "text": "::item 8786 8",
+      "expectMessage": "Marble block",
+      "comment": "the marble nexus (4) and its upgrade to gilded (4 and 2 gold leaf)"
+    },
+    {
+      "step": "command",
+      "text": "::item 8784 4",
+      "expectMessage": "Gold leaf",
+      "comment": "two for the gilded nexus, one for each mounted amulet"
+    },
+    {
+      "step": "command",
+      "text": "::item 8782 2",
+      "expectMessage": "Mahogany plank"
+    },
+    {
+      "step": "command",
+      "text": "::item 13391 5000",
+      "expectMessage": "Lizardman fang"
+    },
+    {
+      "step": "command",
+      "text": "::item 13392 1",
+      "expectMessage": "Xeric's talisman (inert)"
+    },
+    {
+      "step": "command",
+      "text": "::item 22710 1",
+      "expectMessage": "Curator's medallion"
+    },
+    {
+      "step": "command",
+      "text": "::item 2347 1",
+      "expectMessage": "Hammer"
+    },
+    {
+      "step": "command",
+      "text": "::item 8794 1",
+      "expectMessage": "Saw"
+    },
+    {
+      "step": "locOption",
+      "locId": 33346,
+      "option": "Build",
+      "comment": "poh_telenexus_1, the nexus space"
+    },
+    {
+      "step": "assertInterface",
+      "interfaceId": 458,
+      "timeoutMs": 10000,
+      "comment": "poh_furniture_creation"
+    },
+    {
+      "step": "clickWidget",
+      "interfaceId": 458,
+      "component": 4,
+      "comment": "slot 1: the marble nexus"
+    },
+    {
+      "step": "assertStat",
+      "skill": "Construction",
+      "xp": 2423087,
+      "timeoutMs": 5000,
+      "comment": "level 82's 2,421,087 XP and the marble nexus's 2,000"
+    },
+    {
+      "step": "locOption",
+      "locId": 33408,
+      "option": "Upgrade",
+      "comment": "poh_nexus_portal_1"
+    },
+    {
+      "step": "assertInterface",
+      "interfaceId": 458,
+      "timeoutMs": 10000
+    },
+    {
+      "step": "clickWidget",
+      "interfaceId": 458,
+      "component": 4,
+      "comment": "slot 1: the gilded nexus, the one upgrade"
+    },
+    {
+      "step": "assertStat",
+      "skill": "Construction",
+      "xp": 2425687,
+      "timeoutMs": 5000,
+      "comment": "and the gilded nexus's 2,600"
+    },
+    {
+      "step": "assertInventory",
+      "item": "Marble block",
+      "count": 0
+    },
+    {
+      "step": "locOption",
+      "locId": 33352,
+      "option": "Build",
+      "comment": "poh_nexus_4_amulet, the first amulet space"
+    },
+    {
+      "step": "assertInterface",
+      "interfaceId": 458,
+      "timeoutMs": 10000
+    },
+    {
+      "step": "clickWidget",
+      "interfaceId": 458,
+      "component": 4,
+      "comment": "slot 1: the mounted Xeric's talisman"
+    },
+    {
+      "step": "assertStat",
+      "skill": "Construction",
+      "xp": 2426187,
+      "timeoutMs": 5000,
+      "comment": "and the talisman's 500"
+    },
+    {
+      "step": "assertInventory",
+      "item": "Lizardman fang",
+      "count": 0
+    },
+    {
+      "step": "locOption",
+      "locId": 33353,
+      "option": "Build",
+      "comment": "poh_nexus_5_amulet, the second amulet space"
+    },
+    {
+      "step": "assertInterface",
+      "interfaceId": 458,
+      "timeoutMs": 10000
+    },
+    {
+      "step": "clickWidget",
+      "interfaceId": 458,
+      "component": 5,
+      "comment": "slot 2: the mounted digsite pendant"
+    },
+    {
+      "step": "assertStat",
+      "skill": "Construction",
+      "xp": 2426987,
+      "timeoutMs": 5000,
+      "comment": "and the pendant's 800"
+    },
+    {
+      "step": "locOption",
+      "locId": 33419,
+      "option": "Configuration",
+      "comment": "poh_amulet_xeric, bare"
+    },
+    {
+      "step": "chooseOption",
+      "text": "Glade",
+      "comment": "the place the first option goes to"
+    },
+    {
+      "step": "assertMessage",
+      "contains": "construction_portal_nexus.configured"
+    },
+    {
+      "step": "waitTicks",
+      "ticks": 2
+    },
+    {
+      "step": "locOption",
+      "locId": 33420,
+      "option": "Teleport menu",
+      "comment": "poh_amulet_digsite, bare"
+    },
+    {
+      "step": "chooseOption",
+      "text": "Digsite"
+    },
+    {
+      "step": "assertLocation",
+      "x": 3341,
+      "y": 3445,
+      "plane": 0,
+      "timeoutMs": 8000,
+      "comment": "the digsite pendant's Digsite tile"
+    },
+    {
+      "step": "command",
+      "text": "::reset",
+      "expectMessage": "Back to how you were"
+    }
+  ]
+}

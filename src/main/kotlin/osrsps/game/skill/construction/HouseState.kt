@@ -4,6 +4,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.add
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.buildJsonObject
@@ -186,10 +187,16 @@ class HouseState(
     var lairShown: Int = 0,
     /** The cape hung on the cape hanger and its hood, if it needs one; empty for none ([AchievementGallery]). */
     val capeHanger: MutableList<Int> = ArrayList(),
+    /** The place the mounted Xeric's talisman's first option goes to, 1 to 5, or 0 for none ([PortalNexus]). */
+    var xericLeft: Int = 0,
+    /** The place the mounted digsite pendant's first option goes to, 1 to 3, or 0 for none ([PortalNexus]). */
+    var digsiteLeft: Int = 0,
+    /** Whether an ancient tablet has opened Xeric's Honour on the owner's mounted talisman ([PortalNexus]). */
+    var xericHonour: Boolean = false,
 ) {
     fun room(x: Int, z: Int, floor: Int = House.GROUND): HouseRoom? = rooms.firstOrNull { it.x == x && it.z == z && it.floor == floor }
 
-    fun copy(): HouseState = HouseState(location, rooms.mapTo(ArrayList()) { it.copy() }, prizeCoins, prizeRoom, servant, servantUses, moneyBag, ArrayList(servantHeld), treasure, ArrayList(lairJars), lairShown, ArrayList(capeHanger))
+    fun copy(): HouseState = HouseState(location, rooms.mapTo(ArrayList()) { it.copy() }, prizeCoins, prizeRoom, servant, servantUses, moneyBag, ArrayList(servantHeld), treasure, ArrayList(lairJars), lairShown, ArrayList(capeHanger), xericLeft, digsiteLeft, xericHonour)
 
     companion object {
         /**
@@ -245,6 +252,9 @@ object HouseSaves {
         if (house.lairJars.isNotEmpty()) putJsonArray("lairJars") { for (jar in house.lairJars) add(jar) }
         if (house.lairShown != 0) put("lairShown", house.lairShown)
         if (house.capeHanger.isNotEmpty()) putJsonArray("capeHanger") { for (obj in house.capeHanger) add(obj) }
+        if (house.xericLeft != 0) put("xericLeft", house.xericLeft)
+        if (house.digsiteLeft != 0) put("digsiteLeft", house.digsiteLeft)
+        if (house.xericHonour) put("xericHonour", true)
         if (house.servantHeld.isNotEmpty()) {
             putJsonArray("servantHeld") {
                 for (obj in house.servantHeld) addJsonObject {
@@ -341,6 +351,10 @@ object HouseSaves {
         return HouseState(
             location, rooms, prizeCoins, if (prizeCoins > 0) prizeRoom else null, servant, if (servant == null) 0 else servantUses, moneyBag, servantHeld, treasure,
             lairJars, lairShown, capeHanger(json),
+            // A first option out of range is dropped, not the house.
+            (json["xericLeft"]?.jsonPrimitive?.intOrNull ?: 0).takeIf { it in PortalNexus.XERIC_SHOWN.indices } ?: 0,
+            (json["digsiteLeft"]?.jsonPrimitive?.intOrNull ?: 0).takeIf { it in PortalNexus.DIGSITE_SHOWN.indices } ?: 0,
+            json["xericHonour"]?.jsonPrimitive?.booleanOrNull ?: false,
         )
     }
 

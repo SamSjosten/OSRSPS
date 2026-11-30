@@ -61,6 +61,7 @@ import osrsps.game.skill.construction.CombatRoom
 import osrsps.game.skill.construction.CostumeData
 import osrsps.game.skill.construction.CostumeList
 import osrsps.game.skill.construction.AchievementGallery
+import osrsps.game.skill.construction.PortalNexus
 import osrsps.game.skill.construction.HouseSaves
 import osrsps.game.skill.construction.CostumeRoom
 import osrsps.game.skill.construction.CostumeSet
@@ -164,6 +165,18 @@ class HeadlessHouseTest {
         LocType(MOUNTED_FIRE_CAPE, "Mounted Fire Cape", ops = listOf("Admire", null, null, "Take", null), collision = LocCollisionType(width = 1, length = 1)),
         LocType(MOUNTED_ATTACK_CAPE, "Mounted Attack Cape", ops = listOf("Admire", null, null, "Take", null), collision = LocCollisionType(width = 1, length = 1)),
         LocType(MOUNTED_ATTACK_CAPE + 1, "Mounted Attack Cape (t)", ops = listOf("Admire", null, null, "Take", null), collision = LocCollisionType(width = 1, length = 1)),
+        // The portal nexus room's nexus and amulet spaces, its nexuses and its mounted amulets, bare and configured (CON10m).
+        hotspot(NEXUS_SPACE, "Portal Nexus space", 2), hotspot(AMULET_SPACE_A, "Amulet space"), hotspot(AMULET_SPACE_B, "Amulet space"),
+        LocType(33408, "Portal Nexus", ops = listOf("Teleport", "Teleport Menu", "Configuration", "Upgrade", "Remove"), collision = LocCollisionType(width = 2, length = 2)),
+        LocType(33409, "Portal Nexus", ops = listOf("Teleport", "Teleport Menu", "Configuration", "Upgrade", "Remove"), collision = LocCollisionType(width = 2, length = 2)),
+        LocType(PortalNexus.XERIC, "Xeric's Talisman", ops = listOf(null, "Teleport menu", "Configuration", null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(PortalNexus.DIGSITE, "Digsite Pendant", ops = listOf(null, "Teleport menu", "Configuration", null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        *listOf("Look out", "Glade", "Inferno", "Heart", "Honour").mapIndexed { i, place ->
+            LocType(33411 + i, "Xeric's Talisman", ops = listOf(place, "Teleport menu", "Configuration", null, "Remove"), collision = LocCollisionType(width = 1, length = 1))
+        }.toTypedArray(),
+        *listOf("Digsite", "Fossil Island", "Lithkren").mapIndexed { i, place ->
+            LocType(33416 + i, "Digsite Pendant", ops = listOf(place, "Teleport menu", "Configuration", null, "Remove"), collision = LocCollisionType(width = 1, length = 1))
+        }.toTypedArray(),
         LocType(AchievementGallery.BLANK_DISPLAY, "Boss lair display", ops = listOf("Configure", "Jars", null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(KRAKEN_DISPLAY, "Kraken display", ops = listOf("Configure", "Jars", null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(KQ_DISPLAY, "Kalphite Queen display", ops = listOf("Configure", "Jars", null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
@@ -344,6 +357,15 @@ class HeadlessHouseTest {
         objs[JAR_OF_DIRT] = ObjType(JAR_OF_DIRT, "Jar of Dirt")
         for ((id, name) in listOf(FIRE_CAPE to "Fire cape", ATTACK_CAPE to "Attack cape", ATTACK_CAPE + 2 to "Attack hood")) objs[id] = ObjType(id, name)
         objs[JAR_OF_SAND] = ObjType(JAR_OF_SAND, "Jar of Sand")
+        // The portal nexus room's materials, the ancient tablet, and the digsite pendants the jewellery file needs (CON10m).
+        for ((id, name) in listOf(MARBLE_BLOCK to "Marble block", XERIC_INERT to "Xeric's talisman (inert)", CURATORS_MEDALLION to "Curator's medallion",
+            PortalNexus.ANCIENT_TABLET to "Ancient tablet")) objs[id] = ObjType(id, name)
+        for ((id, name) in listOf(GOLD_LEAF to "Gold leaf", LIZARDMAN_FANG to "Lizardman fang")) objs[id] = ObjType(id, name, stackable = id == LIZARDMAN_FANG)
+        for (charges in 1..5) {
+            val id = PortalNexus.DIGSITE_PENDANT_1 + charges - 1
+            val worn = listOf("Digsite", "Fossil Island", "Lithkren Dungeon").withIndex().associate { (i, place) -> osrsps.game.EquipmentTab.PARAM_WORN_OP1 + i to place as Any }
+            objs[id] = ObjType(id, "Digsite pendant ($charges)", params = worn, internalName = "necklace_of_digsite_$charges")
+        }
         for ((id, name) in listOf(ASTRAL_RUNE to "Astral rune", BLOOD_RUNE to "Blood rune", SOUL_RUNE to "Soul rune")) objs[id] = ObjType(id, name, stackable = true)
         for ((first, name, key, places) in listOf(
             listOf(DUELING_8, "Ring of dueling", "ring_of_dueling", listOf("Emir's Arena", "Castle Wars", "Ferox Enclave", "Fortis Colosseum")),
@@ -433,6 +455,9 @@ class HeadlessHouseTest {
                 markLoaded(RoomType.ACHIEVEMENT_GALLERY.templateX shr 6, RoomType.ACHIEVEMENT_GALLERY.templateZ shr 6)
                 // Where the jewellery box's Castle Wars teleport lands.
                 markLoaded(2440 shr 6, 3090 shr 6)
+                // Where the mounted amulets' Xeric's Glade and Digsite go (CON10m).
+                markLoaded(1752 shr 6, 3566 shr 6)
+                markLoaded(3341 shr 6, 3445 shr 6)
             },
             objTypes = ObjTypes(objs),
             rangedWeapons = osrsps.game.combat.RangedWeapons.load(ObjTypes(objs), osrsps.game.SeqNames.NONE, osrsps.game.SpotanimNames.NONE),
@@ -566,6 +591,11 @@ class HeadlessHouseTest {
                 add(ZoneLoc(GALLERY_LAIR_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, RoomType.ACHIEVEMENT_GALLERY.templateX + 2, RoomType.ACHIEVEMENT_GALLERY.templateZ + 2, 0))
                 add(ZoneLoc(GALLERY_DISPLAY_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, RoomType.ACHIEVEMENT_GALLERY.templateX + 5, RoomType.ACHIEVEMENT_GALLERY.templateZ + 5, 0))
                 doors(RoomType.ACHIEVEMENT_GALLERY.templateX, RoomType.ACHIEVEMENT_GALLERY.templateZ, listOf(0, 1, 2, 3)).forEach(::add)
+                // The portal nexus room's nexus space where the cache has it, and its two amulet spaces, one tile each (made up).
+                add(ZoneLoc(NEXUS_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, RoomType.PORTAL_NEXUS.templateX + 3, RoomType.PORTAL_NEXUS.templateZ + 3, 0))
+                add(ZoneLoc(AMULET_SPACE_A, LocShape.CENTREPIECE_STRAIGHT, 0, RoomType.PORTAL_NEXUS.templateX + 1, RoomType.PORTAL_NEXUS.templateZ + 1, 0))
+                add(ZoneLoc(AMULET_SPACE_B, LocShape.CENTREPIECE_STRAIGHT, 0, RoomType.PORTAL_NEXUS.templateX + 6, RoomType.PORTAL_NEXUS.templateZ + 1, 0))
+                doors(RoomType.PORTAL_NEXUS.templateX, RoomType.PORTAL_NEXUS.templateZ, listOf(0, 1, 2, 3)).forEach(::add)
                 // Its two lamp spaces, either side of the altar a row up.
                 add(ZoneLoc(LAMP_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, chapel.templateX + 2, chapel.templateZ + 4, 0))
                 add(ZoneLoc(LAMP_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, chapel.templateX + 4, chapel.templateZ + 4, 0))
@@ -619,6 +649,7 @@ class HeadlessHouseTest {
                     RoomType.OUBLIETTE.id to List(4) { emptyList<FurnitureOption>() } + listOf(ladders),
                     RoomType.MENAGERIE_OUTDOORS.id to listOf(petHouses, emptyList(), habitats, scratchingPosts, arenas, petLists, feeders),
                     RoomType.ACHIEVEMENT_GALLERY.id to listOf(galleryAltars, emptyList(), jewelleryBoxes),
+                    RoomType.PORTAL_NEXUS.id to listOf(nexuses, emptyList(), emptyList(), mountedAmulets, mountedAmulets),
                 ),
             ),
             // The treasure chest's first three lists, a set of one item each (the cache's hold reward sets).
@@ -687,6 +718,15 @@ class HeadlessHouseTest {
     private val galleryAltars = listOf(
         FurnitureOption(5991, "Ancient altar", 20617, listOf(LIMESTONE_BRICK to 10, MAGIC_STONE to 1, ANCIENT_SIGNET to 1, PHARAOHS_SCEPTRE to 1), level = 80),
         FurnitureOption(5994, "Occult altar", 20620, listOf(LUNAR_SIGNET to 1, ASTRAL_RUNE to 10_000, ARCEUUS_SIGNET to 1, BLOOD_RUNE to 5_000, SOUL_RUNE to 5_000), level = 90, hidden = true),
+    )
+    /** The marble and gilded portal nexuses and the two mounted amulets, as the cache has them (rows 5802, 5803, 5806, 5807). */
+    private val nexuses = listOf(
+        FurnitureOption(5802, "Marble portal nexus", 22705, listOf(MARBLE_BLOCK to 4), level = 72, upgradeFrom = 1),
+        FurnitureOption(5803, "Gilded portal nexus", 22706, listOf(MARBLE_BLOCK to 4, GOLD_LEAF to 2), level = 82, upgradeFrom = 1),
+    )
+    private val mountedAmulets = listOf(
+        FurnitureOption(5806, "Mounted Xeric's talisman", 22708, listOf(MAHOGANY_PLANK to 1, GOLD_LEAF to 1, LIZARDMAN_FANG to 5000, XERIC_INERT to 1), level = 72),
+        FurnitureOption(5807, "Mounted Digsite pendant", 22709, listOf(MAHOGANY_PLANK to 1, GOLD_LEAF to 1, CURATORS_MEDALLION to 1), level = 82),
     )
     private val jewelleryBoxes = listOf(FurnitureOption(6000, "Basic jewellery box", 20626, listOf(BOLT_OF_CLOTH to 1, STEEL_BAR to 1, GAMES_8 to 3, DUELING_8 to 3), level = 81))
 
@@ -2979,6 +3019,89 @@ class HeadlessHouseTest {
     }
 
     @Test
+    fun `a portal nexus room builds and upgrades its nexus, mounts one of each amulet, and the amulets teleport, configure and come back`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("ines").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("ines")!!
+                val gx = House.STARTER_X + 1
+                val gz = House.STARTER_Z
+                server.onTick {
+                    player.house!!.rooms += HouseRoom(RoomType.PORTAL_NEXUS, gx, gz)
+                    for ((obj, count) in listOf(HAMMER to 1, SAW to 1, MARBLE_BLOCK to 8, GOLD_LEAF to 4, MAHOGANY_PLANK to 2, LIZARDMAN_FANG to 10_000, XERIC_INERT to 2, CURATORS_MEDALLION to 1)) {
+                        player.inventory.add(server.world.objTypes[obj]!!, count)
+                    }
+                }
+                client.command("setlevel construction 92")
+                val xp = client.await("level 92") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.level == 92 } }.xp
+                client.await("the materials") { if (client.count(CURATORS_MEDALLION) == 1 && client.count(MARBLE_BLOCK) == 8) Unit else null }
+                val at = client.goIn(House.BUILD_MODE)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val rx = instance.baseX + (gx shl 3)
+                val rz = instance.baseZ + (gz shl 3)
+                fun pick(loc: Int, x: Int, z: Int, op: Int, option: Int = 1) {
+                    client.locOp(loc, x, z, op)
+                    client.await("the creation menu on $loc") { if (Furniture.MENU in client.openInterfaces()) Unit else null }
+                    client.resumePause(Furniture.MENU, Furniture.MENU_CONTENTS, option)
+                }
+
+                // The marble nexus, then Upgrade to the gilded one.
+                pick(NEXUS_SPACE, rx + 3, rz + 3, House.BUILD)
+                client.await("the marble nexus") { if (client.shown(33408, rx + 3, rz + 3)) Unit else null }
+                client.await("its XP") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.xp == xp + 2000 } }
+                pick(33408, rx + 3, rz + 3, Furniture.UPGRADE)
+                client.await("the gilded nexus") { if (client.shown(33409, rx + 3, rz + 3)) Unit else null }
+                client.await("its XP") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.xp == xp + 2000 + 2600 } }
+
+                // The talisman on one amulet space; a second talisman is refused on the other, which takes the pendant.
+                pick(AMULET_SPACE_A, rx + 1, rz + 1, House.BUILD, 1)
+                client.await("the talisman") { if (client.shown(PortalNexus.XERIC, rx + 1, rz + 1)) Unit else null }
+                assertEquals(5_000L, server.onTick { player.inventory.count(LIZARDMAN_FANG) })
+                pick(AMULET_SPACE_B, rx + 6, rz + 1, House.BUILD, 1)
+                client.await("one of each") { client.messages().firstOrNull { it.text == "[construction_portal_nexus.amulet_one]" } }
+                assertEquals(1L, server.onTick { player.inventory.count(XERIC_INERT) })
+                pick(AMULET_SPACE_B, rx + 6, rz + 1, House.BUILD, 2)
+                client.await("the pendant") { if (client.shown(PortalNexus.DIGSITE, rx + 6, rz + 1)) Unit else null }
+                client.await("their XP") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.xp == xp + 2000 + 2600 + 500 + 800 } }
+
+                // Configuration: the talisman's first option goes to Xeric's Glade, and it shows so.
+                client.locOp(PortalNexus.XERIC, rx + 1, rz + 1, PortalNexus.CONFIGURE)
+                val places = client.awaitDialogue("the places") { it is DialogueView.Menu } as DialogueView.Menu
+                assertEquals(listOf("Look out", "Glade", "Inferno", "Heart", "[jewellery_teleport.more]"), places.options)
+                client.chooseOption(2)
+                client.await("configured") { client.messages().firstOrNull { it.text == "[construction_portal_nexus.configured place=Glade]" } }
+                client.await("the Glade talisman") { if (client.shown(33412, rx + 1, rz + 1)) Unit else null }
+                assertEquals(2, server.onTick { player.house!!.xericLeft })
+
+                // Xeric's Honour waits on an ancient tablet.
+                client.locOp(33412, rx + 1, rz + 1, PortalNexus.TELEPORT_MENU)
+                val all = client.awaitDialogue("the five places") { it is DialogueView.Menu && (it as DialogueView.Menu).options.size == 5 } as DialogueView.Menu
+                assertEquals("Honour", all.options.last())
+                client.chooseOption(5)
+                client.await("locked") { client.messages().firstOrNull { it.text == "[construction_portal_nexus.honour_locked]" } }
+                server.onTick { player.inventory.add(server.world.objTypes[PortalNexus.ANCIENT_TABLET]!!, 1) }
+                client.await("the tablet") { if (client.count(PortalNexus.ANCIENT_TABLET) == 1) Unit else null }
+                client.locTarget(33412, rx + 1, rz + 1, InventoryTab.INTERFACE, InventoryTab.ITEMS, client.slotOf(PortalNexus.ANCIENT_TABLET), PortalNexus.ANCIENT_TABLET)
+                client.await("unlocked") { client.messages().firstOrNull { it.text == "[construction_portal_nexus.honour_unlocked]" } }
+                assertTrue(server.onTick { player.house!!.xericHonour })
+                assertEquals(0, client.count(PortalNexus.ANCIENT_TABLET))
+
+                // Remove the pendant: a digsite pendant (1) back, the space bare.
+                client.locOp(PortalNexus.DIGSITE, rx + 6, rz + 1, Furniture.REMOVE)
+                client.menu("construction.remove_furniture_yes", "construction.remove_furniture_no")
+                client.chooseOption(1)
+                client.await("the space back") { if (client.shown(AMULET_SPACE_B, rx + 6, rz + 1)) Unit else null }
+                client.await("the pendant back") { if (client.count(PortalNexus.DIGSITE_PENDANT_1) == 1) Unit else null }
+
+                // The talisman's first option: to Xeric's Glade.
+                client.locOp(33412, rx + 1, rz + 1, PortalNexus.FIRST)
+                client.await("Xeric's Glade") { Unit.takeIf { player.x == 1752 && player.z == 3566 } }
+            }
+        }
+    }
+
+    @Test
     fun `a superior garden's pool is built, upgraded and drunk from, and its theme lays its ground over the theme spaces`(@TempDir dir: Path) {
         server(dir).use { server ->
             server.login("lena").use { client ->
@@ -5071,6 +5194,14 @@ class HeadlessHouseTest {
         const val GALLERY_ALTAR_SPACE = 29140
         const val GALLERY_BOX_SPACE = 29142
         const val GALLERY_LAIR_SPACE = 29143
+        const val NEXUS_SPACE = 33346
+        const val AMULET_SPACE_A = 33352
+        const val AMULET_SPACE_B = 33353
+        const val MARBLE_BLOCK = 8786
+        const val GOLD_LEAF = 8784
+        const val LIZARDMAN_FANG = 13391
+        const val XERIC_INERT = 13392
+        const val CURATORS_MEDALLION = 22710
         const val GALLERY_DISPLAY_SPACE = 29144
         const val MOUNTED_FIRE_CAPE = 29169
         const val MOUNTED_ATTACK_CAPE = 29182
