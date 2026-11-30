@@ -89,6 +89,8 @@ internal fun resetScenario(world: World, player: Player): String {
     before.restoreTo(player)
     world.cats.afterRestore(player)
     for ((name, value) in kept) player.charges[name] = value
+    // Zaff's barrel shows the day kept, not the snapshot's varbit (Codex review on #1133).
+    world.zaffBarrel.login(player)
     player.bounty.penaltyKillPending = owed
     // Poison, venom and an antipoison's immunity from before the setup don't come back with its varp: put back, an
     // account poisoned once outside a setup carried it into every later ::reset, its timer wound back each time,
@@ -237,6 +239,8 @@ private fun start(world: World, player: Player, scenario: Scenario) {
     world.randomEvents.end(player)
     player.charges.clear()
     for ((name, value) in kept) player.charges[name] = value
+    // Zaff's barrel shows the day kept, not the snapshot's varbit (Codex review on #1133).
+    world.zaffBarrel.login(player)
     world.essencePouches.emptyAll(player)
     world.bankScreen.clear(player)
     for ((slot, obj) in loadout.bank) player.bank[slot] = obj

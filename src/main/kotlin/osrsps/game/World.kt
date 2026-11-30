@@ -1340,7 +1340,7 @@ class World(
     /** The lodestone network; see [LodestoneNetwork]. Its map is a modal of our own, [LodestoneMap]. */
     /** The achievement diaries; see [Diaries]. */
     val diaries = Diaries(this, scrollFont)
-    private val zaffBarrel = ZaffBarrel(this)
+    internal val zaffBarrel = ZaffBarrel(this)
 
     val lodestones = LodestoneNetwork(
         customVars,

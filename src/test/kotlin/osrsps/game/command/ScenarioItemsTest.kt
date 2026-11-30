@@ -46,6 +46,7 @@ class ScenarioItemsTest {
             osrsps.game.content.MillLaneMill.VARBIT_SHOW_FLOUR to VarbitType(4003, 6, 6),
             osrsps.game.skill.farming.ToolStore.VARBIT_COMPOST to VarbitType(4004, 0, 7),
             osrsps.game.skill.farming.ToolStore.VARBIT_EXTRA_COMPOST to VarbitType(4004, 8, 15),
+            osrsps.game.content.ZaffBarrel.VARBIT_CLAIMED to VarbitType(4005, 0, 0),
         ),
     )
     private val world = World(
@@ -194,5 +195,17 @@ class ScenarioItemsTest {
         player.charges[ring] = 3
         run("reset")
         assertEquals(20_001 to 3, player.charges[zaff] to player.charges[ring])
+    }
+
+    @Test
+    fun `Zaff's barrel shows a day's buy made in a scenario as made after its reset`() {
+        val today = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toEpochDay().toInt()
+        val claimed = osrsps.game.content.ZaffBarrel.VARBIT_CLAIMED
+        run("scenario kit")
+        // The buy, as the barrel makes it: the day and the empty barrel.
+        player.charges[osrsps.game.content.ZaffBarrel.DAY] = today
+        player.vars.setVarbit(claimed, 1)
+        run("reset")
+        assertEquals(1, player.vars.getVarbit(claimed), "the barrel empty, as the day's buy is made")
     }
 }
