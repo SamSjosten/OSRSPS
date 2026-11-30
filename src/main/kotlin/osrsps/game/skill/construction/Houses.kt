@@ -455,6 +455,8 @@ class Houses(private val world: World) {
         val buildingMode = house.buildingMode
         val baseX = instance.baseX + (room.x shl 3)
         val baseZ = instance.baseZ + (room.z shl 3)
+        // A magic cage is one 2 by 2 loc over the throne room's four floor spaces: on the first met, its south-west one (CON10h).
+        var circle = false
         for (dx in 0 until 8) {
             for (dz in 0 until 8) {
                 for (loc in world.locs.at(baseX + dx, baseZ + dz, room.floor)) {
@@ -463,6 +465,7 @@ class Houses(private val world: World) {
                     house.hotspots[slot(loc.x, loc.z, loc.level, loc.layer)] = loc
                     val built = room.built[loc.id]
                     val shows = when {
+                        built != null && built in Oubliette.MAGIC_CAGES -> if (circle) null else loc.copy(id = built).also { circle = true }
                         // A guard stands as its monster, its space left bare (step CON10g).
                         built != null && !buildingMode && world.houseDungeon.post(loc, built) -> null
                         built != null && !buildingMode -> loc.copy(id = Dungeon.hidden(Stairs.shown(room, loc.id, built)))
