@@ -60,6 +60,7 @@ import osrsps.game.skill.Cooking
 import osrsps.game.skill.construction.CombatRoom
 import osrsps.game.skill.construction.CostumeData
 import osrsps.game.skill.construction.CostumeList
+import osrsps.game.skill.construction.AchievementGallery
 import osrsps.game.skill.construction.CostumeRoom
 import osrsps.game.skill.construction.CostumeSet
 import osrsps.game.skill.construction.Dungeon
@@ -152,6 +153,13 @@ class HeadlessHouseTest {
         hotspot(FORMAL_CENTREPIECE, "Centrepiece space"), hotspot(HEDGE_END_SPACE, "Hedging"), hotspot(SMALL_FLOWER_SPACE, "Small plant"),
         built(GAZEBO, "Gazebo"), built(THORNY_HEDGE_END, "Thorny hedge"), built(SMALL_SUNFLOWER, "Sunflower"),
         hotspot(POOL_SPACE, "Pool space", 2), hotspot(THEME_FEATURE_SPACE, "Theme space", 2),
+        // The achievement gallery's altar and jewellery box spaces, and what is built there (CON10j): the placed multilocs
+        // carry no options of their own, as in the cache.
+        hotspot(GALLERY_ALTAR_SPACE, "Altar space"), hotspot(GALLERY_BOX_SPACE, "Jewellery box space"),
+        LocType(ANCIENT_ALTAR, "Ancient Altar", ops = listOf("Venerate", null, null, "Upgrade", "Remove"), collision = LocCollisionType(width = 1, length = 1)),
+        LocType(AchievementGallery.OCCULT, "null", collision = LocCollisionType(width = 1, length = 1), multiloc = true),
+        LocType(BASIC_BOX, "null", collision = LocCollisionType(width = 1, length = 1), multiloc = true),
+        LocType(BASIC_BOX + 1, "null", collision = LocCollisionType(width = 1, length = 1), multiloc = true),
         hotspot(THRONE_SPACE, "Throne space"), hotspot(THRONE_SEATING_SPACE, "Seating space"), hotspot(THRONE_FLOOR_SPACE, "Floor space"),
         LocType(OAK_THRONE, "Throne", ops = listOf("Sit-on", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(THRONE_TEAK_BENCH, "Teak bench", ops = listOf("Sit-on", null, null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
@@ -318,6 +326,22 @@ class HeadlessHouseTest {
         objs[PLANK] = ObjType(PLANK, "Plank")
         objs[Study.SOFT_CLAY] = ObjType(Study.SOFT_CLAY, "Soft clay")
         objs[BOLT_OF_CLOTH] = ObjType(BOLT_OF_CLOTH, "Bolt of cloth")
+        // The gallery's materials (CON10j), and the rings of dueling and games necklaces the jewellery file needs, with
+        // their worn options as the cache has them.
+        for ((id, name) in listOf(LIMESTONE_BRICK to "Limestone brick", MAGIC_STONE to "Magic stone", ANCIENT_SIGNET to "Ancient signet", LUNAR_SIGNET to "Lunar signet",
+            ARCEUUS_SIGNET to "Arceuus signet", PHARAOHS_SCEPTRE to "Pharaoh's sceptre", PHARAOHS_SCEPTRE_CHARGED to "Pharaoh's sceptre")) objs[id] = ObjType(id, name)
+        for ((id, name) in listOf(ASTRAL_RUNE to "Astral rune", BLOOD_RUNE to "Blood rune", SOUL_RUNE to "Soul rune")) objs[id] = ObjType(id, name, stackable = true)
+        for ((first, name, key, places) in listOf(
+            listOf(DUELING_8, "Ring of dueling", "ring_of_dueling", listOf("Emir's Arena", "Castle Wars", "Ferox Enclave", "Fortis Colosseum")),
+            listOf(GAMES_8, "Games necklace", "necklace_of_minigames", listOf("Burthorpe", "Barbarian Outpost", "Corporeal Beast", "Tears of Guthix", "Wintertodt Camp")),
+        )) {
+            @Suppress("UNCHECKED_CAST")
+            val worn = (places as List<String>).withIndex().associate { (i, place) -> osrsps.game.EquipmentTab.PARAM_WORN_OP1 + i to place as Any }
+            for (charges in 8 downTo 1) {
+                val id = first as Int + (8 - charges) * 2
+                objs[id] = ObjType(id, "$name($charges)", params = worn, internalName = "${key}_$charges")
+            }
+        }
         objs[LIT_CANDLE] = ObjType(LIT_CANDLE, "Lit candle")
         objs[SOFT_CLAY] = ObjType(SOFT_CLAY, "Soft clay")
         objs[TEA_LEAVES] = ObjType(TEA_LEAVES, "Tea leaves")
@@ -391,6 +415,10 @@ class HeadlessHouseTest {
                 markLoaded(ZANARIS_RING.x shr 6, ZANARIS_RING.z shr 6)
                 osrsps.game.content.SpiritTreeSpot.GRAND_EXCHANGE.landing!!.let { markLoaded(it.x shr 6, it.z shr 6) }
                 for (o in osrsps.game.content.WildernessObelisks.ALL) markLoaded(o.x shr 6, o.z shr 6)
+                // The achievement gallery's template, a map square north of the others.
+                markLoaded(RoomType.ACHIEVEMENT_GALLERY.templateX shr 6, RoomType.ACHIEVEMENT_GALLERY.templateZ shr 6)
+                // Where the jewellery box's Castle Wars teleport lands.
+                markLoaded(2440 shr 6, 3090 shr 6)
             },
             objTypes = ObjTypes(objs),
             rangedWeapons = osrsps.game.combat.RangedWeapons.load(ObjTypes(objs), osrsps.game.SeqNames.NONE, osrsps.game.SpotanimNames.NONE),
@@ -518,6 +546,10 @@ class HeadlessHouseTest {
                 add(ZoneLoc(BED_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, bedroom.templateX + 3, bedroom.templateZ + 3, 0))
                 add(ZoneLoc(WARDROBE_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, bedroom.templateX + 5, bedroom.templateZ + 3, 0))
                 add(ZoneLoc(DRESSER_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, bedroom.templateX + 3, bedroom.templateZ + 5, 0))
+                // An achievement gallery's altar and jewellery box spaces, one tile each (made up).
+                add(ZoneLoc(GALLERY_ALTAR_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, RoomType.ACHIEVEMENT_GALLERY.templateX + 3, RoomType.ACHIEVEMENT_GALLERY.templateZ + 5, 0))
+                add(ZoneLoc(GALLERY_BOX_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, RoomType.ACHIEVEMENT_GALLERY.templateX + 5, RoomType.ACHIEVEMENT_GALLERY.templateZ + 3, 0))
+                doors(RoomType.ACHIEVEMENT_GALLERY.templateX, RoomType.ACHIEVEMENT_GALLERY.templateZ, listOf(0, 1, 2, 3)).forEach(::add)
                 // Its two lamp spaces, either side of the altar a row up.
                 add(ZoneLoc(LAMP_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, chapel.templateX + 2, chapel.templateZ + 4, 0))
                 add(ZoneLoc(LAMP_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, chapel.templateX + 4, chapel.templateZ + 4, 0))
@@ -540,7 +572,14 @@ class HeadlessHouseTest {
             },
             // Building mode's varbit, on a varp of its own here (the cache's layout doesn't matter to the server).
             // makeover_interface_type is bits 0-4 of makeover_temp (3787) in the 242 cache.
-            varTypes = VarTypes(4_000, mapOf(House.BUILDING_MODE_VARBIT to VarbitType(2_000, 0, 0), MakeoverScreen.VARBIT_INTERFACE_TYPE to VarbitType(MAKEOVER_TEMP, 0, 4))),
+            varTypes = VarTypes(
+                4_000,
+                mapOf(
+                    House.BUILDING_MODE_VARBIT to VarbitType(2_000, 0, 0), MakeoverScreen.VARBIT_INTERFACE_TYPE to VarbitType(MAKEOVER_TEMP, 0, 4),
+                    // The jewellery boxes' previous place, as the 242 cache has it.
+                    AchievementGallery.VARBIT_PREVIOUS to VarbitType(403, 6, 12),
+                ),
+            ),
             // One style a page, enough for the bedroom's wardrobe and dresser to open theirs.
             makeoverCatalog = MakeoverCatalog(MakeoverPage.entries.associateWith { MakeoverCatalog.Page(listOf(MakeoverCatalog.Style(0, 45)), 1) }),
             cycleMillis = millis,
@@ -563,6 +602,7 @@ class HeadlessHouseTest {
                     RoomType.THRONE_ROOM.id to listOf(thrones, floors, emptyList(), emptyList(), throneBenches, emptyList(), trapdoors),
                     RoomType.OUBLIETTE.id to List(4) { emptyList<FurnitureOption>() } + listOf(ladders),
                     RoomType.MENAGERIE_OUTDOORS.id to listOf(petHouses, emptyList(), habitats, scratchingPosts, arenas, petLists, feeders),
+                    RoomType.ACHIEVEMENT_GALLERY.id to listOf(galleryAltars, emptyList(), jewelleryBoxes),
                 ),
             ),
             // The treasure chest's first three lists, a set of one item each (the cache's hold reward sets).
@@ -627,6 +667,13 @@ class HeadlessHouseTest {
     private val hedges = listOf(FurnitureOption(5911, "Thorny hedge", 8203, listOf(BAGGED_THORNY_HEDGE to 1), level = 56))
     private val sunflowers = listOf(FurnitureOption(5918, "Sunflower", 8213, listOf(BAGGED_SUNFLOWER to 1), level = 66))
     /** The superior garden's first two pools, the second an upgrade of the first, and its Zen theme (materials made up). */
+    /** The gallery's ancient altar and hidden occult altar, and its basic box (rows 5991, 5994 and 6000), as the cache has them. */
+    private val galleryAltars = listOf(
+        FurnitureOption(5991, "Ancient altar", 20617, listOf(LIMESTONE_BRICK to 10, MAGIC_STONE to 1, ANCIENT_SIGNET to 1, PHARAOHS_SCEPTRE to 1), level = 80),
+        FurnitureOption(5994, "Occult altar", 20620, listOf(LUNAR_SIGNET to 1, ASTRAL_RUNE to 10_000, ARCEUUS_SIGNET to 1, BLOOD_RUNE to 5_000, SOUL_RUNE to 5_000), level = 90, hidden = true),
+    )
+    private val jewelleryBoxes = listOf(FurnitureOption(6000, "Basic jewellery box", 20626, listOf(BOLT_OF_CLOTH to 1, STEEL_BAR to 1, GAMES_8 to 3, DUELING_8 to 3), level = 81))
+
     private val pools = listOf(
         FurnitureOption(5977, "Restoration pool", 20639, listOf(OAK_PLANK to 2), level = 65),
         FurnitureOption(5978, "Revitalisation pool", 20640, listOf(TEAK_PLANK to 2), level = 70, upgradeFrom = 1),
@@ -2658,6 +2705,90 @@ class HeadlessHouseTest {
                 // The save takes them back.
                 val back = osrsps.game.skill.construction.HouseSaves.fromJson(osrsps.game.skill.construction.HouseSaves.toJson(player.house!!))
                 assertEquals(room.built.toMap(), back.rooms.first { it.type == RoomType.FORMAL_GARDEN }.built.toMap())
+            }
+        }
+    }
+
+    @Test
+    fun `an achievement gallery's altars switch spellbooks, the occult altar upgrades any of them, and a jewellery box teleports free and again to its last place`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("gale").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("gale")!!
+                val gx = House.STARTER_X + 1
+                val gz = House.STARTER_Z
+                server.onTick { player.house!!.rooms += HouseRoom(RoomType.ACHIEVEMENT_GALLERY, gx, gz) }
+                client.command("setlevel construction 99")
+                fun give(vararg items: Pair<Int, Int>) {
+                    server.onTick { for ((obj, count) in items) player.inventory.add(server.world.objTypes[obj]!!, count) }
+                    client.await("the materials") { if (items.all { (obj, count) -> client.count(obj) >= count }) Unit else null }
+                }
+                // The sceptre may have charges (the Ancient altar page).
+                give(HAMMER to 1, SAW to 1, LIMESTONE_BRICK to 10, MAGIC_STONE to 1, ANCIENT_SIGNET to 1, PHARAOHS_SCEPTRE_CHARGED to 1)
+                val xp = client.await("level 99") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.level == 99 } }.xp
+                val at = client.goIn(House.BUILD_MODE)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val rx = instance.baseX + (gx shl 3)
+                val rz = instance.baseZ + (gz shl 3)
+                fun pick(loc: Int, x: Int, z: Int, op: Int) {
+                    client.locOp(loc, x, z, op)
+                    client.await("the creation menu on $loc") { if (Furniture.MENU in client.openInterfaces()) Unit else null }
+                    client.resumePause(Furniture.MENU, Furniture.MENU_CONTENTS, 1)
+                }
+                fun book() = server.onTick { osrsps.game.combat.Spellbook.of(player) }
+
+                // The ancient altar: Venerate to the Ancient Magicks, and back.
+                pick(GALLERY_ALTAR_SPACE, rx + 3, rz + 5, House.BUILD)
+                client.await("the ancient altar") { if (client.shown(ANCIENT_ALTAR, rx + 3, rz + 5)) Unit else null }
+                client.await("its XP") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.xp == xp + 1490 } }
+                assertEquals(0L, server.onTick { player.inventory.count(PHARAOHS_SCEPTRE_CHARGED) })
+                client.locOp(ANCIENT_ALTAR, rx + 3, rz + 5, AchievementGallery.VENERATE)
+                client.await("the Ancient Magicks") { Unit.takeIf { book() == osrsps.game.combat.Spellbook.ANCIENT } }
+                client.await("its message") { client.messages().firstOrNull { it.text == "[construction_achievement_gallery.to_ancient]" } }
+                client.locOp(ANCIENT_ALTAR, rx + 3, rz + 5, AchievementGallery.VENERATE)
+                client.await("the standard book") { Unit.takeIf { book() == osrsps.game.combat.Spellbook.STANDARD } }
+
+                // Upgrade: the occult altar, from the lunar and dark altars' materials.
+                give(LUNAR_SIGNET to 1, ASTRAL_RUNE to 10_000, ARCEUUS_SIGNET to 1, BLOOD_RUNE to 5_000, SOUL_RUNE to 5_000)
+                pick(ANCIENT_ALTAR, rx + 3, rz + 5, Furniture.UPGRADE)
+                client.await("the occult altar") { if (client.shown(AchievementGallery.OCCULT, rx + 3, rz + 5)) Unit else null }
+                client.await("its XP") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.xp == xp + 1490 + 3445 } }
+                assertEquals(0L, server.onTick { player.inventory.count(ASTRAL_RUNE) + player.inventory.count(SOUL_RUNE) + player.inventory.count(LUNAR_SIGNET) })
+                // Its options are the three other books: on the standard book, the second is Ancient; on Ancient, the
+                // fourth is Arceuus; Venerate offers the three in a menu.
+                client.locOp(AchievementGallery.OCCULT, rx + 3, rz + 5, 2)
+                client.await("Ancient") { Unit.takeIf { book() == osrsps.game.combat.Spellbook.ANCIENT } }
+                client.locOp(AchievementGallery.OCCULT, rx + 3, rz + 5, 4)
+                client.await("Arceuus") { Unit.takeIf { book() == osrsps.game.combat.Spellbook.ARCEUUS } }
+                client.locOp(AchievementGallery.OCCULT, rx + 3, rz + 5, AchievementGallery.VENERATE)
+                client.menu("construction_achievement_gallery.standard", "construction_achievement_gallery.ancient", "construction_achievement_gallery.lunar")
+                client.chooseOption(3)
+                client.await("Lunar") { Unit.takeIf { book() == osrsps.game.combat.Spellbook.LUNAR } }
+
+                // A basic jewellery box: the ring of dueling's Castle Wars, with no ring.
+                give(BOLT_OF_CLOTH to 1, STEEL_BAR to 1, GAMES_8 to 3, DUELING_8 to 3)
+                pick(GALLERY_BOX_SPACE, rx + 5, rz + 3, House.BUILD)
+                client.await("the basic box") { if (client.shown(BASIC_BOX, rx + 5, rz + 3)) Unit else null }
+                client.await("its XP") { client.stat(Skill.CONSTRUCTION.id)?.takeIf { it.xp == xp + 1490 + 3445 + 605 } }
+                client.locOp(BASIC_BOX, rx + 5, rz + 3, AchievementGallery.TELEPORT_MENU)
+                val jewellery = client.awaitDialogue("the jewellery") { it is DialogueView.Menu } as DialogueView.Menu
+                assertEquals(listOf("Ring of dueling", "Games necklace"), jewellery.options)
+                client.chooseOption(1)
+                val places = client.awaitDialogue("the ring's places") { it is DialogueView.Menu && (it as DialogueView.Menu).options.first() == "Emir's Arena" } as DialogueView.Menu
+                assertEquals(listOf("Emir's Arena", "Castle Wars", "Ferox Enclave", "Fortis Colosseum", "[jewellery_teleport.nowhere]"), places.options)
+                client.chooseOption(2)
+                client.await("Castle Wars") { Unit.takeIf { player.x == 2440 && player.z == 3090 } }
+                assertEquals(2, server.onTick { player.vars.getVarbit(AchievementGallery.VARBIT_PREVIOUS) })
+
+                // Home again, the box's third option goes there again.
+                val home = client.goIn(House.HOME)
+                val again = assertNotNull(server.world.instances.at(home.x, home.z))
+                val bx = again.baseX + (gx shl 3) + 5
+                val bz = again.baseZ + (gz shl 3) + 3
+                client.await("the box at home") { if (client.shown(BASIC_BOX, bx, bz)) Unit else null }
+                client.locOp(BASIC_BOX, bx, bz, AchievementGallery.PREVIOUS)
+                client.await("Castle Wars again") { Unit.takeIf { player.x == 2440 && player.z == 3090 } }
             }
         }
     }
@@ -4702,6 +4833,22 @@ class HeadlessHouseTest {
     }
 
     private companion object {
+        const val GALLERY_ALTAR_SPACE = 29140
+        const val GALLERY_BOX_SPACE = 29142
+        const val ANCIENT_ALTAR = 29147
+        const val BASIC_BOX = 29154
+        const val LIMESTONE_BRICK = 3420
+        const val MAGIC_STONE = 8788
+        const val ANCIENT_SIGNET = 20611
+        const val LUNAR_SIGNET = 20613
+        const val ARCEUUS_SIGNET = 20615
+        const val PHARAOHS_SCEPTRE = 26945
+        const val PHARAOHS_SCEPTRE_CHARGED = 26948
+        const val ASTRAL_RUNE = 9075
+        const val BLOOD_RUNE = 565
+        const val SOUL_RUNE = 566
+        const val DUELING_8 = 2552
+        const val GAMES_8 = 3853
         const val FLOOR_NW_SPACE = 15290
         const val FLOOR_N_SPACE = 15288
         const val FLOOR_NE_SPACE = 15289

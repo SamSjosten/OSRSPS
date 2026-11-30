@@ -104,4 +104,18 @@ class FurnitureBuildsTest {
         assertTrue((CombatRoom.ROPES + 13145).all { it in FurnitureBuilds.BUILT_LOCS })
         assertTrue(29336 in FurnitureBuilds.UPGRADABLE && 29337 in FurnitureBuilds.UPGRADABLE)
     }
+
+    @Test
+    fun `the achievement gallery's pieces build on their places, have examines, and the occult altar takes the other two altars' materials`() {
+        for ((space, rows) in listOf(29140 to 5991..5994, 29141 to 5997..5999, 29142 to 6000..6002, 29143 to 6003..6003, 29144 to 6004..6006, 29145 to 6007..6007)) {
+            for (row in rows) assertTrue(FurnitureBuilds.buildsAt(space, row, RoomType.ACHIEVEMENT_GALLERY), "row $row")
+        }
+        // Every built piece shows an examine: the multilocs by the forms the client sends.
+        val shown = listOf(29147, 29148, 29149, 29151, 29152, 29153, 29157, 29164, 29165, 29166, 29226) + (31858..31861) + (37492..37546) + listOf(50710, 50711, 50712, 29150, 29154, 29155, 29156)
+        for (id in shown) assertTrue(osrsps.game.content.Examines.loc(id) != null, "loc $id")
+        // Over the ancient altar, the lunar and dark altars' signets and runes; over the dark one, the ancient and lunar ones'.
+        assertEquals(listOf(20613 to 1, 9075 to 10_000, 20615 to 1, 565 to 5_000, 566 to 5_000), AchievementGallery.occultMaterials(5991))
+        assertEquals(listOf(20611 to 1, 26945 to 1, 20613 to 1, 9075 to 10_000), AchievementGallery.occultMaterials(5993))
+        assertTrue(AchievementGallery.ALTARS.keys.all { it in FurnitureBuilds.UPGRADABLE } && 29154 in FurnitureBuilds.UPGRADABLE && 29156 !in FurnitureBuilds.UPGRADABLE)
+    }
 }
