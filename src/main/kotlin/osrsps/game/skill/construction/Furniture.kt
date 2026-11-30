@@ -358,6 +358,14 @@ object FurnitureBuilds {
         15423 to Hotspot(RoomType.STUDY, 4),
         15424 to Hotspot(RoomType.STUDY, 5),
         15425 to Hotspot(RoomType.STUDY, 6),
+        // The achievement gallery (step CON10j): its altar, adventure log, jewellery box, boss lair, display and quest list
+        // spaces (poh_achievement_hotspot_altar, _log, _jewellerybox, _lair, _display, _questlist), its six places in order.
+        29140 to Hotspot(RoomType.ACHIEVEMENT_GALLERY, 0),
+        29141 to Hotspot(RoomType.ACHIEVEMENT_GALLERY, 1),
+        29142 to Hotspot(RoomType.ACHIEVEMENT_GALLERY, 2),
+        29143 to Hotspot(RoomType.ACHIEVEMENT_GALLERY, 3),
+        29144 to Hotspot(RoomType.ACHIEVEMENT_GALLERY, 4),
+        29145 to Hotspot(RoomType.ACHIEVEMENT_GALLERY, 5),
     )
 
     // The combat ring space's tiles, by their loc names: poh_gr_1_wall_combat, _bluecorner, _cobat_corner, _everything,
@@ -977,6 +985,30 @@ object FurnitureBuilds {
         5791 to Build(13656, 121),
         5792 to Build(13657, 181),
         5793 to Build(13658, 281),
+        // The achievement gallery (step CON10j; the Achievement gallery page's XP, each piece's page's loc id). The ancient,
+        // lunar and dark altars (poh_altar_ancient, _lunar, _dark) and the occult altar (poh_altar_occult, a multiloc on
+        // the viewer's spellbook), built over any of the three ([AchievementGallery.OCCULT_ROW]).
+        5991 to Build(29147, 1_490),
+        5992 to Build(29148, 1_957),
+        5993 to Build(29149, 3_888),
+        5994 to Build(AchievementGallery.OCCULT, 3_445),
+        // Mahogany, gilded and marble adventure logs (poh_adventure_log_1 to _3).
+        5997 to Build(29151, 504),
+        5998 to Build(29152, 1_100),
+        5999 to Build(29153, 1_160),
+        // Basic, fancy and ornate jewellery boxes (poh_jewellery_box_1 to _3, multilocs on the previous destination), each
+        // the upgrade of the one before.
+        6000 to Build(29154, 605),
+        6001 to Build(29155, 1_350),
+        6002 to Build(29156, 2_680),
+        // The boss lair display, empty (poh_display_blank).
+        6003 to Build(29157, 1_483),
+        // Mounted emblem, mounted coins, cape hanger (poh_mounted_emblem, _coins, poh_mounted_capestand_blank).
+        6004 to Build(29164, 5_300),
+        6005 to Build(29165, 800),
+        6006 to Build(29166, 800),
+        // The quest list (poh_quest_list).
+        6007 to Build(29226, 310),
     )
 
     /**
@@ -1102,6 +1134,12 @@ object FurnitureBuilds {
         (RoomType.STUDY to 4) to 5787..5790,
         (RoomType.STUDY to 5) to 5791..5793,
         (RoomType.STUDY to 6) to 5529..5531,
+        (RoomType.ACHIEVEMENT_GALLERY to 0) to 5991..5994,
+        (RoomType.ACHIEVEMENT_GALLERY to 1) to 5997..5999,
+        (RoomType.ACHIEVEMENT_GALLERY to 2) to 6000..6002,
+        (RoomType.ACHIEVEMENT_GALLERY to 3) to listOf(6003),
+        (RoomType.ACHIEVEMENT_GALLERY to 4) to 6004..6006,
+        (RoomType.ACHIEVEMENT_GALLERY to 5) to listOf(6007),
     )
 
     /** The balance beam's row ([CombatRoom.offBeam]). */
@@ -1170,12 +1208,14 @@ object FurnitureBuilds {
 
     /**
      * Built locs with Upgrade as their op 4: `poh_tools1` to `4`, the steel framed bench and the bench with a vice,
-     * crafting tables 1 to 3, the combat dummy and undead combat dummy, and the costume room's armour cases, cape racks,
-     * fancy dress boxes, magic wardrobes and treasure chests short of the top one (step CON7d; the toy boxes have none).
+     * crafting tables 1 to 3, the combat dummy and undead combat dummy, the costume room's armour cases, cape racks,
+     * fancy dress boxes, magic wardrobes and treasure chests short of the top one (step CON7d; the toy boxes have none),
+     * and the achievement gallery's three altars and its basic and fancy jewellery boxes (CON10j).
      * Each opens the creation menu with what builds over it.
      */
     val UPGRADABLE: Set<Int> = setOf(6786, 6787, 6788, 6789, 6793, 6794, 6796, 6797, 6798, 29336, 29337) + (29237..29240) + setOf(26297, 26298, 26299, 26830, 26831) +
-        setOf(18778, 18780, 18766, 18767, 18768, 18769, 18770, 18772, 18774, 18784, 18786, 18788, 18790, 18792, 18794, 18804, 18806)
+        setOf(18778, 18780, 18766, 18767, 18768, 18769, 18770, 18772, 18774, 18784, 18786, 18788, 18790, 18792, 18794, 18804, 18806) +
+        AchievementGallery.ALTARS.keys + setOf(29154, 29155)
 
     /**
      * The oak, teak and gilded wall decorations and the throne room's round, square and kite shields: each shows the
@@ -1266,6 +1306,8 @@ class Furniture(private val world: World, private val houses: Houses, internal v
     fun menu(hotspot: Int, built: Int? = null): List<FurnitureOption> {
         val (room, index) = FurnitureBuilds.HOTSPOTS[hotspot] ?: return emptyList()
         val all = data.options(room.id, index)
+        // The occult altar, a hidden row, is the upgrade of each of the three altars, from the other two's materials (CON10j).
+        if (built in AchievementGallery.ALTAR_ROWS) return listOfNotNull(all.firstOrNull { it.row == AchievementGallery.OCCULT_ROW }?.copy(materials = AchievementGallery.occultMaterials(built!!)))
         val at = if (built == null) -1 else all.indexOfFirst { it.row == built }.takeIf { it >= 0 } ?: return emptyList()
         return all.filterIndexed { i, piece ->
             !piece.hidden && if (piece.upgradeFrom == null) built == null else i - piece.upgradeFrom == at
@@ -1331,7 +1373,7 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         if (!placeStands(house, room, hotspot, shown, current, player)) return
         if (staircase && !Stairs.fits(state, room, piece.row, down)) return
         if (nailsFor(player, piece) != nails) return world.message(player, ConstructionLines.FURNITURE_MATERIALS)
-        for ((obj, count) in piece.materials) if (obj != ANY_NAILS) Ned.take(player.inventory, obj, count)
+        for ((obj, count) in piece.materials) if (obj != ANY_NAILS) takeAny(player, obj, count)
         for ((kind, count) in nails) Ned.take(player.inventory, kind, count)
         player.skills.addTenths(Skill.CONSTRUCTION, build.xp * 10)
         if (build.farmingXp > 0) player.skills.addTenths(Skill.FARMING, build.farmingXp * 10)
@@ -1468,7 +1510,20 @@ class Furniture(private val world: World, private val houses: Houses, internal v
 
     /** How many of material [obj] [player] has: for [ANY_NAILS], every kind of nails together. */
     private fun have(player: Player, obj: Int): Long =
-        if (obj == ANY_NAILS) NAILS.sumOf { player.inventory.count(it) } else player.inventory.count(obj)
+        if (obj == ANY_NAILS) NAILS.sumOf { player.inventory.count(it) } else forms(obj).sumOf { player.inventory.count(it) }
+
+    /** The objs that stand for material [obj]: itself, and the other forms [ALTERNATIVES] takes for it. */
+    private fun forms(obj: Int): List<Int> = ALTERNATIVES[obj] ?: listOf(obj)
+
+    /** Takes [count] of material [obj], from its forms in [ALTERNATIVES]' order. */
+    private fun takeAny(player: Player, obj: Int, count: Int) {
+        var left = count.toLong()
+        for (form in forms(obj)) {
+            val take = minOf(left, player.inventory.count(form))
+            if (take > 0) Ned.take(player.inventory, form, take.toInt())
+            left -= take
+        }
+    }
 
     /**
      * Whether [player] has [piece]'s materials, and which nails it takes: null when they lack any, else the nails by kind
@@ -1488,7 +1543,7 @@ class Furniture(private val world: World, private val houses: Houses, internal v
                     left -= take
                 }
                 if (left > 0) return null
-            } else if (player.inventory.count(obj) < count) {
+            } else if (have(player, obj) < count) {
                 return null
             }
         }
@@ -1522,6 +1577,15 @@ class Furniture(private val world: World, private val houses: Houses, internal v
 
         /** `any_nails`, the material standing for any kind of nails. */
         const val ANY_NAILS = 32923
+
+        /**
+         * Materials that other forms stand in for (step CON10j), taken in this order: Pharaoh's sceptre with any charges
+         * (the Ancient altar page), and an amulet of glory with more than four (the Ornate jewellery box page).
+         */
+        val ALTERNATIVES: Map<Int, List<Int>> = mapOf(
+            26945 to listOf(26945, 26948, 26950),
+            1712 to listOf(1712, 11976, 11978),
+        )
 
         /** Nails, best first: dragon, rune, adamant, mithril, black, steel, iron, bronze. */
         val NAILS = listOf(31406, 4824, 4823, 4822, 4821, 1539, 4820, 4819)

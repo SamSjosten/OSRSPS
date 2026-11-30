@@ -1,0 +1,421 @@
+{
+  "name": "Construction step CON10j: an achievement gallery added off the garden takes the ancient altar, whose Venerate swaps to the Ancient Magicks and back, Upgrade builds the occult altar over it from the other two altars' materials, and the basic jewellery box teleports to Castle Wars with no ring (::keys on)",
+  "account": "test",
+  "steps": [
+    {
+      "step": "waitForLogin"
+    },
+    {
+      "step": "command",
+      "text": "::keys on",
+      "expectMessage": "Dialogue shows keys"
+    },
+    {
+      "step": "command",
+      "text": "::scenario construction",
+      "expectMessage": "Started scenario construction.",
+      "comment": "beside the estate agent with 1,000 coins and no house; ::reset at the end takes the house away again"
+    },
+    {
+      "step": "npcOption",
+      "npc": "Estate agent",
+      "option": "Talk-to"
+    },
+    {
+      "step": "assertDialogue",
+      "contains": "[estate_agent.greeting]"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "chooseOption",
+      "text": "[estate_agent.how_get]"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "chooseOption",
+      "text": "[estate_agent.yes_please]"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "assertDialogue",
+      "contains": "[estate_agent.sold_book]"
+    },
+    {
+      "step": "continueDialogue"
+    },
+    {
+      "step": "assertInventory",
+      "item": "Construction guide",
+      "count": 1
+    },
+    {
+      "step": "command",
+      "text": "::setlevel construction 90",
+      "expectMessage": "90",
+      "comment": "the gallery needs 80, the ancient altar 80, the basic box 81, the occult altar 90"
+    },
+    {
+      "step": "command",
+      "text": "::item 995 200000",
+      "expectMessage": "200,000",
+      "comment": "the achievement gallery's price"
+    },
+    {
+      "step": "command",
+      "text": "::tele 2953 3224 0",
+      "expectMessage": "Teleported to 2953, 3224, 0"
+    },
+    {
+      "step": "waitTicks",
+      "ticks": 3
+    },
+    {
+      "step": "locOption",
+      "locId": 15478,
+      "option": "Build mode"
+    },
+    {
+      "step": "waitTicks",
+      "ticks": 4,
+      "comment": "the house is a new instance: the region redraws"
+    },
+    {
+      "step": "locOption",
+      "locId": 15313,
+      "option": "Build",
+      "comment": "the garden's south doorway, onto the yard"
+    },
+    {
+      "step": "assertInterface",
+      "interfaceId": 212,
+      "timeoutMs": 10000,
+      "comment": "poh_add_room"
+    },
+    {
+      "step": "clickWidget",
+      "interfaceId": 212,
+      "component": 62,
+      "comment": "the achievement gallery's button"
+    },
+    {
+      "step": "chooseOption",
+      "text": "[construction.build_room]",
+      "comment": "its north doorway meets the garden's: no turning needed"
+    },
+    {
+      "step": "assertNoDialogue"
+    },
+    {
+      "step": "assertInventory",
+      "item": "Coins",
+      "count": 0,
+      "timeoutMs": 5000
+    },
+    {
+      "step": "command",
+      "text": "::item 3420 10",
+      "expectMessage": "Limestone brick",
+      "comment": "the ancient altar: 10 limestone bricks, a magic stone, the ancient signet and Pharaoh's sceptre, which may have charges"
+    },
+    {
+      "step": "command",
+      "text": "::item 8788 1",
+      "expectMessage": "Magic stone"
+    },
+    {
+      "step": "command",
+      "text": "::item 20611 1",
+      "expectMessage": "Ancient signet"
+    },
+    {
+      "step": "command",
+      "text": "::item 26950 1",
+      "expectMessage": "sceptre"
+    },
+    {
+      "step": "command",
+      "text": "::item 2347 1",
+      "expectMessage": "Hammer"
+    },
+    {
+      "step": "command",
+      "text": "::item 8794 1",
+      "expectMessage": "Saw"
+    },
+    {
+      "step": "locOption",
+      "locId": 29140,
+      "option": "Build",
+      "comment": "the altar space"
+    },
+    {
+      "step": "assertInterface",
+      "interfaceId": 458,
+      "timeoutMs": 10000,
+      "comment": "poh_furniture_creation"
+    },
+    {
+      "step": "clickWidget",
+      "interfaceId": 458,
+      "component": 4,
+      "comment": "slot 1: the ancient altar"
+    },
+    {
+      "step": "assertStat",
+      "skill": "Construction",
+      "xp": 5347822,
+      "timeoutMs": 5000,
+      "comment": "level 90's 5,346,332 XP and the altar's 1,490"
+    },
+    {
+      "step": "assertInventory",
+      "item": "Magic stone",
+      "count": 0
+    },
+    {
+      "step": "locOption",
+      "locId": 29147,
+      "option": "Venerate",
+      "comment": "to the Ancient Magicks"
+    },
+    {
+      "step": "assertVarbit",
+      "id": 4070,
+      "value": 1,
+      "timeoutMs": 5000,
+      "comment": "spellbook: ancient"
+    },
+    {
+      "step": "assertMessage",
+      "contains": "construction_achievement_gallery.to_ancient"
+    },
+    {
+      "step": "locOption",
+      "locId": 29147,
+      "option": "Venerate",
+      "comment": "and back to the standard spellbook"
+    },
+    {
+      "step": "assertVarbit",
+      "id": 4070,
+      "value": 0,
+      "timeoutMs": 5000
+    },
+    {
+      "step": "command",
+      "text": "::item 20613 1",
+      "expectMessage": "Lunar signet",
+      "comment": "the occult altar over the ancient one: the lunar and dark altars' signets and runes"
+    },
+    {
+      "step": "command",
+      "text": "::item 9075 10000",
+      "expectMessage": "Astral rune"
+    },
+    {
+      "step": "command",
+      "text": "::item 20615 1",
+      "expectMessage": "Arceuus signet"
+    },
+    {
+      "step": "command",
+      "text": "::item 565 5000",
+      "expectMessage": "Blood rune"
+    },
+    {
+      "step": "command",
+      "text": "::item 566 5000",
+      "expectMessage": "Soul rune"
+    },
+    {
+      "step": "locOption",
+      "locId": 29147,
+      "option": "Upgrade"
+    },
+    {
+      "step": "assertInterface",
+      "interfaceId": 458,
+      "timeoutMs": 10000
+    },
+    {
+      "step": "clickWidget",
+      "interfaceId": 458,
+      "component": 4,
+      "comment": "slot 1: the occult altar, the one upgrade"
+    },
+    {
+      "step": "assertStat",
+      "skill": "Construction",
+      "xp": 5351267,
+      "timeoutMs": 5000,
+      "comment": "the occult altar's 3,445"
+    },
+    {
+      "step": "assertInventory",
+      "item": "Astral rune",
+      "count": 0
+    },
+    {
+      "step": "locOption",
+      "locId": 29150,
+      "option": "Lunar",
+      "comment": "on the standard book the occult altar offers Ancient, Lunar and Arceuus"
+    },
+    {
+      "step": "assertVarbit",
+      "id": 4070,
+      "value": 2,
+      "timeoutMs": 5000,
+      "comment": "spellbook: lunar"
+    },
+    {
+      "step": "assertMessage",
+      "contains": "construction_achievement_gallery.to_lunar"
+    },
+    {
+      "step": "locOption",
+      "locId": 29150,
+      "option": "Standard",
+      "comment": "on Lunar it offers Standard, Ancient and Arceuus"
+    },
+    {
+      "step": "assertVarbit",
+      "id": 4070,
+      "value": 0,
+      "timeoutMs": 5000
+    },
+    {
+      "step": "command",
+      "text": "::item 8790 1",
+      "expectMessage": "Bolt of cloth",
+      "comment": "the basic jewellery box: a bolt of cloth, a steel bar, 3 games necklaces(8) and 3 rings of dueling(8)"
+    },
+    {
+      "step": "command",
+      "text": "::item 2353 1",
+      "expectMessage": "Steel bar"
+    },
+    {
+      "step": "command",
+      "text": "::item 3853 3",
+      "expectMessage": "Games necklace"
+    },
+    {
+      "step": "command",
+      "text": "::item 2552 3",
+      "expectMessage": "Ring of dueling"
+    },
+    {
+      "step": "locOption",
+      "locId": 29142,
+      "option": "Build",
+      "comment": "the jewellery box space"
+    },
+    {
+      "step": "assertInterface",
+      "interfaceId": 458,
+      "timeoutMs": 10000
+    },
+    {
+      "step": "clickWidget",
+      "interfaceId": 458,
+      "component": 4,
+      "comment": "slot 1: the basic box"
+    },
+    {
+      "step": "assertStat",
+      "skill": "Construction",
+      "xp": 5351872,
+      "timeoutMs": 5000,
+      "comment": "the box's 605"
+    },
+    {
+      "step": "assertInventory",
+      "item": "Ring of dueling(8)",
+      "count": 0
+    },
+    {
+      "step": "locOption",
+      "locId": 29154,
+      "option": "Teleport Menu"
+    },
+    {
+      "step": "assertDialogue",
+      "contains": "[construction_achievement_gallery.box_title]"
+    },
+    {
+      "step": "chooseOption",
+      "text": "Ring of dueling"
+    },
+    {
+      "step": "chooseOption",
+      "text": "Castle Wars"
+    },
+    {
+      "step": "assertLocation",
+      "x": 2440,
+      "y": 3090,
+      "plane": 0,
+      "timeoutMs": 8000,
+      "comment": "no ring needed, none used"
+    },
+    {
+      "step": "assertVarbit",
+      "id": 2308,
+      "value": 2,
+      "comment": "the box remembers Castle Wars"
+    },
+    {
+      "step": "command",
+      "text": "::tele 2953 3224 0",
+      "expectMessage": "Teleported to 2953, 3224, 0"
+    },
+    {
+      "step": "waitTicks",
+      "ticks": 3
+    },
+    {
+      "step": "locOption",
+      "locId": 15478,
+      "option": "Build mode",
+      "comment": "building mode again: no doors between the garden and the gallery"
+    },
+    {
+      "step": "waitTicks",
+      "ticks": 4
+    },
+    {
+      "step": "locOption",
+      "locId": 29154,
+      "option": "Castle Wars",
+      "comment": "the box's third option: the place it remembers"
+    },
+    {
+      "step": "assertLocation",
+      "x": 2440,
+      "y": 3090,
+      "plane": 0,
+      "timeoutMs": 8000
+    },
+    {
+      "step": "command",
+      "text": "::reset",
+      "expectMessage": "Back to how you were"
+    }
+  ]
+}

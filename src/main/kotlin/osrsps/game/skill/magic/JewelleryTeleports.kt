@@ -209,7 +209,7 @@ class JewelleryTeleportData(val jewellery: List<TeleportJewellery>) {
  * (step U6), the amulet of glory's mounted form, the other respawn points, and recharging (the Fountain of Rune's is
  * [osrsps.game.FountainOfRune]).
  */
-class JewelleryTeleports(private val world: World, private val data: JewelleryTeleportData) {
+class JewelleryTeleports(private val world: World, val data: JewelleryTeleportData) {
     fun register() {
         for (jewellery in data.jewellery) {
             for (form in jewellery.forms) {
@@ -253,7 +253,7 @@ class JewelleryTeleports(private val world: World, private val data: JewelleryTe
      * The place picked from the menu, or null for Nowhere or a closed menu. Up to five places fill one menu (with
      * Nowhere after them when there's room); more go four to a page, each page ending with More.
      */
-    private suspend fun ScriptContext.pick(destinations: List<JewelleryDestination>): JewelleryDestination? {
+    internal suspend fun ScriptContext.pick(destinations: List<JewelleryDestination>): JewelleryDestination? {
         val text = world.textFor(player)
         var picked: JewelleryDestination? = null
         world.dialogues.start(this) {
@@ -321,6 +321,22 @@ class JewelleryTeleports(private val world: World, private val data: JewelleryTe
     }
 
     /**
+     * A teleport to [destination] that uses no charge: a house's jewellery box's (step CON10j). The jewellery's
+     * Wilderness limit holds; it plays the jewellery's teleport, with no rub message (GUESSED), and lands as the
+     * jewellery does (the Farming Guild inside for a player with the level).
+     */
+    suspend fun fromBox(context: ScriptContext, jewellery: TeleportJewellery, destination: JewelleryDestination) = with(context) {
+        val teleports = world.teleports
+        if (!teleports.allowedHere(player, jewellery.wilderness)) return@with
+        teleports.start(this)
+        player.anim(Teleports.CAST_ANIM)
+        player.spotanim(Teleports.CAST_SPOTANIM, Teleports.CAST_HEIGHT)
+        delay(Teleports.CAST_TICKS)
+        teleports.land(this, landingFor(jewellery, destination))
+        player.anim(-1)
+    }
+
+    /**
      * Where [destination] lands [player]: the ring of returning takes them to the respawn point they chose, Krystilia's
      * Edgeville one ([EdgevilleRespawn]) when they have it switched on, else Lumbridge's (the data file's tile); the
      * skills necklace's Farming Guild puts a player with the guild's level inside ([GuildLanding]), anyone else outside.
@@ -334,7 +350,7 @@ class JewelleryTeleports(private val world: World, private val data: JewelleryTe
     }
 
     /** The piece's name without its charges, as the messages have it: ring of dueling, amulet of glory. */
-    private fun itemName(obj: Int, titleCase: Boolean): String {
+    internal fun itemName(obj: Int, titleCase: Boolean): String {
         val name = (world.objTypes[obj]?.name ?: "jewellery").replace(CHARGES_SUFFIX, "").lowercase()
         return if (titleCase) name.split(' ').joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } } else name
     }
