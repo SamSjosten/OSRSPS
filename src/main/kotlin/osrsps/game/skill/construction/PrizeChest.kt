@@ -119,8 +119,9 @@ class PrizeChest(private val world: World, private val houses: Houses) {
     fun won(winner: Player, x: Int, z: Int) {
         val house = houses.houseAt(x, z) ?: return
         val state = world.onlinePlayers.firstOrNull { it.saveKey == house.owner }?.house ?: return
-        val room = state.prizeRoom?.let { state.room(it.x, it.z, it.floor) }
-        if (state.prizeCoins <= 0 || room == null || room.built.values.none { it in LIMITS }) return
+        // Coins whose room was lost are any chest's, so a game offers prizes while the house has one (Codex review on #1126).
+        val rooms = state.prizeRoom?.let { listOfNotNull(state.room(it.x, it.z, it.floor)) } ?: state.rooms
+        if (state.prizeCoins <= 0 || rooms.none { room -> room.built.values.any { it in LIMITS } }) return
         // One key at a time, wherever it is kept (exploit review R71C-1).
         if (winner.inventory.count(KEY) > 0 || winner.bank.count(KEY) > 0) return
         issued[winner.saveKey] = house.owner

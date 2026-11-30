@@ -1667,6 +1667,22 @@ class HeadlessHouseTest {
                 client.locOp(TreasureHunt.OPEN, at.x + 1, at.z, TreasureHunt.ACTIVATE)
                 client.awaitTicks(5)
                 assertEquals(0, client.count(TreasureHunt.STONE))
+
+                // A guest who joins with a full pack gets no stone, and can join again once there's room (Codex review on #1126).
+                server.login("rook").use { other ->
+                    other.ready()
+                    val rook = server.world.playerNamed("rook")!!
+                    server.onTick {
+                        server.world.teleport(rook, at.x, at.z, House.GROUND)
+                        repeat(28) { rook.inventory.add(server.world.objTypes[OAK_PLANK]!!, 1) }
+                    }
+                    other.await("in the house, full") { if (server.onTick { rook.x == at.x && rook.inventory.count(OAK_PLANK) == 28L }) Unit else null }
+                    other.locOp(TreasureHunt.OPEN, at.x + 1, at.z, TreasureHunt.ACTIVATE)
+                    other.await("no room") { other.messages().firstOrNull { it.text == "[construction_treasure_hunt.no_space]" } }
+                    server.onTick { rook.inventory.remove(0) }
+                    other.locOp(TreasureHunt.OPEN, at.x + 1, at.z, TreasureHunt.ACTIVATE)
+                    other.await("the guest's stone") { if (server.onTick { rook.inventory.count(TreasureHunt.STONE) } == 1L) Unit else null }
+                }
             }
         }
     }
@@ -1824,6 +1840,18 @@ class HeadlessHouseTest {
                     other.await("this house's key") { if (other.count(PrizeChest.KEY) == 1) Unit else null }
                     other.locOp(OAK_PRIZE_CHEST, at.x + 1, at.z, PrizeChest.OPEN)
                     other.await("the prize") { other.messages().firstOrNull { it.text == "[construction_prize_chest.prize coins=20000]" } }
+
+                    // Coins whose room was lost from the save still make a game offer prizes, and any chest pays them
+                    // (Codex review on #1126).
+                    client.await("the chest shut") { if (server.onTick { server.world.locs.exists(chest) }) Unit else null }
+                    server.onTick {
+                        wren.house!!.prizeCoins = 5_000
+                        wren.house!!.prizeRoom = null
+                        server.world.prizeChest.won(rook, at.x, at.z)
+                    }
+                    assertEquals(1, server.onTick { rook.inventory.count(PrizeChest.KEY) })
+                    other.locOp(OAK_PRIZE_CHEST, at.x + 1, at.z, PrizeChest.OPEN)
+                    other.await("the recovered prize") { other.messages().firstOrNull { it.text == "[construction_prize_chest.prize coins=5000]" } }
                 }
             }
         }

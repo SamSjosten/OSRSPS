@@ -46,6 +46,9 @@ class TreasureHunt(private val world: World, private val houses: Houses) {
     private class Hunt(val house: Houses.Open, val game: ZoneLoc, val x: Int, val z: Int) {
         /** By player, where their stone was felt last. */
         val last = HashMap<String, Pair<Int, Int>>()
+
+        /** Who has had their one stone this hunt: given, or carried already (R70B-1; a full pack isn't, Codex review on #1126). */
+        val issued = HashSet<String>()
     }
 
     private val hunts = HashMap<Houses.Open, Hunt>()
@@ -86,9 +89,14 @@ class TreasureHunt(private val world: World, private val houses: Houses) {
     /** Puts [player] in [hunt], felt first where they stand, with a stone unless they carry one. */
     private fun give(hunt: Hunt, player: Player) {
         hunt.last[player.saveKey] = player.x to player.z
-        if (player.inventory.count(STONE) > 0) return
+        if (player.inventory.count(STONE) > 0) {
+            hunt.issued += player.saveKey
+            return
+        }
         val stone = world.objTypes[STONE] ?: return
-        if (player.inventory.add(stone, 1) <= 0) world.message(player, TreasureHuntLines.NO_SPACE) else world.message(player, TreasureHuntLines.STONE)
+        if (player.inventory.add(stone, 1) <= 0) return world.message(player, TreasureHuntLines.NO_SPACE)
+        hunt.issued += player.saveKey
+        world.message(player, TreasureHuntLines.STONE)
     }
 
     /** Activate on the open house: a stone for a player in the house without one. */
@@ -96,8 +104,8 @@ class TreasureHunt(private val world: World, private val houses: Houses) {
         val house = houses.houseAt(loc.x, loc.z) ?: return
         val hunt = current(house) ?: return
         if (hunt.game.x != loc.x || hunt.game.z != loc.z || hunt.game.level != loc.level || player.inventory.count(STONE) > 0) return
-        // One stone a hunt: a dropped stone isn't given again (exploit review R70B-1).
-        if (player.saveKey in hunt.last) return
+        // One stone a hunt: a dropped stone isn't given again (exploit review R70B-1); one never given, for a full pack, still is.
+        if (player.saveKey in hunt.issued) return
         give(hunt, player)
     }
 
