@@ -102,6 +102,9 @@ object FurnitureBuilds {
     private const val THRONE = "throne"
     private const val STAIRS = "stairs"
     private const val TOP = "top"
+    private const val PIT = "pit"
+    private const val OGRE = "ogre"
+    private const val DOOR = "door"
 
     /** The [Hotspot.variant] of a staircase's top ([Stairs.shown] shows it on a ground floor hall's staircase going down). */
     const val STAIRS_TOP = TOP
@@ -235,6 +238,20 @@ object FurnitureBuilds {
         15329 to Hotspot(RoomType.DUNGEON_CORRIDOR, 4, RIGHT, also = setOf(RoomType.DUNGEON_JUNCTION, RoomType.DUNGEON_STAIRS)),
         15330 to Hotspot(RoomType.DUNGEON_CORRIDOR, 5, also = setOf(RoomType.DUNGEON_JUNCTION, RoomType.DUNGEON_STAIRS, RoomType.TREASURE_ROOM)),
         15331 to Hotspot(RoomType.DUNGEON_CORRIDOR, 6, also = setOf(RoomType.DUNGEON_JUNCTION, RoomType.DUNGEON_STAIRS, RoomType.OUBLIETTE, RoomType.TREASURE_ROOM)),
+        // poh_oubliette_1 to _5: the oubliette's (step CON10h), its menu's first five places. The floor space is its pit: the
+        // middle, sides and corners as a rug's (_1, _1_side, _1_corner, under the pit's ground) and its sixteen floor tiles
+        // over them (_1_type8, the one the Rocnar stands on _1_type8_ogre). The prison space is the cage round the pit, its
+        // door on _2_door. Then the guard, lighting and ladder spaces.
+        15347 to Hotspot(RoomType.OUBLIETTE, 0, MIDDLE),
+        15348 to Hotspot(RoomType.OUBLIETTE, 0, SIDE),
+        15349 to Hotspot(RoomType.OUBLIETTE, 0, CORNER),
+        15350 to Hotspot(RoomType.OUBLIETTE, 0, PIT),
+        15351 to Hotspot(RoomType.OUBLIETTE, 0, OGRE),
+        15352 to Hotspot(RoomType.OUBLIETTE, 1),
+        15353 to Hotspot(RoomType.OUBLIETTE, 1, DOOR),
+        15354 to Hotspot(RoomType.OUBLIETTE, 2),
+        15355 to Hotspot(RoomType.OUBLIETTE, 3),
+        15356 to Hotspot(RoomType.OUBLIETTE, 4),
         26296 to Hotspot(RoomType.MENAGERIE_OUTDOORS, 0),
         26839 to Hotspot(RoomType.MENAGERIE_OUTDOORS, 2),
         26833 to Hotspot(RoomType.MENAGERIE_OUTDOORS, 2, FEATURE),
@@ -722,6 +739,26 @@ object FurnitureBuilds {
         5860 to Build(13344, 600, mapOf(RIGHT to 13345)),
         5861 to Build(13346, 800, mapOf(RIGHT to 13347)),
         5862 to Build(13348, 2_000, mapOf(RIGHT to 13349)),
+        // The oubliette (step CON10h; the Oubliette page's XP, each piece's page's loc ids). Its pit: spikes and the
+        // tentacle pool's slimy water on the middle, sides and corners (poh_oubliette_spikes_mid, _side, _corner;
+        // poh_oubliette_pool_*); the flame pit's fire on each of the sixteen floor tiles (poh_oubliette_floor_fire); the
+        // Rocnar (poh_oub_monster1, 2 by 2) on its one tile. Which part goes on which hotspot is INFERRED from their names
+        // and shapes (ground decorations on the rug's spaces, objects on the floor tiles); the pit's invisible floors
+        // (poh_oubliette_invisible_floor_*) have no Remove, so the rug's spaces go bare under the fire and the Rocnar.
+        5830 to Build(13334, 623, mapOf(SIDE to 13335, CORNER to 13336, PIT to NONE, OGRE to NONE)),
+        5831 to Build(13331, 326, mapOf(SIDE to 13332, CORNER to 13333, PIT to NONE, OGRE to NONE)),
+        5832 to Build(13337, 357, mapOf(MIDDLE to NONE, SIDE to NONE, CORNER to NONE)),
+        5833 to Build(13373, 387, mapOf(MIDDLE to NONE, SIDE to NONE, CORNER to NONE, PIT to NONE)),
+        // Oak, oak and steel, steel, spiked and bone cages (poh_cage_dungeon_oak to _bones), the door on its own space.
+        5834 to Build(13313, 640, mapOf(DOOR to 13314)),
+        5835 to Build(13316, 800, mapOf(DOOR to 13317)),
+        5836 to Build(13319, 400, mapOf(DOOR to 13320)),
+        5837 to Build(13322, 500, mapOf(DOOR to 13323)),
+        5838 to Build(13325, 603, mapOf(DOOR to 13326)),
+        // Oak, teak and mahogany ladders (poh_dungeon_ladder_oak, _teak, _mag).
+        5849 to Build(13328, 300),
+        5850 to Build(13329, 450),
+        5851 to Build(13330, 700),
         5846 to Build(13342, 243),
         5847 to Build(13341, 244),
         5848 to Build(13343, 246),
@@ -994,6 +1031,11 @@ object FurnitureBuilds {
         (RoomType.DUNGEON_CORRIDOR to 4) to 5860..5862,
         (RoomType.DUNGEON_CORRIDOR to 5) to 5846..5848,
         (RoomType.DUNGEON_CORRIDOR to 6) to 5852..5854,
+        (RoomType.OUBLIETTE to 0) to 5830..5833,
+        (RoomType.OUBLIETTE to 1) to 5834..5838,
+        (RoomType.OUBLIETTE to 2) to 5839..5845,
+        (RoomType.OUBLIETTE to 3) to 5846..5848,
+        (RoomType.OUBLIETTE to 4) to 5849..5851,
         (RoomType.SKILL_HALL to 0) to listOf(5525, 5526, 5644, 5647, 5650, 5651, 5654, 5527, 5528),
         (RoomType.QUEST_HALL to 0) to listOf(5525, 5526, 5644, 5647, 5650, 5651, 5654, 5527, 5528),
         (RoomType.COMBAT_ROOM to 0) to 5633..5637,
@@ -1274,6 +1316,8 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         // A rug over the stair space's place takes its way too.
         if (Stairs.stairSpace(room.type) in FurnitureBuilds.siblings(hotspot.id, room.type)) Stairs.setDown(room, staircase && down)
         redraw(house, room, hotspot.id)
+        // A trapdoor builds its ladder below, and a ladder its trapdoor above (step CON10h).
+        world.houseOubliette.linkBuilt(house, state, room, hotspot.id)
         // A chapel's altar, statues and windows follow its icon (CON8).
         for (themed in Chapel.retheme(room)) redraw(house, room, themed)
         // The balance beam's rails would fence in anyone on its row (round 63, R63A-1).
@@ -1330,6 +1374,8 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         // A staircase down goes with its way (step CON10e).
         if (stairs) Stairs.setDown(room, false)
         redraw(house, room, hotspot.id)
+        // A trapdoor's ladder goes with it, and a ladder's trapdoor (step CON10h).
+        player.house?.let { world.houseOubliette.linkRemoved(house, it, room, hotspot.id) }
         for (themed in Chapel.retheme(room)) redraw(house, room, themed)
         // Without the bed the servant goes, or moves to the bedroom now second (Codex review on #1104).
         player.house?.let { world.servants.settle(house, it) }

@@ -792,6 +792,7 @@ class World(
                 it in osrsps.game.skill.construction.CostumeRoom.INSTANCE_LOCS ||
                 it in osrsps.game.skill.construction.Jester.INSTANCE_LOCS ||
                 it in osrsps.game.skill.construction.Dungeon.INSTANCE_LOCS ||
+                it in osrsps.game.skill.construction.Oubliette.INSTANCE_LOCS ||
                 it in osrsps.game.skill.construction.TreasureHunt.INSTANCE_LOCS ||
                 it in osrsps.game.skill.construction.PrizeChest.INSTANCE_LOCS ||
                 it in osrsps.game.content.randomevents.FreakyForester.INSTANCE_LOCS ||
@@ -1206,6 +1207,7 @@ class World(
     val prizeChest = osrsps.game.skill.construction.PrizeChest(this, houses)
     val superiorGarden = osrsps.game.skill.construction.SuperiorGarden(this, houses)
     val houseDungeon = osrsps.game.skill.construction.Dungeon(this, houses)
+    val houseOubliette = osrsps.game.skill.construction.Oubliette(this, houses)
     val chapel = osrsps.game.skill.construction.ChapelRoom(this, houses)
     val bedroom = osrsps.game.skill.construction.Bedroom(this)
     val servants = osrsps.game.skill.construction.Servants(this, houses)
@@ -1630,6 +1632,7 @@ class World(
         prizeChest.register()
         superiorGarden.register()
         houseDungeon.register()
+        houseOubliette.register()
         chapel.register()
         bedroom.register()
         servants.register()
