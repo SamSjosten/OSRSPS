@@ -196,7 +196,7 @@ class HeadlessHouseTest {
         hotspot(DUNGEON_TRAP_SPACE, "Trap space"), hotspot(DUNGEON_DOOR_SPACE, "Door space"), hotspot(DUNGEON_DOOR_SPACE + 1, "Door space"), hotspot(LEVER_SPACE, "Lever space"),
         LocType(OAK_LEVER, "Lever", ops = listOf("Pull", "Challenge-mode", null, null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         built(SPIKE_TRAP, "Spike trap"), built(SPIKE_TRAP + 5, "Spike hidden"),
-        hotspot(PIT_FLOOR_SPACE, "Floor space"), hotspot(CAGE_DOOR_SPACE, "Prison space"), hotspot(LADDER_SPACE, "Ladder space"), hotspot(TRAPDOOR_SPACE, "Trapdoor space"),
+        hotspot(Oubliette.PIT_MIDDLE, "Floor space"), hotspot(PIT_FLOOR_SPACE, "Floor space"), hotspot(CAGE_DOOR_SPACE, "Prison space"), hotspot(LADDER_SPACE, "Ladder space"), hotspot(TRAPDOOR_SPACE, "Trapdoor space"),
         built(FLAME_PIT, "Fire"), door(OAK_CAGE_DOOR + 1, "Close"),
         LocType(OAK_CAGE_DOOR, "Door", ops = listOf("Open", "Pick-lock", "Force", null, "Remove"), collision = LocCollisionType(width = 1, length = 1)),
         LocType(OAK_TRAPDOOR, "Oak trapdoor", ops = listOf("Open", null, null, "Remove-room", "Remove"), collision = LocCollisionType(width = 1, length = 1, interactType = 0)),
@@ -453,6 +453,8 @@ class HeadlessHouseTest {
                 val oubliette = RoomType.OUBLIETTE
                 add(ZoneLoc(LADDER_SPACE, LocShape.CENTREPIECE_STRAIGHT, 2, oubliette.templateX + 1, oubliette.templateZ + 6, 0))
                 add(ZoneLoc(PIT_FLOOR_SPACE, LocShape.CENTREPIECE_STRAIGHT, 0, oubliette.templateX + 3, oubliette.templateZ + 3, 0))
+                // One of the pit's middle tiles, where a teleport trap lands (made up: the cache has four).
+                add(ZoneLoc(Oubliette.PIT_MIDDLE, LocShape.GROUND_DECOR, 0, oubliette.templateX + 4, oubliette.templateZ + 3, 0))
                 add(ZoneLoc(CAGE_DOOR_SPACE, LocShape.WALL_STRAIGHT, 1, oubliette.templateX + 3, oubliette.templateZ + 5, 0))
                 // A formal garden's centrepiece, a hedge's end and a small plant, where the cache has them.
                 add(ZoneLoc(FORMAL_CENTREPIECE, LocShape.CENTREPIECE_STRAIGHT, 0, formal.templateX + 3, formal.templateZ + 3, 0))
@@ -542,7 +544,8 @@ class HeadlessHouseTest {
                     RoomType.BEDROOM.id to listOf(beds),
                     RoomType.FORMAL_GARDEN.id to listOf(gazebos, emptyList(), hedges, emptyList(), emptyList(), sunflowers),
                     RoomType.SUPERIOR_GARDEN.id to listOf(emptyList(), emptyList(), pools, themes),
-                    RoomType.THRONE_ROOM.id to listOf(thrones, floors, emptyList(), emptyList(), throneBenches),
+                    RoomType.THRONE_ROOM.id to listOf(thrones, floors, emptyList(), emptyList(), throneBenches, emptyList(), trapdoors),
+                    RoomType.OUBLIETTE.id to List(4) { emptyList<FurnitureOption>() } + listOf(ladders),
                     RoomType.MENAGERIE_OUTDOORS.id to listOf(petHouses, emptyList(), habitats, scratchingPosts, arenas, petLists, feeders),
                 ),
             ),
@@ -555,6 +558,10 @@ class HeadlessHouseTest {
             ),
         )
     }
+
+    /** The throne room's oak trapdoor and the oubliette's oak ladder (rows 5827 and 5849), as the cache has them. */
+    private val trapdoors = listOf(FurnitureOption(5827, "Oak trapdoor", 8000, listOf(OAK_PLANK to 5), level = 68))
+    private val ladders = listOf(FurnitureOption(5849, "Oak ladder", 8001, listOf(OAK_PLANK to 5), level = 68))
 
     /** The chair spaces' first two choices, as the cache's furniture table has them (rows 5517 and 5518). */
     private val chairs = listOf(
@@ -3461,6 +3468,69 @@ class HeadlessHouseTest {
                     if (OAK_CAGE_DOOR + 1 in near) Unit else null
                 }
                 assertEquals(strength, server.onTick { player.skills.xp(osrsps.game.Skill.STRENGTH) })
+            }
+        }
+    }
+
+    @Test
+    fun `a trapdoor builds its ladder below and goes with it, and a teleport trap picks the most expensive oubliette`(@TempDir dir: Path) {
+        server(dir).use { server ->
+            server.login("runa").use { client ->
+                client.ready()
+                client.buyHouse()
+                val player = server.world.playerNamed("runa")!!
+                val hx = House.STARTER_X + 1
+                val hz = House.STARTER_Z
+                server.onTick {
+                    player.house!!.rooms += HouseRoom(RoomType.THRONE_ROOM, hx, hz)
+                    player.house!!.rooms += HouseRoom(RoomType.OUBLIETTE, hx, hz, House.DUNGEON)
+                }
+                client.await("the rooms") { if (player.house!!.room(hx, hz, House.DUNGEON) != null) Unit else null }
+                client.command("setlevel construction 70")
+                for (obj in listOf(HAMMER, SAW)) client.command("item $obj 1")
+                client.command("item $OAK_PLANK 5")
+                client.await("the planks") { if (client.count(OAK_PLANK) == 5) Unit else null }
+                val at = client.goIn(House.BUILD_MODE)
+                val instance = assertNotNull(server.world.instances.at(at.x, at.z))
+                val rx = instance.baseX + (hx shl 3)
+                val rz = instance.baseZ + (hz shl 3)
+                val throne = player.house!!.room(hx, hz)!!
+                val oubliette = player.house!!.room(hx, hz, House.DUNGEON)!!
+
+                // The trapdoor, for its five planks, puts the ladder below too (the Throne room page).
+                client.locOp(TRAPDOOR_SPACE, rx + 1, rz + 6, House.BUILD)
+                client.await("the creation menu") { if (Furniture.MENU in client.openInterfaces()) Unit else null }
+                client.resumePause(Furniture.MENU, Furniture.MENU_CONTENTS, 1)
+                client.await("the trapdoor") { if (throne.built[TRAPDOOR_SPACE] == OAK_TRAPDOOR) Unit else null }
+                assertEquals(OAK_LADDER, server.onTick { oubliette.built[LADDER_SPACE] })
+                assertEquals(0, client.count(OAK_PLANK))
+                client.await("the ladder shown") { if (server.world.locs.at(rx + 1, rz + 6, House.DUNGEON).any { it.id == OAK_LADDER }) Unit else null }
+
+                // Removing the ladder takes the trapdoor with it.
+                client.command("tele ${rx + 1} ${rz + 5} 0")
+                client.await("in the oubliette") { client.position?.takeIf { it == Coord(rx + 1, rz + 5, House.DUNGEON) } }
+                client.locOp(OAK_LADDER, rx + 1, rz + 6, Furniture.REMOVE)
+                client.menu("construction.remove_furniture_yes", "construction.remove_furniture_no")
+                client.chooseOption(1)
+                client.await("both gone") { if (LADDER_SPACE !in oubliette.built && TRAPDOOR_SPACE !in throne.built) Unit else null }
+                client.await("the trapdoor space back") { if (server.world.locs.at(rx + 1, rz + 6, House.GROUND).any { it.id == TRAPDOOR_SPACE }) Unit else null }
+
+                // Two oubliettes: the earlier one's Rocnar costs more than the later one's spikes, so its pit is the landing.
+                val house = assertNotNull(server.world.houses.houseAt(rx, rz))
+                val (rocnar, spikes) = server.onTick {
+                    server.world.furniture.fill(oubliette, Oubliette.PIT_MIDDLE, FurnitureBuilds.BUILDS.getValue(5833))
+                    val later = HouseRoom(RoomType.OUBLIETTE, hx + 1, hz, House.DUNGEON)
+                    server.world.furniture.fill(later, Oubliette.PIT_MIDDLE, FurnitureBuilds.BUILDS.getValue(5830))
+                    val state = player.house!!.copy().also { it.rooms += later }
+                    val one = server.world.houseOubliette.pit(house, state)
+                    oubliette.built.clear()
+                    server.world.furniture.fill(oubliette, Oubliette.PIT_MIDDLE, FurnitureBuilds.BUILDS.getValue(5830))
+                    val state2 = player.house!!.copy().also { it.rooms += later }
+                    one to server.world.houseOubliette.pit(house, state2)
+                }
+                assertEquals(Tile(rx + 4, rz + 3), rocnar, "the Rocnar's oubliette, built first")
+                // Equal pits: the one built last, whose middle tile the house doesn't show yet, so no landing there.
+                assertNull(spikes)
             }
         }
     }

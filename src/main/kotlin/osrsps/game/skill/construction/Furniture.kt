@@ -1316,6 +1316,8 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         // A rug over the stair space's place takes its way too.
         if (Stairs.stairSpace(room.type) in FurnitureBuilds.siblings(hotspot.id, room.type)) Stairs.setDown(room, staircase && down)
         redraw(house, room, hotspot.id)
+        // A trapdoor builds its ladder below, and a ladder its trapdoor above (step CON10h).
+        world.houseOubliette.linkBuilt(house, state, room, hotspot.id)
         // A chapel's altar, statues and windows follow its icon (CON8).
         for (themed in Chapel.retheme(room)) redraw(house, room, themed)
         // The balance beam's rails would fence in anyone on its row (round 63, R63A-1).
@@ -1372,6 +1374,8 @@ class Furniture(private val world: World, private val houses: Houses, internal v
         // A staircase down goes with its way (step CON10e).
         if (stairs) Stairs.setDown(room, false)
         redraw(house, room, hotspot.id)
+        // A trapdoor's ladder goes with it, and a ladder's trapdoor (step CON10h).
+        player.house?.let { world.houseOubliette.linkRemoved(house, it, room, hotspot.id) }
         for (themed in Chapel.retheme(room)) redraw(house, room, themed)
         // Without the bed the servant goes, or moves to the bedroom now second (Codex review on #1104).
         player.house?.let { world.servants.settle(house, it) }

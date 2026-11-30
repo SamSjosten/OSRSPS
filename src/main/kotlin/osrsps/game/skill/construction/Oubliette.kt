@@ -46,16 +46,17 @@ object OublietteLines : Lines("construction_oubliette", "Player-owned house oubl
  *   (Strength), for the cage page's XP: oak 10, oak and steel 12.5, steel 17.5, spiked 17.5, bone 20.
  * - A throne room trapdoor opens for the owner only, and Go-down takes them to the oubliette below. The oubliette's
  *   ladder climbs back up to the throne room; in challenge mode only the owner may use it (the Oubliette page).
- * - A dungeon teleport trap sends whoever springs it into the oubliette's pit (the Teleport trap page), into the one
- *   built last when there are more ([pit]).
+ *   Building either builds the other, and removing either removes both (the Throne room page).
+ * - A dungeon teleport trap sends whoever springs it into the oubliette's pit (the Teleport trap page), into the most
+ *   expensive one when there are more ([pit]).
  *
  * GUESSED: the tentacle hits every [TENTACLE_TICKS] and the flames every [FLAME_TICKS]; anyone in the pit is hit, the
  * owner too; picking and forcing roll on the dungeon doors' charts, oak and oak-and-steel cages as an oak door, steel
  * and spiked as a steel-plated one, bone as a marble one, taking [Dungeon.PICK_TICKS]; Go-down and Climb land on the
  * same tile one floor away (the trapdoor space and ladder space share their place in their rooms); the teleport trap's
- * pick among oubliettes leaves out the Wiki's "most expensive" (it takes the last built) and lands on the pit's first
- * middle tile; the trapdoor and ladder are built and paid for each on its own (the Throne room page says building one
- * builds the other and removing either removes both); an open cage door or trapdoor shuts as the house is built again.
+ * landing is the pit's first middle tile, and among oubliettes with equally priced pits the one built last; building a
+ * trapdoor or ladder builds the other end only where both rooms already stand (one built later starts bare); an open
+ * cage door or trapdoor shuts as the house is built again.
  * The messages have no source.
  */
 class Oubliette(private val world: World, private val houses: Houses) {
@@ -176,15 +177,45 @@ class Oubliette(private val world: World, private val houses: Houses) {
     }
 
     /**
-     * Where a teleport trap in [house] (whose owner's save is [state]) sends its victim: the pit of the oubliette built
-     * last, on its first middle tile; null with no oubliette.
+     * Where a teleport trap in [house] (whose owner's save is [state]) sends its victim: the pit of the most expensive
+     * oubliette (by its pit, the Teleport trap page), the one built last among equals, on its first middle tile; null
+     * with no oubliette (Codex review on #1123).
      */
     internal fun pit(house: Houses.Open, state: HouseState): Tile? {
-        val room = state.rooms.lastOrNull { it.type == RoomType.OUBLIETTE && it.floor == House.DUNGEON } ?: return null
+        val room = state.rooms.withIndex()
+            .filter { (_, it) -> it.type == RoomType.OUBLIETTE && it.floor == House.DUNGEON }
+            .maxWithOrNull(compareBy({ (_, it) -> PIT_ROWS.indexOf(FurnitureBuilds.builtRow(it.built, PIT_MIDDLE, RoomType.OUBLIETTE)) }, { it.index }))
+            ?.value ?: return null
         val baseX = house.instance.baseX + (room.x shl 3)
         val baseZ = house.instance.baseZ + (room.z shl 3)
         return house.hotspots.values.filter { it.id == PIT_MIDDLE && it.level == House.DUNGEON && it.x - baseX in 0..7 && it.z - baseZ in 0..7 }
             .minWithOrNull(compareBy({ it.x }, { it.z }))?.let { Tile(it.x, it.z) }
+    }
+
+    /**
+     * A trapdoor or ladder built on [hotspot] in [room]: its pair goes on the other end too, free, where the throne room and
+     * oubliette are one above the other (the Throne room page: building one builds the other; Codex review on #1123).
+     */
+    internal fun linkBuilt(house: Houses.Open, state: HouseState, room: HouseRoom, hotspot: Int) {
+        val pair = room.built[hotspot]?.let { LINKED[it] } ?: return
+        val (other, space) = linked(state, room, hotspot) ?: return
+        other.built[space] = pair
+        world.furniture.redraw(house, other, space)
+    }
+
+    /** A trapdoor or ladder removed from [hotspot] in [room]: its pair at the other end goes too (the Throne room page). */
+    internal fun linkRemoved(house: Houses.Open, state: HouseState, room: HouseRoom, hotspot: Int) {
+        val (other, space) = linked(state, room, hotspot) ?: return
+        if (other.built.remove(space) != null) world.furniture.redraw(house, other, space)
+    }
+
+    /** The room at the other end of [room]'s trapdoor or ladder space [hotspot], and that end's space. */
+    private fun linked(state: HouseState, room: HouseRoom, hotspot: Int): Pair<HouseRoom, Int>? = when {
+        hotspot == TRAPDOOR_SPACE && room.type == RoomType.THRONE_ROOM && room.floor == House.GROUND ->
+            state.room(room.x, room.z, House.DUNGEON)?.takeIf { it.type == RoomType.OUBLIETTE }?.let { it to LADDER_SPACE }
+        hotspot == LADDER_SPACE && room.type == RoomType.OUBLIETTE ->
+            state.room(room.x, room.z, House.GROUND)?.takeIf { it.type == RoomType.THRONE_ROOM }?.let { it to TRAPDOOR_SPACE }
+        else -> null
     }
 
     private fun cell(house: Houses.Open, loc: ZoneLoc): Pair<Int, Int> = cell(house, loc.x, loc.z)
@@ -202,6 +233,16 @@ class Oubliette(private val world: World, private val houses: Houses) {
 
         /** The pit's floor spaces: `poh_oubliette_1` (its middle), `_1_side`, `_1_corner`, `_1_type8`, `_1_type8_ogre`. */
         const val PIT_MIDDLE = 15347
+
+        /** The pits, cheapest first (the cache's prices: 50,000, 100,000, 125,000 and 150,000 coins). */
+        val PIT_ROWS = listOf(5830, 5831, 5832, 5833)
+
+        /** The throne room's trapdoor space and the oubliette's ladder space, one above the other. */
+        const val TRAPDOOR_SPACE = 15438
+        const val LADDER_SPACE = 15356
+
+        /** Each trapdoor and the ladder built with it, both ways: oak, teak and mahogany. */
+        val LINKED: Map<Int, Int> = listOf(13675 to 13328, 13676 to 13329, 13677 to 13330).flatMap { (a, b) -> listOf(a to b, b to a) }.toMap()
         val FLOOR_SPACES: Set<Int> = (15347..15351).toSet()
 
         /** The throne room's lever space (`poh_throne_room_4`). */
